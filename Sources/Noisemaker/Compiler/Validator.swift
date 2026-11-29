@@ -562,10 +562,16 @@ public enum NoisemakerValidator {
                 }
                 var values: [ParserValue] = []
                 for element in elements {
-                    guard element.type == "Number", let number = element.field("value")?.number else {
+                    guard element.type == "Number", let raw = element.field("value") else {
                         throw CompilerIncomplete(stage: "validator", detail: "nonnumeric array argument \(key)")
                     }
-                    values.append(.number(number))
+                    if raw.isNull {
+                        values.append(.null)
+                    } else if let number = raw.number {
+                        values.append(.number(number))
+                    } else {
+                        throw CompilerIncomplete(stage: "validator", detail: "nonnumeric array argument \(key)")
+                    }
                 }
                 argSources.append((key, .string("array")))
                 return .array(values)

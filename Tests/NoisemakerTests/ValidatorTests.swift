@@ -418,5 +418,36 @@ import Testing
         let letVec3 = try validate("search classicNoisedeck\nlet v = vec3(1 / 0, -0, 3)\ncellNoise(paletteOffset: v).write(o0)\nrender(o0)\n")
         #expect(try arg(letVec3, op: "classicNoisedeck.cellNoise", name: "paletteOffset") == .array([.null, .number(0.0), .number(3.0)]))
         #expect(diagSummaries(letVec3).isEmpty)
+
+        // Direct and let-bound numeric array literals with non-finite values and -0.
+        let directTex = try validate("search synth, mixer\nnoise().blendMode(tex: [1 / 0, -0]).write(o0)\nrender(o0)\n")
+        let directTexVal = try arg(directTex, op: "mixer.blendMode", name: "tex")
+        #expect(directTexVal.elements?.count == 2)
+        #expect(directTexVal.elements?[0].number == .infinity)
+        #expect(directTexVal.elements?[1].number == 0.0 && directTexVal.elements?[1].number?.sign == .minus)
+        #expect(diagSummaries(directTex).isEmpty)
+
+        let letTex = try validate("search synth, mixer\nlet a = [1 / 0, -0]\nnoise().blendMode(tex: a).write(o0)\nrender(o0)\n")
+        let letTexVal = try arg(letTex, op: "mixer.blendMode", name: "tex")
+        #expect(letTexVal == .array([.null, .number(0.0)]))
+        #expect(letTexVal.elements?[1].number?.sign == .plus)
+        #expect(diagSummaries(letTex).isEmpty)
+
+        let letColorArray = try validate("search synth\nlet a = [1 / 0, 0 / 0, -1 / 0, -0]\nsolid(color: a).write(o0)\nrender(o0)\n")
+        let letColorArrayVal = try arg(letColorArray, op: "synth.solid", name: "color")
+        #expect(letColorArrayVal == .array([.null, .null, .null, .number(0.0)]))
+        #expect(letColorArrayVal.elements?[3].number?.sign == .plus)
+        #expect(diagSummaries(letColorArray).isEmpty)
+
+        let letImageSize = try validate("search synth\nlet a = [1 / 0, -0]\nmedia(imageSize: a).write(o0)\nrender(o0)\n")
+        let letImageSizeVal = try arg(letImageSize, op: "synth.media", name: "imageSize")
+        #expect(letImageSizeVal == .array([.null, .number(0.0)]))
+        #expect(letImageSizeVal.elements?[1].number?.sign == .plus)
+        #expect(diagSummaries(letImageSize).isEmpty)
+
+        // Non-Number array elements stay on the existing CompilerIncomplete path.
+        #expect(throws: CompilerIncomplete.self) {
+            _ = try validate("search synth\nsolid(color: [true, 1]).write(o0)\nrender(o0)\n")
+        }
     }
 }
