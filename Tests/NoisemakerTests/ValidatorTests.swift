@@ -271,5 +271,152 @@ import Testing
         #expect(readTex.field("index")?.number == 4)
         let readGraph = try compiler.compile(source: readInline)
         #expect(readGraph.passes.count >= 5)
+
+    @Test func nonFiniteScalarsMatchAuthorityFormattingAndLetJsonCloning() throws {
+        let registry = try EffectRegistry.bundled()
+
+        func validate(_ source: String) throws -> ParserValue {
+            let parsed = try NoisemakerParser.parse(source)
+            return try NoisemakerValidator.validate(parsed, registry: registry)
+        }
+
+        func arg(_ validated: ParserValue, op: String, name: String) throws -> ParserValue {
+            let plans = try #require(validated.field("plans")?.elements)
+            for plan in plans {
+                for step in plan.field("chain")?.elements ?? [] {
+                    if step.field("op")?.string == op, let value = step.field("args")?.field(name) {
+                        return value
+                    }
+                }
+            }
+            Issue.record("Missing \(op).\(name)")
+            return .undefined
+        }
+
+        func diagSummaries(_ validated: ParserValue) -> [(code: String, severity: String, message: String, identifier: String?)] {
+            (validated.field("diagnostics")?.elements ?? []).map { entry in
+                (
+                    code: entry.field("code")?.string ?? "",
+                    severity: entry.field("severity")?.string ?? "",
+                    message: entry.field("message")?.string ?? "",
+                    identifier: entry.field("identifier")?.string
+                )
+            }
+        }
+
+        // Inline non-finite values on positive-min float (scaleX: [1, 100]) and int (octaves: [1, 8])
+        for (expr, expectedVal, expectedGot, expectedClamped, expectedIdent) in [
+            ("1 / 0", ParserValue.number(100), "Infinity", "100", "Infinity"),
+            ("-1 / 0", ParserValue.number(1), "-Infinity", "1", "-Infinity"),
+            ("0 / 0", ParserValue.number(.nan), "NaN", "NaN", "[Number]"),
+            ("-0", ParserValue.number(1), "0", "1", "[Number]")
+        ] {
+            let validated = try validate("search synth\nnoise(scaleX: \(expr)).write(o0)\nrender(o0)\n")
+            #expect(try arg(validated, op: "synth.noise", name: "scaleX") == expectedVal, "inline scaleX \(expr)")
+            let diags = diagSummaries(validated)
+            #expect(diags.count == 1, "inline scaleX \(expr) diag count")
+            #expect(diags.first?.code == "S002")
+            #expect(diags.first?.severity == "warning")
+            #expect(diags.first?.message == "Argument out of range for 'scaleX' in noise() (got \(expectedGot), clamped to \(expectedClamped))")
+            #expect(diags.first?.identifier == expectedIdent)
+        }
+
+        // Inline non-finite on positive-min int (octaves: [1, 8])
+        let inlineOctavesInf = try validate("search synth\nnoise(octaves: 1 / 0).write(o0)\nrender(o0)\n")
+        #expect(try arg(inlineOctavesInf, op: "synth.noise", name: "octaves") == .number(8))
+        #expect(diagSummaries(inlineOctavesInf).first?.message == "Argument out of range for 'octaves' in noise() (got Infinity, clamped to 8)")
+        #expect(diagSummaries(inlineOctavesInf).first?.identifier == "Infinity")
+
+        // Inline non-finite on zero-min float (adjust.brightness: [0, 10]) and negative-min int/float (noise.speed: [-100, 100], adjust.rotation: [-180, 180])
+        let inlineBrightnessNan = try validate("search synth, filter\nnoise().adjust(brightness: 0 / 0).write(o0)\nrender(o0)\n")
+        #expect(try arg(inlineBrightnessNan, op: "filter.adjust", name: "brightness") == .number(.nan))
+        #expect(diagSummaries(inlineBrightnessNan).first?.message == "Argument out of range for 'brightness' in adjust() (got NaN, clamped to NaN)")
+        #expect(diagSummaries(inlineBrightnessNan).first?.identifier == "[Number]")
+
+        let inlineBrightnessNegInf = try validate("search synth, filter\nnoise().adjust(brightness: -1 / 0).write(o0)\nrender(o0)\n")
+        #expect(try arg(inlineBrightnessNegInf, op: "filter.adjust", name: "brightness") == .number(0))
+        #expect(diagSummaries(inlineBrightnessNegInf).first?.message == "Argument out of range for 'brightness' in adjust() (got -Infinity, clamped to 0)")
+        #expect(diagSummaries(inlineBrightnessNegInf).first?.identifier == "-Infinity")
+
+        let inlineSpeedNegInf = try validate("search synth\nnoise(speed: -1 / 0).write(o0)\nrender(o0)\n")
+        #expect(try arg(inlineSpeedNegInf, op: "synth.noise", name: "speed") == .number(-100))
+        #expect(diagSummaries(inlineSpeedNegInf).first?.message == "Argument out of range for 'speed' in noise() (got -Infinity, clamped to -100)")
+        #expect(diagSummaries(inlineSpeedNegInf).first?.identifier == "-Infinity")
+
+        // Inline -0 preserves negative zero when not clamped; inline unbounded 1/0 stays Infinity with no warning; inline unbounded 0/0 warns NaN
+        let inlineNegZeroSpeed = try validate("search synth\nnoise(speed: -0).write(o0)\nrender(o0)\n")
+        #expect(try arg(inlineNegZeroSpeed, op: "synth.noise", name: "speed") == .number(-0.0))
+        #expect(diagSummaries(inlineNegZeroSpeed).isEmpty)
+
+        let inlineUnboundedInf = try validate("search synth\nnoise(loopOffset: 1 / 0).write(o0)\nrender(o0)\n")
+        #expect(try arg(inlineUnboundedInf, op: "synth.noise", name: "loopOffset") == .number(.infinity))
+        #expect(diagSummaries(inlineUnboundedInf).isEmpty)
+
+        let inlineUnboundedNan = try validate("search synth\nnoise(loopOffset: 0 / 0).write(o0)\nrender(o0)\n")
+        #expect(try arg(inlineUnboundedNan, op: "synth.noise", name: "loopOffset") == .number(.nan))
+        #expect(diagSummaries(inlineUnboundedNan).first?.message == "Argument out of range for 'loopOffset' in noise() (got NaN, clamped to NaN)")
+        #expect(diagSummaries(inlineUnboundedNan).first?.identifier == "[Number]")
+
+        // let-bound non-finite values JSON-clone to null before clamping:
+        // positive-min clamps null (< min, since 0 < min in JS) to min with S002 "(got null, clamped to <min>)"
+        for expr in ["1 / 0", "-1 / 0", "0 / 0"] {
+            let scaleX = try validate("search synth\nlet s = \(expr)\nnoise(scaleX: s).write(o0)\nrender(o0)\n")
+            #expect(try arg(scaleX, op: "synth.noise", name: "scaleX") == .number(1), "let scaleX \(expr)")
+            let diags = diagSummaries(scaleX)
+            #expect(diags.count == 1)
+            #expect(diags.first?.code == "S002")
+            #expect(diags.first?.severity == "warning")
+            #expect(diags.first?.message == "Argument out of range for 'scaleX' in noise() (got null, clamped to 1)")
+            #expect(diags.first?.identifier == "[Number]")
+
+            // negative-min (noise.speed: [-100, 100]) keeps null with zero diagnostics
+            let speed = try validate("search synth\nlet s = \(expr)\nnoise(speed: s).write(o0)\nrender(o0)\n")
+            #expect(try arg(speed, op: "synth.noise", name: "speed") == .null, "let speed \(expr)")
+            #expect(diagSummaries(speed).isEmpty, "let speed \(expr) has no warnings")
+
+            // zero-min (adjust.brightness: [0, 10]) keeps null with zero diagnostics
+            let brightness = try validate("search synth, filter\nlet s = \(expr)\nnoise().adjust(brightness: s).write(o0)\nrender(o0)\n")
+            #expect(try arg(brightness, op: "filter.adjust", name: "brightness") == .null, "let brightness \(expr)")
+            #expect(diagSummaries(brightness).isEmpty, "let brightness \(expr) has no warnings")
+
+            // negative-min float (adjust.rotation: [-180, 180]) keeps null with zero diagnostics
+            let rotation = try validate("search synth, filter\nlet s = \(expr)\nnoise().adjust(rotation: s).write(o0)\nrender(o0)\n")
+            #expect(try arg(rotation, op: "filter.adjust", name: "rotation") == .null, "let rotation \(expr)")
+            #expect(diagSummaries(rotation).isEmpty, "let rotation \(expr) has no warnings")
+
+            // unbounded (noise.loopOffset) keeps null with zero diagnostics
+            let loopOffset = try validate("search synth\nlet s = \(expr)\nnoise(loopOffset: s).write(o0)\nrender(o0)\n")
+            #expect(try arg(loopOffset, op: "synth.noise", name: "loopOffset") == .null, "let loopOffset \(expr)")
+            #expect(diagSummaries(loopOffset).isEmpty, "let loopOffset \(expr) has no warnings")
+        }
+
+        // Chained let preserves JSON-cloned null
+        let chained = try validate("search synth\nlet a = 1 / 0\nlet b = a\nnoise(scaleX: b).write(o0)\nrender(o0)\n")
+        #expect(try arg(chained, op: "synth.noise", name: "scaleX") == .number(1))
+        #expect(diagSummaries(chained).first?.message == "Argument out of range for 'scaleX' in noise() (got null, clamped to 1)")
+
+        // let-bound -0 JSON-clones to +0 (not -0)
+        let letNegZeroSpeed = try validate("search synth\nlet z = -0\nnoise(speed: z).write(o0)\nrender(o0)\n")
+        #expect(try arg(letNegZeroSpeed, op: "synth.noise", name: "speed") == .number(0.0))
+        #expect(try arg(letNegZeroSpeed, op: "synth.noise", name: "speed") != .number(-0.0))
+        #expect(diagSummaries(letNegZeroSpeed).isEmpty)
+
+        // Controls: let-bound non-finite on boolean (null !== 0 -> true) and color (fallback + S002)
+        let letBool = try validate("search synth\nlet s = 1 / 0\nnoise(ridges: s).write(o0)\nrender(o0)\n")
+        #expect(try arg(letBool, op: "synth.noise", name: "ridges") == .bool(true))
+        #expect(diagSummaries(letBool).isEmpty)
+
+        let letColor = try validate("search synth\nlet s = 1 / 0\nsolid(color: s).write(o0)\nrender(o0)\n")
+        #expect(diagSummaries(letColor).first?.code == "S002")
+        #expect(diagSummaries(letColor).first?.identifier == "[Number]")
+
+        // let-bound vec2/vec3 with non-finite and -0 preserve JSON-cloned null and +0
+        let letVec2 = try validate("search synth\nlet v = vec2(1 / 0, -0)\nmedia(imageSize: v).write(o0)\nrender(o0)\n")
+        #expect(try arg(letVec2, op: "synth.media", name: "imageSize") == .array([.null, .number(0.0)]))
+        #expect(diagSummaries(letVec2).isEmpty)
+
+        let letVec3 = try validate("search classicNoisedeck\nlet v = vec3(1 / 0, -0, 3)\ncellNoise(paletteOffset: v).write(o0)\nrender(o0)\n")
+        #expect(try arg(letVec3, op: "classicNoisedeck.cellNoise", name: "paletteOffset") == .array([.null, .number(0.0), .number(3.0)]))
+        #expect(diagSummaries(letVec3).isEmpty)
     }
 }

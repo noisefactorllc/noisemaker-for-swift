@@ -137,7 +137,7 @@ public enum NoisemakerValidator {
                   let expression = variable.field("expr") else {
                 throw CompilerIncomplete(stage: "validator", detail: "malformed variable declaration")
             }
-            let value = try substitute(expression)
+            let value = try substitute(jsonClone(expression))
             if value.isNull || value.isUndefined || (value.type == "Ident" &&
                 ["null", "undefined"].contains(value.field("name")?.string ?? "")) {
                 report("S004", variable)
@@ -234,7 +234,7 @@ public enum NoisemakerValidator {
         }
 
         private mutating func evalExpr(_ node: ParserValue) throws -> ParserValue {
-            let expression = try substitute(node)
+            let expression = try substitute(jsonClone(node))
             if ["Chain", "Call"].contains(expression.type ?? "") {
                 throw CompilerIncomplete(stage: "validator", detail: "control-flow chain expression")
             }
@@ -576,7 +576,10 @@ public enum NoisemakerValidator {
             }
             if type == "boolean" {
                 if node.type == "Boolean", let value = node.field("value")?.bool { return .bool(value) }
-                if node.type == "Number", let value = node.field("value")?.number { return .bool(value != 0) }
+                if node.type == "Number", let raw = node.field("value") {
+                    if raw.isNull { return .bool(true) }
+                    if let value = raw.number { return .bool(value != 0) }
+                }
                 if functionSource(node) != nil {
                     // _ast keeps the source text for the unparser.
                     return .object([("fn", .taggedFunction("(state) => !!fn(state)")), ("_ast", node)])
@@ -627,8 +630,9 @@ public enum NoisemakerValidator {
                (type == "vec2" && callee == "vec2") ||
                 (type == "color" && callee == "vec4" && fallback.elements?.count == 4) {
                 return .array(components.map { component in
-                    if component.type == "Number", let value = component.field("value")?.number {
-                        return .number(value)
+                    if component.type == "Number", let raw = component.field("value") {
+                        if raw.isNull { return .null }
+                        if let value = raw.number { return .number(value) }
                     }
                     report("S002", component, "Argument out of range for '\(key)' in \(callName)()")
                     return .number(0)
@@ -647,21 +651,22 @@ public enum NoisemakerValidator {
                    components.count == (type == "vec3" ? 3 : 4) {
                     var values: [ParserValue] = []
                     for component in components {
-                        guard component.type == "Number", let value = component.field("value")?.number else {
-                            throw CompilerIncomplete(stage: "validator", detail: "nonnumeric \(type) component")
+                        if component.type == "Number", let raw = component.field("value") {
+                            if raw.isNull { values.append(.null); continue }
+                            if let value = raw.number { values.append(.number(value)); continue }
                         }
-                        values.append(.number(value))
+                        throw CompilerIncomplete(stage: "validator", detail: "nonnumeric \(type) component")
                     }
                     return .array(values)
                 }
                 if type == "color", node.type == "Number",
-                   let number = node.field("value")?.number {
+                   let raw = node.field("value"), raw.isNull || raw.number != nil {
                     diagnostics.append(.object([
                         ("code", .string("S002")),
                         ("message", .string("Argument out of range for '\(key)' in \(callName)()")),
                         ("severity", .string("warning")),
                         ("nodeId", node.field("id") ?? .undefined),
-                        ("identifier", .string(jsNumber(number)))
+                        ("identifier", .string(identifierName(node) ?? "[Number]"))
                     ]))
                     return fallback
                 }
@@ -697,6 +702,22 @@ public enum NoisemakerValidator {
                     ("_ast", node)
                 ])
             }
+            if node.type == "Number", node.field("value")?.isNull == true {
+                var clamped: Double? = nil
+                if let minimum = spec.field("min")?.number, 0 < minimum { clamped = minimum }
+                else if let maximum = spec.field("max")?.number, 0 > maximum { clamped = maximum }
+                if let clamped {
+                    diagnostics.append(.object([
+                        ("code", .string("S002")),
+                        ("message", .string("Argument out of range for '\(key)' in \(callName)() (got null, clamped to \(jsNumber(clamped)))")),
+                        ("severity", .string("warning")),
+                        ("nodeId", node.field("id") ?? .undefined),
+                        ("identifier", .string("[\(node.type ?? "unknown")]"))
+                    ]))
+                    return .number(clamped)
+                }
+                return .null
+            }
             var value: Double
             if node.type == "Number", let numeric = node.field("value")?.number {
                 value = numeric
@@ -730,15 +751,15 @@ public enum NoisemakerValidator {
                 throw CompilerIncomplete(stage: "validator", detail: "numeric expression for \(opName).\(key)")
             }
             let originalValue = value
-            if let minimum = spec.field("min")?.number { value = max(value, minimum) }
-            if let maximum = spec.field("max")?.number { value = min(value, maximum) }
+            if let minimum = spec.field("min")?.number, value < minimum { value = minimum }
+            else if let maximum = spec.field("max")?.number, value > maximum { value = maximum }
             if value != originalValue {
                 let identifier: String
                 if node.type == "Member", let path = node.field("path")?.elements?.compactMap(\.string) {
                     identifier = path.joined(separator: ".")
                 } else if let name = node.field("name")?.string {
                     identifier = name
-                } else if let number = node.field("value")?.number, number != 0 {
+                } else if let number = node.field("value")?.number, number != 0, !number.isNaN {
                     identifier = jsNumber(number)
                 } else {
                     identifier = "[\(node.type ?? "unknown")]"
@@ -802,6 +823,9 @@ public enum NoisemakerValidator {
         }
 
         private func jsNumber(_ value: Double) -> String {
+            if value.isNaN { return "NaN" }
+            if value == .infinity { return "Infinity" }
+            if value == -.infinity { return "-Infinity" }
             if value.rounded() == value, abs(value) < 1e15 { return String(Int(value)) }
             return String(value)
         }
@@ -859,6 +883,32 @@ public enum NoisemakerValidator {
             return value
         }
 
+        /// Mirrors upstream validator.js `clone(node)` (`JSON.parse(JSON.stringify(node))`):
+        /// non-finite numbers become `null`, `-0` becomes `0`, `undefined` object fields are
+        /// omitted, and `undefined` array elements become `null`.
+        private func jsonClone(_ node: ParserValue) -> ParserValue {
+            if let number = node.number {
+                if !number.isFinite { return .null }
+                if number == 0 && number.sign == .minus { return .number(0) }
+                return node
+            }
+            if let elements = node.elements {
+                return .array(elements.map { element in
+                    let cloned = jsonClone(element)
+                    return cloned.isUndefined ? .null : cloned
+                })
+            }
+            if let fields = node.fields {
+                let cloned = fields.compactMap { field -> (String, ParserValue)? in
+                    if field.value.isUndefined { return nil }
+                    return (field.name, jsonClone(field.value))
+                }
+                return .object(cloned, position: node.sourcePosition,
+                               subchainArgumentDiagnostics: node.subchainArgumentDiagnostics)
+            }
+            return node
+        }
+
         private func substitute(_ node: ParserValue) throws -> ParserValue {
             guard node.type == "Ident", let name = node.field("name")?.string,
                   let symbol = symbols[name] else { return node }
@@ -867,7 +917,7 @@ public enum NoisemakerValidator {
             guard symbol != node else {
                 throw CompilerIncomplete(stage: "validator", detail: "cyclic symbol \(name)")
             }
-            return symbol.adding("_varRef", .string(name))
+            return jsonClone(symbol).adding("_varRef", .string(name))
         }
 
         private func toSurface(_ node: ParserValue?) -> ParserValue? {
