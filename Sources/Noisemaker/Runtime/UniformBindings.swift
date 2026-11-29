@@ -325,10 +325,12 @@ enum UniformPlan {
         case .number(let number): return [number]
         case .array(let members):
             return try members.prefix(componentCount).map { member in
-                guard case .number(let number) = member else {
+                switch member {
+                case .number(let number): return number
+                case .null: return 0
+                default:
                     throw GraphDiagnostic.unsupported("pass \(pass.id) packed uniform \(name) has nonnumeric array member")
                 }
-                return number
             }
         case .string(let hex) where colorUniforms.contains(name):
             return try colorComponents(hex, pass: pass.id, name: name).prefix(componentCount).map { $0 }
@@ -449,6 +451,7 @@ enum UniformPlan {
         switch value {
         case .number(let number): return [number]
         case .bool(let flag): return [flag ? 1 : 0]
+        case .null: return [0]
         case .array(let values):
             return try values.flatMap { try numeric($0, pass: pass, name: name) }
         default: throw GraphDiagnostic.unsupported("pass \(pass) uniform \(name) is not numeric")

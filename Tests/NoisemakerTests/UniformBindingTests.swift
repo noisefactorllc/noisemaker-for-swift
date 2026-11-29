@@ -103,4 +103,91 @@ struct UniformBindingTests {
             wgsl: "struct Uniforms { data: array<vec4<f32>, 1>, }",
             layout: layout, program: "oversized-slot"))
     }
+
+    @Test func testClonedNullArrayAndScalarUniformsEncodeAsZero() throws {
+        let compiler = try NoisemakerCompiler()
+        let letGraph = try compiler.compile(source: "search synth\nlet t = [1 / 0, -0, 3, 4]\nremap(zoneCount: 1, zone0_bounds: t).write(o0)\nrender(o0)\n")
+        let letPass = try #require(letGraph.passes.first { $0.program.contains("remap") })
+        let letProgram = try #require(letGraph.programs[letPass.program])
+        let letLayout = letProgram.raw.field("uniformLayout")
+        let letPlan = try UniformPlan.parse(type: "Uniforms", wgsl: letProgram.resolvedWGSL,
+            layout: letLayout, program: letPass.program)
+        let letBytes = try letPlan.encode(name: "uniforms", pass: letPass, frame: .zero,
+            size: try RenderSize(width: 64, height: 64))
+        expectEqual(letBytes.count, 4_400)
+        let boundsSlot = try #require(letLayout?.field("zone0_bounds")?.field("slot")?.numberValue)
+        let boundsOffset = Int(boundsSlot) * 16
+        let expectedBounds: [UInt8] = [Float(0), Float(0), Float(3), Float(4)].flatMap { value in
+            withUnsafeBytes(of: value.bitPattern.littleEndian) { Array($0) }
+        }
+        expectEqual(Array(letBytes[boundsOffset..<(boundsOffset + 16)]), expectedBounds)
+
+        // Direct non-finite array control still encodes 4400 bytes with +Infinity in slot 0.
+        let directGraph = try compiler.compile(source: "search synth\nremap(zoneCount: 1, zone0_bounds: [1 / 0, -0, 3, 4]).write(o0)\nrender(o0)\n")
+        let directPass = try #require(directGraph.passes.first { $0.program.contains("remap") })
+        let directProgram = try #require(directGraph.programs[directPass.program])
+        let directPlan = try UniformPlan.parse(type: "Uniforms", wgsl: directProgram.resolvedWGSL,
+            layout: directProgram.raw.field("uniformLayout"), program: directPass.program)
+        let directBytes = try directPlan.encode(name: "uniforms", pass: directPass, frame: .zero,
+            size: try RenderSize(width: 64, height: 64))
+        expectEqual(directBytes.count, 4_400)
+
+        // Compiled let-bound solid.color (direct vec3, 16 bytes) and media.imageSize (packed, 96 bytes).
+        let solidGraph = try compiler.compile(source: "search synth\nlet c = [1 / 0, -0, 0.5]\nsolid(color: c).write(o0)\nrender(o0)\n")
+        let solidPass = try #require(solidGraph.passes.first { $0.program.contains("solid") })
+        let solidBytes = try UniformPlan.direct(.vector(.f32, count: 3)).encode(name: "color",
+            pass: solidPass, frame: .zero, size: try RenderSize(width: 64, height: 64),
+            colorUniforms: ["color"])
+        expectEqual(solidBytes.count, 16)
+        let expectedSolid: [UInt8] = [Float(0), Float(0), Float(0.5)].flatMap { value in
+            withUnsafeBytes(of: value.bitPattern.littleEndian) { Array($0) }
+        }
+        expectEqual(Array(solidBytes.prefix(12)), expectedSolid)
+
+        let mediaGraph = try compiler.compile(source: "search synth\nlet s = [0 / 0, 3]\nmedia(imageSize: s).write(o0)\nrender(o0)\n")
+        let mediaPass = try #require(mediaGraph.passes.first { $0.program.contains("media") })
+        let mediaProgram = try #require(mediaGraph.programs[mediaPass.program])
+        let mediaLayout = mediaProgram.raw.field("uniformLayout")
+        let mediaPlan = try UniformPlan.parse(type: "Uniforms", wgsl: mediaProgram.resolvedWGSL,
+            layout: mediaLayout, program: mediaPass.program)
+        let mediaBytes = try mediaPlan.encode(name: "uniforms", pass: mediaPass, frame: .zero,
+            size: try RenderSize(width: 64, height: 64))
+        expectEqual(mediaBytes.count, 96)
+        let imgSlot = try #require(mediaLayout?.field("imageSize")?.field("slot")?.numberValue)
+        let imgComps = try #require(mediaLayout?.field("imageSize")?.field("components")?.stringValue)
+        let imgCompIndex = ["x": 0, "y": 1, "z": 2, "w": 3][String(imgComps.prefix(1))] ?? 0
+        let imgOffset = Int(imgSlot) * 16 + imgCompIndex * 4
+        let expectedMedia: [UInt8] = [Float(0), Float(3)].flatMap { value in
+            withUnsafeBytes(of: value.bitPattern.littleEndian) { Array($0) }
+        }
+        expectEqual(Array(mediaBytes[imgOffset..<(imgOffset + 8)]), expectedMedia)
+
+        // Direct scalar and struct vector uniforms with cloned null encode as zero.
+        let size = try RenderSize(width: 16, height: 16)
+        let nullPass = GraphPass(id: "nullUniforms", program: "test", raw: .object([]),
+            inputs: [], outputs: [],
+            uniforms: [
+                GraphField(name: "speed", value: .null),
+                GraphField(name: "color", value: .array([.null, .number(0), .number(3), .number(4)]))
+            ],
+            entryPoint: "main", repeatCount: 1)
+        let directNull = try UniformPlan.direct(.f32).encode(name: "speed", pass: nullPass,
+            frame: .zero, size: size)
+        expectEqual(Array(directNull), [UInt8](repeating: 0, count: 4))
+
+        let structNull = try UniformPlan.structure([
+            UniformField(name: "color", type: .vector(.f32, count: 4))
+        ]).encode(name: "u", pass: nullPass, frame: .zero, size: size)
+        expectEqual(Array(structNull), expectedBounds)
+
+        // Genuinely nonnumeric array members in packed uniforms still fail.
+        let badPass = GraphPass(id: "badPacked", program: "test", raw: .object([]),
+            inputs: [], outputs: [],
+            uniforms: [GraphField(name: "bounds", value: .array([.string("bad"), .number(1)]))],
+            entryPoint: "main", repeatCount: 1)
+        let badPlan = UniformPlan.packed(count: 1, [
+            PackedUniformEntry(name: "bounds", slot: 0, components: [0, 1])
+        ])
+        expectThrows(try badPlan.encode(name: "u", pass: badPass, frame: .zero, size: size))
+    }
 }
