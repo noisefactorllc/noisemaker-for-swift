@@ -319,4 +319,158 @@ import Testing
         expectTrue(graph.textures.map(\.key).contains("global_rd_state_chain_0"))
         expectEqual(graph.dimensionParameters["zoom_chain_0"], 8)
     }
+
+    @Test func compileTimeDefinesMatchReferenceFormattingAndTypes() throws {
+        let compiler = try NoisemakerCompiler()
+        let cases: [(name: String, source: String, program: String, prefix: String)] = [
+            (
+                "loopOffset_inf",
+                "search synth\nnoise(loopOffset: 1 / 0).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_Infinity__NOISE_TYPE_10",
+                "const LOOP_OFFSET: f32 = Infinity;\nconst NOISE_TYPE: i32 = 10;\n"
+            ),
+            (
+                "loopOffset_ninf",
+                "search synth\nnoise(loopOffset: -1 / 0).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_-Infinity__NOISE_TYPE_10",
+                "const LOOP_OFFSET: f32 = -Infinity;\nconst NOISE_TYPE: i32 = 10;\n"
+            ),
+            (
+                "loopOffset_nan",
+                "search synth\nnoise(loopOffset: 0 / 0).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_NaN__NOISE_TYPE_10",
+                "const LOOP_OFFSET: f32 = NaN;\nconst NOISE_TYPE: i32 = 10;\n"
+            ),
+            (
+                "type_inf",
+                "search synth\nnoise(type: 1 / 0).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_Infinity",
+                "const LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: f32 = Infinity;\n"
+            ),
+            (
+                "type_ninf",
+                "search synth\nnoise(type: -1 / 0).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_-Infinity",
+                "const LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: f32 = -Infinity;\n"
+            ),
+            (
+                "type_nan",
+                "search synth\nnoise(type: 0 / 0).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_NaN",
+                "const LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: f32 = NaN;\n"
+            ),
+            (
+                "loopOffset_1e20",
+                "search synth\nnoise(loopOffset: 100000000000000000000).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_100000000000000000000__NOISE_TYPE_10",
+                "const LOOP_OFFSET: i32 = 100000000000000000000;\nconst NOISE_TYPE: i32 = 10;\n"
+            ),
+            (
+                "loopOffset_n1e20",
+                "search synth\nnoise(loopOffset: -100000000000000000000).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_-100000000000000000000__NOISE_TYPE_10",
+                "const LOOP_OFFSET: i32 = -100000000000000000000;\nconst NOISE_TYPE: i32 = 10;\n"
+            ),
+            (
+                "loopOffset_1e21",
+                "search synth\nnoise(loopOffset: 1000000000000000000000).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_1e+21__NOISE_TYPE_10",
+                "const LOOP_OFFSET: i32 = 1e+21;\nconst NOISE_TYPE: i32 = 10;\n"
+            ),
+            (
+                "loopOffset_1e_6",
+                "search synth\nnoise(loopOffset: 0.000001).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_0.000001__NOISE_TYPE_10",
+                "const LOOP_OFFSET: f32 = 0.000001;\nconst NOISE_TYPE: i32 = 10;\n"
+            ),
+            (
+                "loopOffset_1e_7",
+                "search synth\nnoise(loopOffset: 0.0000001).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_1e-7__NOISE_TYPE_10",
+                "const LOOP_OFFSET: f32 = 1e-7;\nconst NOISE_TYPE: i32 = 10;\n"
+            ),
+            (
+                "loopOffset_neg0",
+                "search synth\nnoise(loopOffset: -0).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_0__NOISE_TYPE_10",
+                "const LOOP_OFFSET: i32 = 0;\nconst NOISE_TYPE: i32 = 10;\n"
+            ),
+            (
+                "loopOffset_frac",
+                "search synth\nnoise(loopOffset: 1.5).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_1.5__NOISE_TYPE_10",
+                "const LOOP_OFFSET: f32 = 1.5;\nconst NOISE_TYPE: i32 = 10;\n"
+            ),
+            (
+                "loopOffset_nfrac",
+                "search synth\nnoise(loopOffset: -1.5).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_-1.5__NOISE_TYPE_10",
+                "const LOOP_OFFSET: f32 = -1.5;\nconst NOISE_TYPE: i32 = 10;\n"
+            ),
+            (
+                "loopOffset_int",
+                "search synth\nnoise(loopOffset: 42).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_42__NOISE_TYPE_10",
+                "const LOOP_OFFSET: i32 = 42;\nconst NOISE_TYPE: i32 = 10;\n"
+            ),
+            (
+                "type_int",
+                "search synth\nnoise(type: 12).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_12",
+                "const LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: i32 = 12;\n"
+            ),
+            (
+                "type_frac",
+                "search synth\nnoise(type: 1.5).write(o0)\nrender(o0)\n",
+                "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_1.5",
+                "const LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: f32 = 1.5;\n"
+            ),
+            (
+                "curl_ridges_true",
+                "search synth\ncurl(ridges: true).write(o0)\nrender(o0)\n",
+                "node_0_curl__OCTAVES_1__OUTPUT_MODE_3__RIDGES_true",
+                "const OCTAVES: i32 = 1;\nconst OUTPUT_MODE: i32 = 3;\nconst RIDGES: bool = true;\n"
+            ),
+            (
+                "curl_ridges_false",
+                "search synth\ncurl(ridges: false).write(o0)\nrender(o0)\n",
+                "node_0_curl__OCTAVES_1__OUTPUT_MODE_3__RIDGES_false",
+                "const OCTAVES: i32 = 1;\nconst OUTPUT_MODE: i32 = 3;\nconst RIDGES: bool = false;\n"
+            )
+        ]
+
+        for item in cases {
+            let stages = try compiler.compileStages(source: item.source)
+            let programNames = (stages.graph.field("programs")?.objectFields ?? [])
+                .map(\.name)
+                .filter { $0.hasPrefix("node_0_") }
+            expectEqual(programNames, [item.program], "\(item.name) program key")
+
+            let graph = try compiler.compile(source: item.source)
+            let program = try #require(graph.programs[item.program], "\(item.name) compiled program")
+            let original = try #require(
+                stages.graph.field("programs")?.field(item.program)?.field("wgsl")?.stringValue,
+                "\(item.name) original WGSL"
+            )
+            expectEqual(program.resolvedWGSL, item.prefix + original, "\(item.name) resolved WGSL")
+        }
+    }
+
+    @Test func passDefinesMatchReferenceFormattingAndTypes() throws {
+        var registry = try EffectRegistry.bundled()
+        let shader = "@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }"
+        let definition = #"{"namespace":"user","func":"passDefineProbe","passes":[{"program":"probe","defines":{"BIG":100000000000000000000,"SMALL":0.000001,"TINY":0.0000001,"FLAG":true},"inputs":{},"outputs":{"color":"outputTex"}}]}"#
+        try registry.registerPortable(definitionJSON: Data(definition.utf8),
+                                      shaderSources: ["probe": shader])
+        let compiler = NoisemakerCompiler(registry: registry)
+        let source = "search user\npassDefineProbe().write(o0)\nrender(o0)\n"
+        let expectedProgram = "node_0_probe__BIG_100000000000000000000__FLAG_true__SMALL_0.000001__TINY_1e-7"
+        let stages = try compiler.compileStages(source: source)
+        let passProgram = stages.graph.field("passes")?.arrayValue?.first?.field("program")?.stringValue
+        expectEqual(passProgram, expectedProgram)
+        let graph = try compiler.compile(source: source)
+        let program = try #require(graph.programs[expectedProgram])
+        let expectedPrefix = "const BIG: i32 = 100000000000000000000;\nconst SMALL: f32 = 0.000001;\nconst TINY: f32 = 1e-7;\nconst FLAG: bool = true;\n"
+        expectEqual(program.resolvedWGSL, expectedPrefix + shader)
+    }
 }

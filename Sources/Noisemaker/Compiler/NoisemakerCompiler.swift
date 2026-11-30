@@ -145,6 +145,60 @@ public struct NoisemakerCompiler {
         return try StableTaggedJSON.encode(caseFile)
     }
 
+    static func formatJSNumber(_ number: Double) -> String {
+        if number.isNaN { return "NaN" }
+        if number == 0 { return "0" }
+        if number.isInfinite { return number < 0 ? "-Infinity" : "Infinity" }
+        let negative = number < 0
+        let text = String(abs(number))
+        let parts = text.split(separator: "e", maxSplits: 1, omittingEmptySubsequences: false)
+        let mantissa = parts[0]
+        let exponent = parts.count > 1 ? (Int(parts[1]) ?? 0) : 0
+        var digits = ""
+        var seenDot = false
+        var fracCount = 0
+        for ch in mantissa {
+            if ch == "." {
+                seenDot = true
+            } else {
+                digits.append(ch)
+                if seenDot { fracCount += 1 }
+            }
+        }
+        let chars = Array(digits)
+        var firstNonZero = 0
+        while firstNonZero < chars.count && chars[firstNonZero] == "0" {
+            firstNonZero += 1
+        }
+        var lastNonZero = chars.count - 1
+        while lastNonZero > firstNonZero && chars[lastNonZero] == "0" {
+            lastNonZero -= 1
+        }
+        let trimmedTrailing = (chars.count - 1) - lastNonZero
+        let sig = String(chars[firstNonZero...lastNonZero])
+        let k = sig.count
+        let n = exponent - fracCount + trimmedTrailing + k
+        let body: String
+        if k <= n && n <= 21 {
+            body = sig + String(repeating: "0", count: n - k)
+        } else if 0 < n && n <= 21 {
+            let idx = sig.index(sig.startIndex, offsetBy: n)
+            body = "\(sig[..<idx]).\(sig[idx...])"
+        } else if -6 < n && n <= 0 {
+            body = "0." + String(repeating: "0", count: -n) + sig
+        } else {
+            let e = n - 1
+            let expStr = e >= 0 ? "e+\(e)" : "e\(e)"
+            if k == 1 {
+                body = sig + expStr
+            } else {
+                let second = sig.index(after: sig.startIndex)
+                body = "\(sig[sig.startIndex]).\(sig[second...])\(expStr)"
+            }
+        }
+        return negative ? "-\(body)" : body
+    }
+
     private func injectDefines(into source: String, definitions: GraphValue?) throws -> String {
         var prefix = ""
         for field in definitions?.objectFields ?? [] {
@@ -152,10 +206,9 @@ public struct NoisemakerCompiler {
             if let bool = value.boolValue {
                 prefix += "const \(field.name): bool = \(bool ? "true" : "false");\n"
             } else if let number = value.numberValue {
-                let numeric: String
-                if number.rounded() == number && abs(number) < 1e15 { numeric = String(Int(number)) }
-                else { numeric = String(number) }
-                prefix += "const \(field.name): \(number.rounded() == number ? "i32" : "f32") = \(numeric);\n"
+                let numeric = Self.formatJSNumber(number)
+                let type = number.isFinite && number.rounded() == number ? "i32" : "f32"
+                prefix += "const \(field.name): \(type) = \(numeric);\n"
             } else if let string = value.stringValue {
                 prefix += "const \(field.name) = \(string);\n"
             } else {
