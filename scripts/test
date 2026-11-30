@@ -32,21 +32,18 @@ EOF
 fi
 
 if [ -n "${NM_SHARD_INDEX:-}" ] || [ -n "${NM_SHARD_COUNT:-}" ]; then
-  case "${NM_SHARD_INDEX:-}" in
-    ''|*[!0-9]*) printf 'scripts/test: NM_SHARD_INDEX and NM_SHARD_COUNT must be integers\n' >&2; exit 2 ;;
-  esac
+  # .nm-test-shards declares 2 shards: shard 0 holds the CPU oracle and
+  # artifact checks; shard 1 holds the Swift tests. Reject leading zeros,
+  # non-decimal spellings, single-sided variables, and unsupported counts so
+  # an accepted shard setting can never silently run zero suites.
   case "${NM_SHARD_COUNT:-}" in
-    ''|*[!0-9]*) printf 'scripts/test: NM_SHARD_INDEX and NM_SHARD_COUNT must be integers\n' >&2; exit 2 ;;
+    2) ;;
+    *) printf 'scripts/test: NM_SHARD_COUNT must be 2 when sharding (got %s)\n' "${NM_SHARD_COUNT:-<unset>}" >&2; exit 2 ;;
   esac
-  if [ "$NM_SHARD_COUNT" -lt 2 ] || [ "$NM_SHARD_INDEX" -ge "$NM_SHARD_COUNT" ]; then
-    printf 'scripts/test: NM_SHARD_INDEX %s out of range for NM_SHARD_COUNT %s\n' "$NM_SHARD_INDEX" "$NM_SHARD_COUNT" >&2
-    exit 2
-  fi
-  # Shard 0 holds the CPU oracle and artifact checks; shard 1 the Swift tests.
-  case "$NM_SHARD_INDEX" in
+  case "${NM_SHARD_INDEX:-}" in
     0) swift=0 ;;
     1) oracle=0 ;;
-    *) oracle=0; swift=0 ;;
+    *) printf 'scripts/test: NM_SHARD_INDEX must be 0 or 1 for NM_SHARD_COUNT=2 (got %s)\n' "${NM_SHARD_INDEX:-<unset>}" >&2; exit 2 ;;
   esac
 fi
 
