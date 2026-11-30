@@ -12,13 +12,16 @@ public enum GraphDimension {
                    nonfiniteFallback: Double)
     case screenDivide(name: String, fallback: Double)
 
-    static func decode(_ value: GraphValue, context: String) throws -> GraphDimension {
+    /// `minimum` mirrors the upstream `resolveDimension` option: viewport
+    /// origins resolve with `min: 0`, every other dimension keeps the
+    /// stable floor of 1.
+    static func decode(_ value: GraphValue, context: String, minimum: Double = 1) throws -> GraphDimension {
         switch value {
         case .number(let number):
             guard number.isFinite else {
                 throw GraphDiagnostic.unsupported("\(context) dimension \(number)")
             }
-            let pixels = max(1, number.rounded(.down))
+            let pixels = max(minimum, number.rounded(.down))
             guard pixels <= 16_384 else {
                 throw GraphDiagnostic.unsupported("\(context) dimension \(number)")
             }
@@ -26,7 +29,7 @@ public enum GraphDimension {
         case .string(let name):
             if ["screen", "auto", "input", "resolution"].contains(name) { return .screen }
             if name.hasSuffix("%"), let percent = Double(name.dropLast()),
-               percent.isFinite, percent > 0 {
+               percent.isFinite, percent >= 0 {
                 return .percent(percent)
             }
         case .object(let fields):
@@ -104,7 +107,7 @@ public enum GraphDimension {
         throw GraphDiagnostic.unsupported("\(context) dimension is not supported")
     }
 
-    func resolve(screen: Int, parameters: [String: Double]) throws -> Int {
+    func resolve(screen: Int, parameters: [String: Double], floor: Int = 1) throws -> Int {
         let value: Double
         switch self {
         case .screen: value = Double(screen)
@@ -114,7 +117,7 @@ public enum GraphDimension {
             var scaled = (Double(screen) * factor).rounded(.down)
             if let minimum { scaled = max(minimum, scaled) }
             if let maximum { scaled = min(maximum, scaled) }
-            value = max(1, scaled)
+            value = max(Double(floor), scaled)
         case .parameter(let name, let fallback, let power, let multiply, let nonfiniteFallback):
             // Pipeline.resolveDimension does not evaluate function-valued or
             // other nonnumeric parameters; they take the nonfinite fallback.
@@ -132,7 +135,7 @@ public enum GraphDimension {
         guard value.isFinite else {
             throw GraphDiagnostic.unsupported("resolved texture dimension \(value) is not finite")
         }
-        let resolved = max(1, value.rounded(.down))
+        let resolved = max(Double(floor), value.rounded(.down))
         guard resolved <= 16_384 else {
             throw GraphDiagnostic.unsupported("resolved texture dimension \(value) exceeds device subset")
         }

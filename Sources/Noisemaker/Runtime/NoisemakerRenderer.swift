@@ -670,6 +670,7 @@ public final class NoisemakerRenderer {
               attachments.allSatisfy({ $0.width == first.width && $0.height == first.height }) else {
             throw GraphDiagnostic.unsupported("pass \(pass.id) MRT attachments have different dimensions")
         }
+        let viewport = try graph.resolvedViewport(pass: pass, size: size, frame: frame)
         let descriptor = MTLRenderPassDescriptor()
         for (index, target) in attachments.enumerated() {
             descriptor.colorAttachments[index].texture = target
@@ -698,6 +699,13 @@ public final class NoisemakerRenderer {
             throw GraphDiagnostic.missing("Metal render encoder for \(pass.id)")
         }
         encoder.label = pass.id
+        // Honor authored pass viewports on texture outputs and screen alike,
+        // like the upstream WebGPU/WebGL2 backends; omitted viewports keep
+        // Metal's full-attachment default viewport.
+        if let viewport {
+            encoder.setViewport(MTLViewport(originX: viewport.x, originY: viewport.y,
+                width: viewport.w, height: viewport.h, znear: 0, zfar: 1))
+        }
         encoder.setRenderPipelineState(pipeline)
         if let depth = prepared.depthStencil {
             encoder.setDepthStencilState(depth)

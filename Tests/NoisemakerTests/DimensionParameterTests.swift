@@ -42,7 +42,13 @@ struct DimensionParameterTests {
         }
         let oversized = try GraphDimension.decode(.string("100000%"), context: "percentage")
         expectThrows(try oversized.resolve(screen: 64, parameters: [:]))
-        for text in ["0%", "-1%", "inf%", "nan%"] {
+        // Upstream resolveDimension accepts a zero percentage; resolution
+        // floors it like every other dimension.
+        guard case .percent(0) = try GraphDimension.decode(.string("0%"), context: "percentage") else {
+            Issue.record("zero percentage must decode")
+            return
+        }
+        for text in ["-1%", "inf%", "nan%"] {
             expectThrows(try GraphDimension.decode(.string(text), context: "percentage"))
         }
     }

@@ -525,4 +525,92 @@ struct GraphTests {
         expectEqual(graph.dimensionParameters["zoom"], 3)
     }
 
+    private func viewportSpec(_ entries: [String: GraphValue]) -> GraphValue {
+        .object(entries.map { GraphField(name: $0.key, value: $0.value) })
+    }
+
+    @Test func resolvePassViewportMirrorsUpstreamOriginAndExtentResolution() throws {
+        let screen = try RenderSize(width: 64, height: 64)
+        let cases: [(GraphValue, [String: Double], ResolvedViewport?)] = [
+            (viewportSpec(["width": .number(32), "height": .number(32)]), [:],
+                ResolvedViewport(x: 0, y: 0, w: 32, h: 32)),
+            (viewportSpec(["x": .number(0), "y": .number(0), "width": .number(32), "height": .number(32)]), [:],
+                ResolvedViewport(x: 0, y: 0, w: 32, h: 32)),
+            (viewportSpec(["x": .null, "width": .number(16), "height": .number(12)]), [:],
+                ResolvedViewport(x: 0, y: 0, w: 16, h: 12)),
+            (viewportSpec(["y": .null, "width": .number(16), "height": .number(12)]), [:],
+                ResolvedViewport(x: 0, y: 0, w: 16, h: 12)),
+            (viewportSpec(["x": .null, "y": .null, "width": .number(16), "height": .number(12)]), [:],
+                ResolvedViewport(x: 0, y: 0, w: 16, h: 12)),
+            (viewportSpec(["x": .null, "y": .number(4), "width": .number(16), "height": .number(12)]), [:],
+                ResolvedViewport(x: 0, y: 4, w: 16, h: 12)),
+            (viewportSpec(["x": .number(4), "y": .null, "width": .number(16), "height": .number(12)]), [:],
+                ResolvedViewport(x: 4, y: 0, w: 16, h: 12)),
+            (viewportSpec(["w": .number(24), "h": .number(20)]), [:],
+                ResolvedViewport(x: 0, y: 0, w: 24, h: 20)),
+            (viewportSpec(["x": .string("0%"), "y": .string("25%"),
+                           "width": .string("50%"), "height": .string("50%")]), [:],
+                ResolvedViewport(x: 0, y: 16, w: 32, h: 32)),
+            (viewportSpec(["x": .number(-4), "y": .number(-2), "width": .number(16), "height": .number(16)]), [:],
+                ResolvedViewport(x: 0, y: 0, w: 16, h: 16)),
+            (viewportSpec(["width": viewportSpec(["param": .string("volumeSize"), "default": .number(32)]),
+                           "height": viewportSpec(["param": .string("volumeSize"), "power": .number(2),
+                                                   "default": .number(1024)])]),
+                ["volumeSize": 32],
+                ResolvedViewport(x: 0, y: 0, w: 32, h: 1024)),
+            (viewportSpec(["x": viewportSpec(["param": .string("ox"), "paramDefault": .number(0)]),
+                           "y": viewportSpec(["param": .string("oy"), "paramDefault": .number(0)]),
+                           "width": .number(16), "height": .number(12)]),
+                ["ox": 0, "oy": 0],
+                ResolvedViewport(x: 0, y: 0, w: 16, h: 12)),
+        ]
+        for (index, (viewport, uniforms, expected)) in cases.enumerated() {
+            let resolved = try RenderGraph.resolvedViewport(spec: viewport, passID: "pass_\(index)",
+                size: screen, parameters: uniforms)
+            expectEqual(resolved, expected)
+        }
+    }
+
+    @Test func resolvePassViewportPassesNumericBoxesThroughUnchanged() throws {
+        let screen = try RenderSize(width: 64, height: 64)
+        let numeric = viewportSpec(["x": .number(8), "y": .number(12), "w": .number(24), "h": .number(20)])
+        expectEqual(try RenderGraph.resolvedViewport(spec: numeric, passID: "pass_0",
+            size: screen, parameters: [:]), ResolvedViewport(x: 8, y: 12, w: 24, h: 20) as ResolvedViewport?)
+        // The upstream numeric passthrough keeps negative origins verbatim.
+        let negative = viewportSpec(["x": .number(-4), "y": .number(-2), "w": .number(24), "h": .number(20)])
+        expectEqual(try RenderGraph.resolvedViewport(spec: negative, passID: "pass_1",
+            size: screen, parameters: [:]), ResolvedViewport(x: -4, y: -2, w: 24, h: 20) as ResolvedViewport?)
+        expectEqual(try RenderGraph.resolvedViewport(spec: nil, passID: "pass_2",
+            size: screen, parameters: [:]), nil)
+        expectEqual(try RenderGraph.resolvedViewport(spec: .undefined, passID: "pass_3",
+            size: screen, parameters: [:]), nil)
+        expectEqual(try RenderGraph.resolvedViewport(spec: .null, passID: "pass_4",
+            size: screen, parameters: [:]), nil)
+        // Width and height default to the full render surface.
+        let originOnly = viewportSpec(["x": .number(2), "y": .number(4)])
+        expectEqual(try RenderGraph.resolvedViewport(spec: originOnly, passID: "pass_5",
+            size: screen, parameters: [:]), ResolvedViewport(x: 2, y: 4, w: 64, h: 64) as ResolvedViewport?)
+    }
+
+    @Test func resolvePassViewportUsesFrameAutomationAndHostUniforms() throws {
+        let graph = try NoisemakerCompiler().compile(source: "search synth\nsolid().write(o0)\nrender(o0)\n")
+        let size = try RenderSize(width: 64, height: 64)
+        let viewport = viewportSpec(["x": viewportSpec(["param": .string("vx"), "paramDefault": .number(0)]),
+            "width": .number(4), "height": .number(4)])
+        let raw = viewportSpec(["viewport": viewport, "nodeId": .string("viewport-node"),
+            "uniformSpecs": viewportSpec(["vx": viewportSpec(["min": .number(0), "max": .number(32)])])])
+        let oscillator = viewportSpec(["type": .string("Oscillator"), "oscType": .number(2),
+            "min": .number(0), "max": .number(1), "speed": .number(1)])
+        for value in [oscillator, .undefined] {
+            let pass = GraphPass(id: "viewport", program: "probe", raw: raw, inputs: [], outputs: [],
+                uniforms: [GraphField(name: "vx", value: value)], entryPoint: "main", repeatCount: 1)
+            for (time, expected) in [(0.0, 0.0), (0.5, 16.0)] {
+                let frame = FrameState(time: time, delta: 0, frameIndex: 0,
+                    hostUniforms: ["viewport-node": ["vx": .number(expected)]])
+                expectEqual(try graph.resolvedViewport(pass: pass, size: size, frame: frame),
+                    ResolvedViewport(x: expected, y: 0, w: 4, h: 4) as ResolvedViewport?)
+            }
+        }
+    }
+
 }

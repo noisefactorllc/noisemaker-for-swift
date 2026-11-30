@@ -247,19 +247,17 @@ public struct RenderGraph {
                     throw GraphDiagnostic.unsupported("pass \(index) viewport specification")
                 }
                 let numericBox = ["x", "y", "w", "h"].allSatisfy {
-                    viewport.field($0)?.numberValue?.isFinite == true
+                    let field = viewport.field($0)
+                    return field == nil || field!.isNullish || field!.numberValue?.isFinite == true
                 }
                 if numericBox {
-                    guard viewport.field("x")!.numberValue! >= 0,
-                          viewport.field("y")!.numberValue! >= 0,
-                          viewport.field("w")!.numberValue! > 0,
-                          viewport.field("h")!.numberValue! > 0 else {
-                        throw GraphDiagnostic.unsupported("pass \(index) invalid numeric viewport")
-                    }
+                    // Upstream resolvePassViewport accepts any finite origins and
+                    // sizes: null and omitted origins coalesce to 0, and
+                    // resolution clamps origins at 0 and sizes at 1.
                 } else {
                     for field in fields {
                         if field.name == "x" || field.name == "y",
-                           field.value.numberValue == 0 { continue }
+                           field.value.isNullish || field.value.numberValue == 0 { continue }
                         _ = try GraphDimension.decode(field.value,
                             context: "pass \(index) viewport \(field.name)")
                     }
@@ -732,5 +730,67 @@ public struct RenderGraph {
             guard let key = item.key.stringValue else { throw GraphDiagnostic.invalid("\(context) has non-string key") }
             return GraphNamedValue(key: key, value: item.value)
         }
+    }
+}
+
+struct ResolvedViewport: Equatable, Sendable {
+    let x: Double
+    let y: Double
+    let w: Double
+    let h: Double
+}
+
+extension RenderGraph {
+    /// Mirror of upstream `Pipeline.resolvePassViewport`. A fully numeric
+    /// x/y/w/h box passes through unchanged, exactly like a manually
+    /// constructed graph pass. Every other spec resolves origins with the
+    /// zero floor (null and omitted origins coalesce to 0) and sizes against
+    /// the render surface with the one-texel floor.
+    func resolvedViewport(pass: GraphPass, size: RenderSize,
+                          frame: FrameState) throws -> ResolvedViewport? {
+        guard let spec = pass.raw.field("viewport"), !spec.isNullish else { return nil }
+        var parameters: [String: Double] = [:]
+        for field in pass.uniforms {
+            let raw = pass.runtimeUniformValue(named: field.name, frame: frame) ?? field.value
+            let value = AutomationEvaluator.resolve(raw, time: frame.time,
+                parameterSpec: pass.raw.field("uniformSpecs")?.field(field.name), inputs: frame.inputs)
+            switch value {
+            case .undefined, .null: break
+            case .number(let number): parameters[field.name] = number
+            case .bool(let flag): parameters[field.name] = flag ? 1 : 0
+            case .string(let text):
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                parameters[field.name] = trimmed.isEmpty ? 0 : Double(trimmed) ?? .nan
+            default: parameters[field.name] = .nan
+            }
+        }
+        return try Self.resolvedViewport(spec: spec, passID: pass.id,
+            size: size, parameters: parameters)
+    }
+
+    static func resolvedViewport(spec: GraphValue?, passID: String, size: RenderSize,
+                                 parameters: [String: Double]) throws -> ResolvedViewport? {
+        guard let spec, !spec.isNullish, spec.objectFields != nil else { return nil }
+        let numeric = ["x", "y", "w", "h"].map { spec.field($0)?.numberValue }
+        if numeric.allSatisfy({ $0?.isFinite == true }) {
+            return ResolvedViewport(x: numeric[0]!, y: numeric[1]!, w: numeric[2]!, h: numeric[3]!)
+        }
+        func origin(_ name: String, screen: Int) throws -> Double {
+            let field = spec.field(name)
+            let raw = (field?.isNullish ?? true) ? GraphValue.number(0) : field!
+            let dimension = try GraphDimension.decode(raw, context: "pass \(passID) viewport \(name)", minimum: 0)
+            return Double(try dimension.resolve(screen: screen, parameters: parameters, floor: 0))
+        }
+        func extent(_ names: [String], screen: Int) throws -> Double {
+            guard let field = names.compactMap({ spec.field($0) }).first(where: { !$0.isNullish }) else {
+                return Double(screen)
+            }
+            let dimension = try GraphDimension.decode(field, context: "pass \(passID) viewport \(names[0])")
+            return Double(try dimension.resolve(screen: screen, parameters: parameters))
+        }
+        return ResolvedViewport(x: try origin("x", screen: size.width),
+            y: try origin("y", screen: size.height),
+            w: try extent(["w", "width"], screen: size.width),
+            h: try extent(["h", "height"], screen: size.height))
     }
 }

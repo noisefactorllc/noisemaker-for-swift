@@ -115,6 +115,55 @@ struct RuntimeGPUTests {
         }
     }
 
+    @Test func authoredTextureViewportsUsePassParametersAndPreserveOutsidePixels() throws {
+        let device = try requireValue(MTLCreateSystemDefaultDevice(), "Native Metal host required")
+        let queue = try requireValue(device.makeCommandQueue())
+        let blue = "@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(0.0, 0.0, 1.0, 1.0); }"
+        let green = "@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(0.0, 1.0, 0.0, 1.0); }"
+        let cases: [([String: Any], [String: Double], [Int])] = [
+            (["x": 8, "y": 12, "w": 24, "h": 20], [:], [8, 12, 24, 20]),
+            (["width": 20, "height": 16], [:], [0, 0, 20, 16]),
+            (["x": NSNull(), "y": NSNull(), "width": 20, "height": 16], [:], [0, 0, 20, 16]),
+            (["x": ["param": "vx", "default": 0], "y": ["param": "vy", "default": 0],
+              "width": ["param": "vw", "default": 1], "height": ["param": "vh", "default": 1]],
+             ["vx": 8, "vy": 12, "vw": 24, "vh": 20], [8, 12, 24, 20])
+        ]
+        for (viewport, uniforms, box) in cases {
+            for clear in [false, true] {
+                var registry = try EffectRegistry.bundled()
+                let definition: [String: Any] = ["namespace": "user", "func": "viewportProbe", "starter": true,
+                    "passes": [
+                        ["program": "blue", "outputs": ["color": "outputTex"]],
+                        ["program": "green", "clear": clear, "viewport": viewport,
+                         "uniforms": uniforms, "outputs": ["color": "outputTex"]]
+                    ]]
+                try registry.registerPortable(definitionJSON: JSONSerialization.data(withJSONObject: definition),
+                    shaderSources: ["blue": blue, "green": green])
+                let graph = try NoisemakerCompiler(registry: registry).compile(source:
+                    "search user\nviewportProbe().write(o0)\nrender(o0)\n")
+                let renderer = try NoisemakerRenderer(device: device, graph: graph,
+                    size: RenderSize(width: 64, height: 64),
+                    defaultVertexWGSL: try requireValue(registry.defaultVertex.field("wgsl")?.stringValue),
+                    registry: registry)
+                let command = try requireValue(queue.makeCommandBuffer())
+                let output = try renderer.encode(into: command)
+                let (buffer, stride) = try readback(output, into: command, device: device)
+                command.commit(); command.waitUntilCompleted()
+                expectEqual(command.status, .completed, "\(String(describing: command.error))")
+                if let error = command.error { throw error }
+                var mismatches = 0
+                for y in 0..<64 {
+                    for x in 0..<64 {
+                        let inside = x >= box[0] && x < box[0] + box[2] && y >= box[1] && y < box[1] + box[3]
+                        let expected: [Float] = inside ? [0, 1, 0, 1] : (clear ? [0, 0, 0, 0] : [0, 0, 1, 1])
+                        if pixel(buffer, rowBytes: stride, x: x, y: y) != expected { mismatches += 1 }
+                    }
+                }
+                expectEqual(mismatches, 0, "viewport \(viewport), clear \(clear)")
+            }
+        }
+    }
+
     @Test func colorBlendFactorsMatchSourceAndDestinationContributions() throws {
         let device = try requireValue(MTLCreateSystemDefaultDevice(), "Native Metal host required")
         let queue = try requireValue(device.makeCommandQueue())
