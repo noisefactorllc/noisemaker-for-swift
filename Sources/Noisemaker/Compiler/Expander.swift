@@ -288,8 +288,7 @@ public enum NoisemakerExpander {
             if let string = value.stringValue { return string }
             if let boolean = value.boolValue { return boolean ? "true" : "false" }
             if let number = value.numberValue {
-                if number.rounded() == number && abs(number) < 1e15 { return String(Int(number)) }
-                return String(number)
+                return NoisemakerCompiler.formatJSNumber(number)
             }
             throw CompilerIncomplete(stage: "expander", detail: "non-scalar compile-time define")
         }
