@@ -446,9 +446,69 @@ import Testing
         #expect(letImageSizeVal.elements?[1].number?.sign == .plus)
         #expect(diagSummaries(letImageSize).isEmpty)
 
-        // Non-Number array elements stay on the existing CompilerIncomplete path.
-        #expect(throws: CompilerIncomplete.self) {
-            _ = try validate("search synth\nsolid(color: [true, 1]).write(o0)\nrender(o0)\n")
+        // Non-Number array elements coerce to 0 with S002 while let-cloned numeric nulls keep null.
+        let mixedDirect = try validate("search synth\nsolid(color: [true, 1]).write(o0)\nrender(o0)\n")
+        #expect(try arg(mixedDirect, op: "synth.solid", name: "color") == .array([.number(0), .number(1)]))
+        #expect(diagSummaries(mixedDirect).map { "\($0.code):\($0.message)" } == [
+            "S002:Array element must be a number for 'color' in solid()"
+        ])
+
+        let mixedLet = try validate("search synth\nlet t = [1 / 0, false, \"raw\"]\nsolid(color: t).write(o0)\nrender(o0)\n")
+        #expect(try arg(mixedLet, op: "synth.solid", name: "color") == .array([.null, .number(0), .number(0)]))
+        #expect(diagSummaries(mixedLet).map { "\($0.code):\($0.message)" } == [
+            "S002:Array element must be a number for 'color' in solid()",
+            "S002:Array element must be a number for 'color' in solid()"
+        ])
+    }
+}
+
+extension ValidatorTests {
+    @Test func arrayLiteralWarningsPreserveNumbersAndReplaceEachNonnumericElement() throws {
+        let registry = try EffectRegistry.bundled()
+        let fixtures: [(source: String, op: String, parameter: String, numbers: [Double], identifiers: [String])] = [
+            ("search synth, mixer\nnoise().blendMode(tex: [true, 2, false]).write(o0)",
+             "mixer.blendMode", "tex", [0, 2, 0], ["true", "[Boolean]"]),
+            ("search synth, mixer\nlet x = 7\nnoise().blendMode(tex: [x, 2]).write(o0)",
+             "mixer.blendMode", "tex", [0, 2], ["x"]),
+            ("search synth, mixer\nnoise().blendMode(tex: [1, 2]).write(o0)",
+             "mixer.blendMode", "tex", [1, 2], []),
+            ("search synth\nsolid(color: [1, false, \"raw\", 1]).write(o0)",
+             "synth.solid", "color", [1, 0, 0, 1], ["[Boolean]", "raw"]),
+            ("search synth\nsolid(color: [false, true, false]).write(o0)",
+             "synth.solid", "color", [0, 0, 0], ["[Boolean]", "true", "[Boolean]"]),
+            ("search synth\nmedia(imageSize: [42, true]).write(o0)",
+             "synth.media", "imageSize", [42, 0], ["true"]),
+            ("search classicNoisedeck\ncellNoise(paletteOffset: [2, true, -3]).write(o0)",
+             "classicNoisedeck.cellNoise", "paletteOffset", [2, 0, -3], ["true"]),
+            ("search synth\nremap(zone0_bounds: [0, true, 1, false]).write(o0)",
+             "synth.remap", "zone0_bounds", [0, 0, 1, 0], ["true", "[Boolean]"]),
+            ("search synth\nlet rgb = [1, false, \"raw\"]\nsolid(color: rgb).write(o0)",
+             "synth.solid", "color", [1, 0, 0], ["[Boolean]", "raw"])
+        ]
+        for fixture in fixtures {
+            do {
+                let ast = try NoisemakerParser.parse(fixture.source + "\nrender(o0)")
+                let validated = try NoisemakerValidator.validate(ast, registry: registry)
+                let steps = try #require(validated.field("plans")?.elements?.first?.field("chain")?.elements)
+                let step = try #require(steps.first { $0.field("op")?.string == fixture.op })
+                #expect(step.field("args")?.field(fixture.parameter) == .array(fixture.numbers.map(ParserValue.number)),
+                        "\(fixture.source)")
+                #expect(step.field("argSources")?.field(fixture.parameter)?.string == "array",
+                        "\(fixture.source)")
+                let diagnostics = try #require(validated.field("diagnostics")?.elements)
+                let call = fixture.op.split(separator: ".").last!
+                let message = "Array element must be a number for '\(fixture.parameter)' in \(call)()"
+                #expect(diagnostics.map { $0.field("code")?.string } == fixture.identifiers.map { _ in "S002" },
+                        "\(fixture.source)")
+                #expect(diagnostics.map { $0.field("severity")?.string } == fixture.identifiers.map { _ in "warning" },
+                        "\(fixture.source)")
+                #expect(diagnostics.map { $0.field("message")?.string } == fixture.identifiers.map { _ in message },
+                        "\(fixture.source)")
+                #expect(diagnostics.map { $0.field("identifier")?.string } == fixture.identifiers.map(Optional.some),
+                        "\(fixture.source)")
+            } catch {
+                Issue.record("\(fixture.source) failed validation: \(error)")
+            }
         }
     }
 }
