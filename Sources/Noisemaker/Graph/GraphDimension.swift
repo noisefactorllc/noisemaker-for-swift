@@ -125,7 +125,8 @@ public enum GraphDimension {
                 value = fallback
             }
         case .screenDivide(let name, let fallback):
-            let divisor = parameters[name] ?? fallback
+            let raw = parameters[name] ?? fallback
+            let divisor = raw.isFinite ? raw : fallback
             guard divisor > 0 else { throw GraphDiagnostic.unsupported("invalid screen divisor \(name)") }
             value = (Double(screen) / divisor).rounded()
         }

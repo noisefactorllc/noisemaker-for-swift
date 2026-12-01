@@ -118,25 +118,26 @@ struct GraphTests {
         expectEqual(graph.textures[0].raw.field("mipmaps")?.boolValue, true)
     }
 
-    @Test func testPassConditionsCompareRawUniformsBeforeAutomation() throws {
-        let automation: GraphValue = .object([
-            GraphField(name: "type", value: .string("Midi")),
-            GraphField(name: "mode", value: .number(5)),
-            GraphField(name: "channel", value: .number(1)),
-            GraphField(name: "cc", value: .undefined)
-        ])
-        let pass = GraphPass(id: "conditional", program: "noop", raw: .object([]),
-            inputs: [], outputs: [],
-            uniforms: [GraphField(name: "gate", value: automation)],
-            entryPoint: "main", repeatCount: 1)
-        let conditions = GraphConditions(skipIf: [],
-            runIf: [GraphPredicate(uniform: "gate", equals: .number(1))])
-        let inputs = AutomationInputs(midi: MIDIInputSnapshot(aggregate:
-            MIDIStateSnapshot(channels: [1: MIDIChannelSnapshot(cc: [1: 127])])))
-        let frame = FrameState(time: 0, delta: 0, frameIndex: 0, inputs: inputs)
-        // Pipeline.shouldSkipPass compares the tagged object by JS identity
-        // before WebGPU resolves it to a numeric binding. It cannot equal 1.
-        expectTrue(conditions.shouldSkip(pass: pass, frame: frame))
+    @Test func testPassConditionsResolveAutomationBeforeComparing() throws {
+        let source = """
+            search synth, points, render
+            solid().pointsEmit().pointsBillboardRender(blendMode: osc(min: 1, max: 1), viewMode: ortho).write(o0)
+            render(o0)
+            """
+        let graph = try NoisemakerCompiler().compile(source: source)
+        let blendOnePass = try requireValue(graph.passes.first(where: { pass in
+            pass.conditions?.runIf.contains(where: { $0.uniform == "blendMode" && $0.equals.numberValue == 1 }) == true
+        }))
+        let blendZeroPass = try requireValue(graph.passes.first(where: { pass in
+            pass.conditions?.runIf.contains(where: { $0.uniform == "blendMode" && $0.equals.numberValue == 0 }) == true
+        }))
+        expectEqual(blendOnePass.conditions?.shouldSkip(pass: blendOnePass, frame: .zero), false)
+        expectEqual(blendZeroPass.conditions?.shouldSkip(pass: blendZeroPass, frame: .zero), true)
+
+        let skipOne = GraphConditions(
+            skipIf: [GraphPredicate(uniform: "blendMode", equals: .number(1))],
+            runIf: [])
+        expectEqual(skipOne.shouldSkip(pass: blendOnePass, frame: .zero), true)
     }
 
     @Test func testLiteralDimensionsFloorThenClampLikeSource() throws {
@@ -504,15 +505,24 @@ struct GraphTests {
         expectThrows(try graph.validateDimensions(for: RenderSize(width: 257, height: 129)))
     }
 
-    @Test func testNonNumericScreenDivisorRefusesAndNumericUsesLastPass() throws {
+    @Test func testNonNumericScreenDivisorFallsBackToDefaultAndNumericUsesLastPass() throws {
         let divisor: [String: Any] = ["$type": "object", "entries": [["screenDivide", "zoom"]]]
+        let divisorWithDefault: [String: Any] = [
+            "$type": "object",
+            "entries": [["screenDivide", "zoom"], ["default", 32]]
+        ]
         let nonnumeric = try changingGraph(fixture()) { fields in
             try changeTexture(&fields, name: "node_0_out", field: "width", to: divisor)
+            try changeTexture(&fields, name: "node_0_out", field: "height", to: divisorWithDefault)
             try addUniform(&fields, pass: 0, name: "zoom", value: [
                 "$type": "object", "entries": [["oscillator", "unresolved"]]
             ])
         }
-        expectThrows(try RenderGraph(exportedCaseData: nonnumeric))
+        let nonnumericGraph = try RenderGraph(exportedCaseData: nonnumeric)
+        expectTrue(nonnumericGraph.dimensionParameters["zoom"]?.isNaN == true)
+        let target = try requireValue(nonnumericGraph.textures.first { $0.key == "node_0_out" })
+        expectEqual(try target.width.resolve(screen: 256, parameters: nonnumericGraph.dimensionParameters), 256)
+        expectEqual(try target.height.resolve(screen: 256, parameters: nonnumericGraph.dimensionParameters), 8)
         let varying = try changingGraph(fixture()) { fields in
             try changeTexture(&fields, name: "node_0_out", field: "width", to: divisor)
             try addUniform(&fields, pass: 0, name: "zoom", value: 2)

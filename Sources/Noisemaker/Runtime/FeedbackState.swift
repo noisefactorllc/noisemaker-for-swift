@@ -14,7 +14,9 @@ final class FeedbackState: @unchecked Sendable {
     private var failed = false
 
     init(device: MTLDevice, graph: RenderGraph, size: RenderSize) throws {
-        let bindings = try SurfaceManager(surfaces: graph.globalSurfaceNames)
+        let bindings = try SurfaceManager(
+            surfaces: graph.globalSurfaceNames,
+            persistentSurfaces: graph.persistentSurfaceNames)
         var targets: [String: MTLTexture] = [:]
         for name in graph.globalSurfaceNames {
             let logical = "global_\(name)"

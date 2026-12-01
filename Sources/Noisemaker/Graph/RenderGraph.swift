@@ -61,10 +61,12 @@ struct GraphConditions {
 
     func shouldSkip(pass: GraphPass, frame: FrameState) -> Bool {
         func matches(_ condition: GraphPredicate) -> Bool {
-            let raw = pass.uniforms.first(where: { $0.name == condition.uniform })?.value
+            let raw = pass.runtimeUniformValue(named: condition.uniform, frame: frame)
             let resolved: GraphValue
             if let raw, !raw.isNullish {
-                resolved = raw
+                resolved = AutomationEvaluator.resolve(raw, time: frame.time,
+                    parameterSpec: pass.raw.field("uniformSpecs")?.field(condition.uniform),
+                    inputs: frame.inputs)
             } else {
                 switch condition.uniform {
                 case "frame": resolved = .number(Double(frame.frameIndex))
@@ -108,6 +110,11 @@ public struct RenderGraph {
     public let renderSurface: String
     let dimensionParameters: [String: Double]
     let globalSurfaceNames: [String]
+    let feedbackSurfaceNames: Set<String>
+    let persistentGlobalSurfaceNames: Set<String>
+    var persistentSurfaceNames: Set<String> {
+        feedbackSurfaceNames.union(persistentGlobalSurfaceNames)
+    }
     let conservativePersistentTextureNames: [String]
     var persistentTextureNames: [String]
     public let externalTextureNames: [String]
@@ -503,11 +510,19 @@ public struct RenderGraph {
         }
         var produced = Set<String>()
         var globalNames = Set<String>()
+        var readBeforeWriteGlobalNames = Set<String>()
+        var writtenGlobalNames = Set<String>()
         var externalNames = Set<String>()
         var persistentNames = Set(textures.compactMap { texture -> String? in
             guard !texture.key.hasPrefix("global_"),
                   (texture.mipmaps || texture.raw.field("persistent")?.boolValue == true) else { return nil }
             return texture.key
+        })
+        let persistentGlobalNames = Set(textures.compactMap { texture -> String? in
+            guard texture.key.hasPrefix("global_"),
+                  !Self.isExternalMeshTexture(texture.key),
+                  texture.raw.field("persistent")?.boolValue == true else { return nil }
+            return String(texture.key.dropFirst(7))
         })
         for pass in passes {
             let storageNames = pass.raw.field("storageTextures")?.objectFields?
@@ -549,7 +564,11 @@ public struct RenderGraph {
                 if Self.isExternalMeshTexture(source) || source == "midiNoteGrid" {
                     externalNames.insert(source)
                 } else if source.hasPrefix("global_") {
-                    globalNames.insert(String(source.dropFirst(7)))
+                    let name = String(source.dropFirst(7))
+                    globalNames.insert(name)
+                    if !writtenGlobalNames.contains(name) {
+                        readBeforeWriteGlobalNames.insert(name)
+                    }
                 }
             }
             let blends = pass.raw.field("blend").map { blend -> Bool in
@@ -574,7 +593,9 @@ public struct RenderGraph {
             }
             for target in outputNames {
                 if target.hasPrefix("global_") {
-                    globalNames.insert(String(target.dropFirst(7)))
+                    let name = String(target.dropFirst(7))
+                    globalNames.insert(name)
+                    writtenGlobalNames.insert(name)
                 } else {
                     produced.insert(target)
                 }
@@ -592,6 +613,8 @@ public struct RenderGraph {
         self.renderSurface = renderSurface
         self.dimensionParameters = try Self.dimensionParameters(passes: passes, textures: textures)
         self.globalSurfaceNames = globalNames.sorted()
+        self.feedbackSurfaceNames = readBeforeWriteGlobalNames.intersection(writtenGlobalNames)
+        self.persistentGlobalSurfaceNames = persistentGlobalNames
         self.conservativePersistentTextureNames = persistentNames.sorted()
         self.persistentTextureNames = persistentNames.sorted()
         self.externalTextureNames = externalNames.sorted()
@@ -668,12 +691,11 @@ public struct RenderGraph {
 
     private static func dimensionParameters(passes: [GraphPass], textures: [GraphTexture]) throws -> [String: Double] {
         var names = Set<String>()
-        var divisors = Set<String>()
         for texture in textures {
             for dimension in [texture.width, texture.height] {
                 switch dimension {
                 case .parameter(let name, _, _, _, _): names.insert(name)
-                case .screenDivide(let name, _): names.insert(name); divisors.insert(name)
+                case .screenDivide(let name, _): names.insert(name)
                 default: break
                 }
             }
@@ -683,14 +705,7 @@ public struct RenderGraph {
             for field in pass.uniforms where names.contains(field.name) {
                 // Pipeline.collectDefaultUniforms merges pass uniforms in graph order.
                 // Later pass values also govern shared scoped texture dimensions.
-                if divisors.contains(field.name) {
-                    guard let number = field.value.numberValue, number.isFinite else {
-                        throw GraphDiagnostic.unsupported("texture dimension parameter \(field.name) is not a finite number")
-                    }
-                    result[field.name] = number
-                    continue
-                }
-                // A parameter dimension reads an undefined or null value as
+                // Dimension parameters read an undefined or null value as
                 // missing and any other value as JavaScript Number() reads it. A
                 // function or object value is NaN, which the dimension's nonfinite
                 // fallback sizes, as Pipeline.resolveDimension does.

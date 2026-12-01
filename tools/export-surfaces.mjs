@@ -37,8 +37,40 @@ try {
       cases.push({surface,repeat,frames})
     }
   }
+  const persistentCases = []
+  for (const mode of ['feedback', 'persistent']) {
+    for (const surface of ['o0', 'custom']) {
+      for (const writes of [0, 1, 2]) {
+        const p = Object.create(Pipeline.prototype)
+        p.surfaces = new Map([[surface, {read: `global_${surface}_read`, write: `global_${surface}_write`} ]])
+        if (mode === 'feedback') {
+          p._feedbackSurfaces = new Set([surface])
+        } else {
+          p.graph = { textures: new Map([[`global_${surface}`, { persistent: true }]]) }
+        }
+        p.frameIndex = 0
+        const frames = []
+        for (let frame = 0; frame < 2; frame++) {
+          p.frameReadTextures = new Map([...p.surfaces].map(([name,s]) => [name,s.read]))
+          p.frameWriteTextures = new Map([...p.surfaces].map(([name,s]) => [name,s.write]))
+          const steps = []
+          const pass = { outputs: {color: `global_${surface}`} }
+          for (let step = 0; step < writes; step++) {
+            steps.push({read:p.frameReadTextures.get(surface),write:p.frameWriteTextures.get(surface)})
+            const state = {writeSurfaces:Object.fromEntries(p.frameWriteTextures)}
+            p.updateFrameSurfaceBindings(pass, state)
+          }
+          const finalRead = p.frameReadTextures.get(surface)
+          p.swapBuffers()
+          frames.push({steps,finalRead,nextRead:p.surfaces.get(surface).read,nextWrite:p.surfaces.get(surface).write})
+          p.frameIndex++
+        }
+        persistentCases.push({mode,surface,writes,frames})
+      }
+    }
+  }
   const output = resolve(process.argv[2] || join(root, '.build/reference/surfaces.json'))
   mkdirSync(dirname(output), {recursive:true})
-  writeFileSync(output, JSON.stringify({reference:lock,cases},null,2)+'\n')
-  console.log(`Surface oracle: ${cases.length} cases, two frames each`)
+  writeFileSync(output, JSON.stringify({reference:lock,cases,persistentCases},null,2)+'\n')
+  console.log(`Surface oracle: ${cases.length} cases, ${persistentCases.length} persistent cases, two frames each`)
 } finally { archive?.cleanup() }

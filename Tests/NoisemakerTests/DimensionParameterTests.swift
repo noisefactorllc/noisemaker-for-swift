@@ -103,4 +103,25 @@ struct DimensionParameterTests {
             }
         }
     }
+
+    @Test func functionValuedAndAutomatedScreenDivideFallBackToSpecDefault() throws {
+        let sources = [
+            "search synth\ncellularAutomata(zoom: () => 2).write(o0)\nrender(o0)\n",
+            "search synth\ncellularAutomata(zoom: osc(min: 0.5, max: 1)).write(o0)\nrender(o0)\n"
+        ]
+        let compiler = try NoisemakerCompiler()
+        for source in sources {
+            for graph in [try compiler.compile(source: source), try compiler.compileForHost(source: source)] {
+                let stateTextures = graph.textures.filter {
+                    if case .screenDivide = $0.width { return true }
+                    return false
+                }
+                expectTrue(!stateTextures.isEmpty)
+                for texture in stateTextures {
+                    expectEqual(try texture.width.resolve(screen: 256, parameters: graph.dimensionParameters), 8, texture.key)
+                    expectEqual(try texture.height.resolve(screen: 256, parameters: graph.dimensionParameters), 8, texture.key)
+                }
+            }
+        }
+    }
 }
