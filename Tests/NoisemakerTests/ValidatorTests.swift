@@ -195,4 +195,325 @@ import Testing
             #expect(actual == expected, "\(id)")
         }
     }
+
+    @Test func midiAndAudioAutomationDescriptorsMatchPinnedReference() throws {
+        let registry = try EffectRegistry.bundled()
+        func validate(_ source: String) throws -> ParserValue {
+            let ast = try NoisemakerParser.parse(source)
+            return try NoisemakerValidator.validate(ast, registry: registry)
+        }
+        func seedArg(_ validated: ParserValue) throws -> ParserValue {
+            try #require(validated.field("plans")?.elements?[0].field("chain")?.elements?[0].field("args")?.field("seed"))
+        }
+        func diags(_ validated: ParserValue) -> [(code: String, severity: String, message: String)] {
+            (validated.field("diagnostics")?.elements ?? []).map {
+                ($0.field("code")?.string ?? "", $0.field("severity")?.string ?? "", $0.field("message")?.string ?? "")
+            }
+        }
+
+        // Valid basic midi(), single-quoted name with "," (must not truncate), JSON-escaped name, zone/members
+        let basicMidi = try validate("search synth\nnoise(seed: midi(1)).write(o0)\nrender(o0)\n")
+        let basicMidiArg = try seedArg(basicMidi)
+        #expect(diags(basicMidi).isEmpty)
+        #expect(basicMidiArg.field("type")?.string == "Midi")
+        #expect(basicMidiArg.field("channel")?.number == 1)
+        #expect(basicMidiArg.field("mode")?.number == 4)
+        #expect(basicMidiArg.field("min")?.number == 0)
+        #expect(basicMidiArg.field("max")?.number == 1)
+        #expect(basicMidiArg.field("sensitivity")?.number == 1)
+        #expect(basicMidiArg.field("_invalid") == nil)
+
+        let commaMidi = try validate("search synth\nnoise(seed: midi(1, name: 'a\",\"b', id: 'dev\\'1')).write(o0)\nrender(o0)\n")
+        let commaMidiArg = try seedArg(commaMidi)
+        #expect(diags(commaMidi).isEmpty)
+        #expect(commaMidiArg.field("name")?.string == "a\",\"b")
+        #expect(commaMidiArg.field("id")?.string == "dev'1")
+
+        let jsonMidi = try validate("search synth\nnoise(seed: midi(1, name: \"Synth \\\"1\\\"\\tA\")).write(o0)\nrender(o0)\n")
+        #expect(diags(jsonMidi).isEmpty)
+        #expect(try seedArg(jsonMidi).field("name")?.string == "Synth \"1\"\tA")
+
+        let zoneMidi = try validate("search synth\nnoise(seed: midi(zone: midiZone.lower, members: 4, mode: midiMode.cc, cc: 74)).write(o0)\nrender(o0)\n")
+        let zoneMidiArg = try seedArg(zoneMidi)
+        #expect(diags(zoneMidi).isEmpty)
+        #expect(zoneMidiArg.field("channel")?.isUndefined == true)
+        #expect(zoneMidiArg.field("zone")?.number == 0)
+        #expect(zoneMidiArg.field("members")?.number == 4)
+        #expect(zoneMidiArg.field("mode")?.number == 5)
+        #expect(zoneMidiArg.field("cc")?.number == 74)
+
+        // Invalid MIDI cc14, missing nrpn, out-of-range channel
+        let badCc14 = try validate("search synth\nnoise(seed: midi(1, mode: midiMode.cc14, cc: 32)).write(o0)\nrender(o0)\n")
+        let badCc14Arg = try seedArg(badCc14)
+        #expect(badCc14Arg.field("_invalid")?.bool == true)
+        #expect(badCc14Arg.field("cc")?.number == 1)
+        #expect(diags(badCc14).map { "\($0.code):\($0.message)" } == ["S002:midi() cc must be at most 31 (got 32)"])
+
+        let missingNrpn = try validate("search synth\nnoise(seed: midi(1, mode: midiMode.nrpn)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(missingNrpn).field("_invalid")?.bool == true)
+        #expect(diags(missingNrpn).map { "\($0.code):\($0.message)" } == ["S002:midi() nrpn mode requires a parameter number: '[Midi]'"])
+
+        // Valid and invalid audio() descriptors, including boolean channel formatting and string channel error
+        let basicAudio = try validate("search synth\nnoise(seed: audio(audioBand.low)).write(o0)\nrender(o0)\n")
+        let basicAudioArg = try seedArg(basicAudio)
+        #expect(diags(basicAudio).isEmpty)
+        #expect(basicAudioArg.field("type")?.string == "Audio")
+        #expect(basicAudioArg.field("band")?.number == 0)
+        #expect(basicAudioArg.field("_invalid")?.bool == false)
+
+        let devAudio = try validate("search synth\nnoise(seed: audio(low, 0.2, 0.8, channel: 2, name: 'Mic \"A\",\"B\"', id: \"dev-1\")).write(o0)\nrender(o0)\n")
+        let devAudioArg = try seedArg(devAudio)
+        #expect(diags(devAudio).isEmpty)
+        #expect(devAudioArg.field("channel")?.number == 2)
+        #expect(devAudioArg.field("name")?.string == "Mic \"A\",\"B\"")
+        #expect(devAudioArg.field("id")?.string == "dev-1")
+        #expect(devAudioArg.field("_invalid")?.bool == false)
+
+        let badBoolCh = try validate("search synth\nnoise(seed: audio(audioBand.low, channel: true)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(badBoolCh).field("_invalid")?.bool == true)
+        #expect(diags(badBoolCh).map { "\($0.code):\($0.message)" } == ["S002:audio() channel must be a positive integer from 1 to 32 (got true)"])
+
+        let badStrCh = try validate("search synth\nnoise(seed: audio(audioBand.low, channel: \"1\")).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(badStrCh).field("_invalid")?.bool == true)
+        #expect(diags(badStrCh).map { "\($0.code):\($0.message)" } == ["S001:String literal not allowed for audio() channel: '1'"])
+
+        let badBandNum = try validate("search synth\nnoise(seed: audio(9)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(badBandNum).field("_invalid")?.bool == true)
+        #expect(diags(badBandNum).map { "\($0.code):\($0.message)" } == ["S002:audio() band must resolve to an integer from 0 to 4 (got 9)"])
+
+        let badBandIdent = try validate("search synth\nnoise(seed: audio(bogus)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(badBandIdent).field("_invalid")?.bool == true)
+        #expect(diags(badBandIdent).map { "\($0.code):\($0.message)" } == ["S002:audio() band must resolve to an integer from 0 to 4 (got undefined): 'bogus'"])
+
+        // Nested osc(midi(audio())) + invalid propagation + let-bound substitution
+        let nested = try validate("search synth\nnoise(seed: osc(speed: midi(1, min: audio(audioBand.mid)))).write(o0)\nrender(o0)\n")
+        let nestedArg = try seedArg(nested)
+        #expect(diags(nested).isEmpty)
+        #expect(nestedArg.field("type")?.string == "Oscillator")
+        #expect(nestedArg.field("speed")?.field("type")?.string == "Midi")
+        #expect(nestedArg.field("speed")?.field("min")?.field("type")?.string == "Audio")
+        #expect(nestedArg.field("speed")?.field("min")?.field("band")?.number == 1)
+
+        let nestedInvalid = try validate("search synth\nnoise(seed: audio(audioBand.low, min: midi(17))).write(o0)\nrender(o0)\n")
+        let nestedInvalidArg = try seedArg(nestedInvalid)
+        #expect(nestedInvalidArg.field("_invalid")?.bool == true)
+        #expect(nestedInvalidArg.field("min")?.field("_invalid")?.bool == true)
+        #expect(diags(nestedInvalid).map { "\($0.code):\($0.message)" } == ["S002:midi() channel must be at most 16 (got 17)"])
+
+        let nestedValidAudio = try validate("search synth\nnoise(seed: audio(audioBand.low, min: midi(2))).write(o0)\nrender(o0)\n")
+        let nestedValidAudioArg = try seedArg(nestedValidAudio)
+        #expect(diags(nestedValidAudio).isEmpty)
+        #expect(nestedValidAudioArg.field("type")?.string == "Audio")
+        #expect(nestedValidAudioArg.field("_invalid")?.bool == false)
+        #expect(nestedValidAudioArg.field("min")?.field("type")?.string == "Midi")
+        #expect(nestedValidAudioArg.field("min")?.field("channel")?.number == 2)
+        #expect(nestedValidAudioArg.field("min")?.field("mode")?.number == 4)
+        #expect(nestedValidAudioArg.field("min")?.field("_invalid") == nil)
+
+        // audio() channel keeps the strict positive-integer contract: automation there is
+        // refused with S002 and the descriptor stays _invalid, matching pinned upstream.
+        let channelAutomation = try validate("search synth\nnoise(seed: audio(audioBand.low, channel: midi(2))).write(o0)\nrender(o0)\n")
+        let channelAutomationArg = try seedArg(channelAutomation)
+        #expect(channelAutomationArg.field("type")?.string == "Audio")
+        #expect(channelAutomationArg.field("band")?.number == 0)
+        #expect(channelAutomationArg.field("channel")?.number == nil)
+        #expect(channelAutomationArg.field("_invalid")?.bool == true)
+        #expect(diags(channelAutomation).map { "\($0.code):\($0.severity):\($0.message)" } == [
+            "S002:warning:audio() channel must be a positive integer from 1 to 32 (got Midi): '[Midi]'"
+        ])
+
+        // audio() band keeps the strict 0-4 integer contract: an out-of-range literal is
+        // refused with S002 and the descriptor stays _invalid, matching pinned upstream.
+        let bandLiteral = try validate("search synth\nnoise(seed: audio(7)).write(o0)\nrender(o0)\n")
+        let bandLiteralArg = try seedArg(bandLiteral)
+        #expect(bandLiteralArg.field("type")?.string == "Audio")
+        #expect(bandLiteralArg.field("band")?.number == nil)
+        #expect(bandLiteralArg.field("_invalid")?.bool == true)
+        #expect(diags(bandLiteral).map { "\($0.code):\($0.severity):\($0.message)" } == [
+            "S002:warning:audio() band must resolve to an integer from 0 to 4 (got 7)"
+        ])
+
+        // A let-bound midi() or audio() value compiles the same descriptor at top level
+        // and keeps the variable reference, matching pinned upstream.
+        let letMidiTop = try validate("search synth\nlet m = midi(1)\nnoise(seed: m).write(o0)\nrender(o0)\n")
+        let letMidiTopArg = try seedArg(letMidiTop)
+        #expect(diags(letMidiTop).isEmpty)
+        #expect(letMidiTopArg.field("type")?.string == "Midi")
+        #expect(letMidiTopArg.field("channel")?.number == 1)
+        #expect(letMidiTopArg.field("_varRef")?.string == "m")
+
+        let letAudioTop = try validate("search synth\nlet a = audio(audioBand.low)\nnoise(seed: a).write(o0)\nrender(o0)\n")
+        let letAudioTopArg = try seedArg(letAudioTop)
+        #expect(diags(letAudioTop).isEmpty)
+        #expect(letAudioTopArg.field("type")?.string == "Audio")
+        #expect(letAudioTopArg.field("band")?.number == 0)
+        #expect(letAudioTopArg.field("_invalid")?.bool == false)
+        #expect(letAudioTopArg.field("_varRef")?.string == "a")
+
+        let letBound = try validate("search synth\nlet ch = 3\nlet m = midi(ch)\nnoise(seed: osc(speed: m)).write(o0)\nrender(o0)\n")
+        let letBoundArg = try seedArg(letBound)
+        #expect(diags(letBound).isEmpty)
+        #expect(letBoundArg.field("speed")?.field("channel")?.number == 3)
+        #expect(letBoundArg.field("speed")?.field("_varRef")?.string == "m")
+
+        // Automation inside midi() numeric fields keeps upstream's strict number contract:
+        // nested nodes are refused with S002, the descriptor stays _invalid, and the
+        // field keeps its fallback value instead of the nested descriptor.
+        let ccOsc = try validate("search synth\nnoise(seed: midi(zone: midiZone.lower, members: 4, mode: midiMode.cc, cc: osc(speed: 1))).write(o0)\nrender(o0)\n")
+        let ccOscArg = try seedArg(ccOsc)
+        #expect(ccOscArg.field("type")?.string == "Midi")
+        #expect(ccOscArg.field("mode")?.number == 5)
+        #expect(ccOscArg.field("cc")?.number == 1)
+        #expect(ccOscArg.field("zone")?.number == 0)
+        #expect(ccOscArg.field("members")?.number == 4)
+        #expect(ccOscArg.field("_invalid")?.bool == true)
+        #expect(diags(ccOsc).map { "\($0.code):\($0.severity):\($0.message)" } == [
+            "S002:warning:midi() cc must be a number: '[Oscillator]'"
+        ])
+
+        let nrpnAudio = try validate("search synth\nnoise(seed: midi(1, mode: midiMode.nrpn, nrpn: audio(audioBand.low))).write(o0)\nrender(o0)\n")
+        let nrpnAudioArg = try seedArg(nrpnAudio)
+        #expect(nrpnAudioArg.field("channel")?.number == 1)
+        #expect(nrpnAudioArg.field("mode")?.number == 7)
+        #expect(nrpnAudioArg.field("nrpn")?.number == nil)
+        #expect(nrpnAudioArg.field("_invalid")?.bool == true)
+        #expect(diags(nrpnAudio).map { "\($0.code):\($0.severity):\($0.message)" } == [
+            "S002:warning:midi() nrpn must be a number: '[Audio]'"
+        ])
+
+        let ccAudio = try validate("search synth\nnoise(seed: midi(1, mode: midiMode.cc, cc: audio(9))).write(o0)\nrender(o0)\n")
+        let ccAudioArg = try seedArg(ccAudio)
+        #expect(ccAudioArg.field("channel")?.number == 1)
+        #expect(ccAudioArg.field("mode")?.number == 5)
+        #expect(ccAudioArg.field("cc")?.number == 1)
+        #expect(ccAudioArg.field("_invalid")?.bool == true)
+        #expect(diags(ccAudio).map { "\($0.code):\($0.severity):\($0.message)" } == [
+            "S002:warning:midi() cc must be a number: '[Audio]'"
+        ])
+    }
+
+    @Test func oversizedAutomationEnumsEmitS002WithoutTrapping() throws {
+        let registry = try EffectRegistry.bundled()
+
+        func validate(_ source: String) throws -> ParserValue {
+            let parsed = try NoisemakerParser.parse(source)
+            return try NoisemakerValidator.validate(parsed, registry: registry)
+        }
+
+        func seedArg(_ validated: ParserValue) throws -> ParserValue {
+            let plans = try #require(validated.field("plans")?.elements)
+            for plan in plans {
+                for step in plan.field("chain")?.elements ?? [] {
+                    if step.field("op")?.string == "synth.noise",
+                       let value = step.field("args")?.field("seed") {
+                        return value
+                    }
+                }
+            }
+            Issue.record("Missing synth.noise.seed")
+            return .undefined
+        }
+
+        func diags(_ validated: ParserValue) -> [(code: String, severity: String, message: String, identifier: String?)] {
+            (validated.field("diagnostics")?.elements ?? []).map { entry in
+                (
+                    code: entry.field("code")?.string ?? "",
+                    severity: entry.field("severity")?.string ?? "",
+                    message: entry.field("message")?.string ?? "",
+                    identifier: entry.field("identifier")?.string
+                )
+            }
+        }
+
+        let bigAudio = try validate("search synth\nnoise(seed: audio(100000000000000000000)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(bigAudio).field("_invalid")?.bool == true)
+        #expect(diags(bigAudio).map { "\($0.code):\($0.severity):\($0.message)" } == [
+            "S002:warning:audio() band must resolve to an integer from 0 to 4 (got 100000000000000000000)"
+        ])
+        #expect(diags(bigAudio).first?.identifier == "100000000000000000000")
+
+        let negBigAudio = try validate("search synth\nnoise(seed: audio(-100000000000000000000)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(negBigAudio).field("_invalid")?.bool == true)
+        #expect(diags(negBigAudio).map { "\($0.code):\($0.message)" } == [
+            "S002:audio() band must resolve to an integer from 0 to 4 (got -100000000000000000000)"
+        ])
+
+        let expAudio = try validate("search synth\nnoise(seed: audio(1000000000000000000000)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(expAudio).field("_invalid")?.bool == true)
+        #expect(diags(expAudio).map { "\($0.code):\($0.message)" } == [
+            "S002:audio() band must resolve to an integer from 0 to 4 (got 1e+21)"
+        ])
+
+        let negZeroAudio = try validate("search synth\nnoise(seed: audio(-0)).write(o0)\nrender(o0)\n")
+        #expect(diags(negZeroAudio).isEmpty)
+        #expect(try seedArg(negZeroAudio).field("band")?.number == 0)
+        #expect(try seedArg(negZeroAudio).field("_invalid")?.bool == false)
+
+        let bigMidiMode = try validate("search synth\nnoise(seed: midi(channel: 1, mode: 100000000000000000000)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(bigMidiMode).field("mode")?.number == 4)
+        #expect(diags(bigMidiMode).map { "\($0.code):\($0.message)" } == [
+            "S002:midi() mode must resolve to a supported enum value: '100000000000000000000'"
+        ])
+
+        let bigMidiZone = try validate("search synth\nnoise(seed: midi(zone: 100000000000000000000)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(bigMidiZone).field("_invalid")?.bool == true)
+        #expect(diags(bigMidiZone).map { "\($0.code):\($0.message)" } == [
+            "S002:midi() zone must resolve to a supported enum value: '100000000000000000000'"
+        ])
+
+        let bigOscType = try validate("search synth\nnoise(seed: osc(type: 100000000000000000000)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(bigOscType).field("oscType")?.number == 0)
+        #expect(diags(bigOscType).map { "\($0.code):\($0.message)" } == [
+            "S002:osc() type must resolve to a supported enum value: '100000000000000000000'"
+        ])
+
+        let bigMidiChannel = try validate("search synth\nnoise(seed: midi(channel: 100000000000000000000)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(bigMidiChannel).field("_invalid")?.bool == true)
+        #expect(diags(bigMidiChannel).map { "\($0.code):\($0.message)" } == [
+            "S002:midi() channel must be at most 16 (got 100000000000000000000)"
+        ])
+    }
+
+    @Test func automationCyclesMatchPinnedReference() throws {
+        let registry = try EffectRegistry.bundled()
+        let compiler = try NoisemakerCompiler()
+        // Pinned reference: a `let` whose initializer reads itself reports one
+        // S001 error at the declaration and the compiler refuses the program.
+        // The nested case detects the cycle through the second declaration.
+        let cases: [(name: String, source: String, cycle: String)] = [
+            ("self", "search synth\nlet a = midi(channel: 1, min: a)\nnoise(seed: a).write(o0)\nrender(o0)\n", "a -> a"),
+            ("nested", "search synth\nlet a = midi(channel: 1, min: b)\nlet b = midi(channel: 2, max: a)\nnoise(seed: a).write(o0)\nrender(o0)\n", "b -> a -> b"),
+        ]
+        for item in cases {
+            let expected = [
+                CompilerDiagnostic(code: "S001", severity: "error",
+                                   message: "Automation cycle detected: \(item.cycle)", location: nil)
+            ]
+            do {
+                let parsed = try NoisemakerParser.parse(item.source)
+                let validated = try NoisemakerValidator.validate(parsed, registry: registry)
+                let reported = (validated.field("diagnostics")?.elements ?? []).map { entry in
+                    CompilerDiagnostic(code: entry.field("code")?.string ?? "",
+                                       severity: entry.field("severity")?.string ?? "",
+                                       message: entry.field("message")?.string ?? "",
+                                       location: entry.field("location").flatMap { location -> Noisemaker.SourceLocation? in
+                                           guard let line = location.field("line")?.number,
+                                                 let column = location.field("column")?.number else { return nil }
+                                           return Noisemaker.SourceLocation(line: Int(line), column: Int(column))
+                                       })
+                }
+                #expect(reported == expected, "\(item.name)")
+            } catch {
+                Issue.record("\(item.name): expected a validated result, got \(error)")
+            }
+            do {
+                _ = try compiler.compile(source: item.source)
+                Issue.record("\(item.name): the cyclic program compiled")
+            } catch let error as CompilationError {
+                #expect(error.diagnostics == expected, "\(item.name)")
+            } catch {
+                Issue.record("\(item.name): expected CompilationError, got \(error)")
+            }
+        }
+    }
 }

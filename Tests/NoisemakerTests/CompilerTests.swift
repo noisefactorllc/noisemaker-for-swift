@@ -682,4 +682,47 @@ import Testing
         let expectedPrefix = "const BIG: i32 = 100000000000000000000;\nconst SMALL: f32 = 0.000001;\nconst TINY: f32 = 1e-7;\nconst FLAG: bool = true;\n"
         expectEqual(program.resolvedWGSL, expectedPrefix + shader)
     }
+
+    @Test func midiAndAudioAutomationCompileThroughGraphAndPasses() throws {
+        let compiler = try NoisemakerCompiler()
+        for source in [
+            "search synth\nnoise(seed: midi(1)).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(seed: audio(audioBand.low)).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(seed: osc(speed: midi(1, min: audio(audioBand.mid)))).write(o0)\nrender(o0)\n"
+        ] {
+            let stages = try compiler.compileStages(source: source)
+            let diags = stages.validated.field("diagnostics")?.elements ?? []
+            #expect(diags.isEmpty)
+            let graph = try compiler.compile(source: source)
+            #expect(graph.passes.count == 2)
+        }
+        // Automation nested inside a midi() numeric field compiles too: validation keeps
+        // the pinned upstream S002 warning and the descriptor falls back, and the graph
+        // still renders because AutomationEvaluator honors the _invalid fallback.
+        let nestedField = try compiler.compileStages(source: "search synth\nnoise(seed: midi(1, mode: midiMode.cc, cc: audio(9))).write(o0)\nrender(o0)\n")
+        let nestedDiags = (nestedField.validated.field("diagnostics")?.elements ?? []).map {
+            "\($0.field("code")?.string ?? ""):\($0.field("message")?.string ?? "")"
+        }
+        #expect(nestedDiags == ["S002:midi() cc must be a number: '[Audio]'"])
+        let nestedGraph = try compiler.compile(source: "search synth\nnoise(seed: midi(1, mode: midiMode.cc, cc: audio(9))).write(o0)\nrender(o0)\n")
+        #expect(nestedGraph.passes.count == 2)
+        // Let-bound top-level midi()/audio() arguments compile through the graph with no
+        // diagnostics, and an out-of-range audio() band keeps the pinned S002 warning.
+        for letSource in [
+            "search synth\nlet m = midi(1)\nnoise(seed: m).write(o0)\nrender(o0)\n",
+            "search synth\nlet a = audio(audioBand.low)\nnoise(seed: a).write(o0)\nrender(o0)\n"
+        ] {
+            let stages = try compiler.compileStages(source: letSource)
+            #expect((stages.validated.field("diagnostics")?.elements ?? []).isEmpty)
+            let graph = try compiler.compile(source: letSource)
+            #expect(graph.passes.count == 2)
+        }
+        let bandStages = try compiler.compileStages(source: "search synth\nnoise(seed: audio(7)).write(o0)\nrender(o0)\n")
+        let bandDiags = (bandStages.validated.field("diagnostics")?.elements ?? []).map {
+            "\($0.field("code")?.string ?? ""):\($0.field("message")?.string ?? "")"
+        }
+        #expect(bandDiags == ["S002:audio() band must resolve to an integer from 0 to 4 (got 7)"])
+        let bandGraph = try compiler.compile(source: "search synth\nnoise(seed: audio(7)).write(o0)\nrender(o0)\n")
+        #expect(bandGraph.passes.count == 2)
+    }
 }

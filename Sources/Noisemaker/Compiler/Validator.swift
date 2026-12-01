@@ -76,6 +76,21 @@ public enum NoisemakerValidator {
             "time", "frame", "mouse", "resolution", "seed", "a", "u1", "u2", "u3", "u4",
             "s1", "s2", "b1", "b2", "a1", "a2", "deltaTime"
         ]
+        /// String parameters the midi()/audio() descriptors may carry, keyed
+        /// as upstream's ALLOWED_STRING_PARAMS entries.
+        private static let allowedAutomationStringParams: Set<String> = [
+            "midi.name", "midi.id", "audio.name", "audio.id"
+        ]
+        /// The named fields of the three animation descriptors, as upstream's
+        /// AUTOMATION_FIELDS. substitute() walks them so a `let`-bound source
+        /// reaches the descriptor's binding, and the descriptor compiler reads
+        /// them to decide which node types nest inside numeric fields.
+        private static let automationFields: [String: [String]] = [
+            "Oscillator": ["oscType", "min", "max", "speed", "offset", "seed"],
+            "Midi": ["channel", "mode", "min", "max", "sensitivity", "name", "id", "cc", "nrpn", "zone", "members"],
+            "Audio": ["band", "min", "max", "channel", "name", "id"]
+        ]
+        private static let maxAutomationDepth = 8
         let registry: EffectRegistry
         var tempIndex = 0
         var diagnostics: [ParserValue] = []
@@ -86,6 +101,9 @@ public enum NoisemakerValidator {
         /// Identifier reads that already have their S003 for a read before the
         /// let. Upstream keys them by node identity; parser positions are unique.
         var readsBeforeLet: Set<String> = []
+        /// Automation cycles substitute() has already reported, keyed by the
+        /// joined name path. Upstream reports each distinct cycle once.
+        var reportedAutomationCycles: Set<String> = []
 
         mutating func validate(_ ast: ParserValue) throws -> ParserValue {
             guard ast.type == "Program",
@@ -137,7 +155,10 @@ public enum NoisemakerValidator {
                   let expression = variable.field("expr") else {
                 throw CompilerIncomplete(stage: "validator", detail: "malformed variable declaration")
             }
-            let value = try substitute(expression)
+            // Upstream substitutes each initializer with the declared name
+            // already on the resolution path, so a `let` that reads itself
+            // reports the cycle here instead of recurring later.
+            let value = try substitute(expression, resolving: [name])
             if value.isNull || value.isUndefined || (value.type == "Ident" &&
                 ["null", "undefined"].contains(value.field("name")?.string ?? "")) {
                 report("S004", variable)
@@ -630,7 +651,9 @@ public enum NoisemakerValidator {
                 report("S001", node, "String parameter '\(key)' requires a quoted string literal, got \(node.type ?? "undefined")")
                 return fallback
             }
-            if node.type == "Oscillator" { return try compileOscillator(node, depth: 0) }
+            if node.type == "Oscillator" || node.type == "Midi" || node.type == "Audio" {
+                return compileAutomationDescriptor(node, depth: 0)
+            }
             if let function = functionSource(node) {
                 // _ast keeps the source text for the unparser.
                 return .object([
@@ -750,54 +773,374 @@ public enum NoisemakerValidator {
             return "[\(node.type ?? "unknown")]"
         }
 
+        /// JavaScript Number-to-string, as upstream template interpolation and
+        /// String(value) render it: NaN and infinities by name, integral values
+        /// below 1e15 without a decimal point, integral values below 1e21
+        /// expanded out of exponent form, and -0 as "0".
         private func jsNumber(_ value: Double) -> String {
+            if value.isNaN { return "NaN" }
+            if value == .infinity { return "Infinity" }
+            if value == -.infinity { return "-Infinity" }
+            if value == 0 { return "0" }
             if value.rounded() == value, abs(value) < 1e15 { return String(Int(value)) }
-            return String(value)
+            let raw = String(value)
+            if abs(value) < 1e21 {
+                if let expIdx = raw.firstIndex(of: "e") {
+                    let mantissa = raw[..<expIdx]
+                    if let exp = Int(raw[raw.index(after: expIdx)...]), exp >= 0 {
+                        let negative = mantissa.hasPrefix("-")
+                        let unsigned = negative ? mantissa.dropFirst() : mantissa
+                        let digits = unsigned.filter { $0 != "." }
+                        let dotOffset = unsigned.firstIndex(of: ".").map {
+                            unsigned.distance(from: unsigned.startIndex, to: $0)
+                        } ?? digits.count
+                        let zeros = exp + 1 - digits.count
+                        if dotOffset == 1, zeros >= 0 {
+                            return (negative ? "-" : "") + digits + String(repeating: "0", count: zeros)
+                        }
+                    }
+                } else if raw.hasSuffix(".0") {
+                    return String(raw.dropLast(2))
+                }
+            }
+            return raw
         }
 
-        private func compileOscillator(_ node: ParserValue, depth: Int) throws -> ParserValue {
-            guard depth <= 8 else {
-                throw CompilerIncomplete(stage: "validator", detail: "automation nesting exceeds eight levels")
+        private func isPresent(_ value: ParserValue?) -> Bool {
+            value.map { !$0.isUndefined } ?? false
+        }
+
+        private func decodeJsonStringLiteralContent(_ raw: String) -> String {
+            if let data = "\"\(raw)\"".data(using: .utf8),
+               let parsed = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed),
+               let decoded = parsed as? String {
+                return decoded
             }
-            let oscTypeNode = node.field("oscType")
-            var oscType = oscTypeNode?.field("value")?.number
-            if oscType == nil, let path = oscTypeNode?.field("path")?.elements?.compactMap(\.string) {
-                oscType = resolveEnum(path)?.number
-            }
-            guard let oscType, oscType.rounded() == oscType, (0...6).contains(oscType) else {
-                throw CompilerIncomplete(stage: "validator", detail: "unsupported oscillator kind")
-            }
-            let minValue = try automationNumber(node.field("min"), depth: depth, clamp01: true)
-            let maxValue = try automationNumber(node.field("max"), depth: depth, clamp01: true)
-            let speed = try automationNumber(node.field("speed"), depth: depth, clamp01: false)
-            let offset = try automationNumber(node.field("offset"), depth: depth, clamp01: false)
-            let seed = try automationNumber(node.field("seed"), depth: depth, clamp01: false)
-            var fields: [(String, ParserValue)] = [
-                ("type", .string("Oscillator")), ("oscType", .number(oscType)),
-                ("min", minValue), ("max", maxValue), ("speed", speed),
-                ("offset", offset), ("seed", seed), ("_ast", node)
+            // A raw double quote means the source used single quotes. Decode the
+            // small escape set the lexer accepts there, preserving unknown escapes.
+            let escapes: [Character: Character] = [
+                "'": "'", "\"": "\"", "\\": "\\",
+                "n": "\n", "r": "\r", "t": "\t",
+                "b": "\u{08}", "f": "\u{0C}", "v": "\u{0B}", "0": "\u{00}"
             ]
-            if let variable = node.field("_varRef") { fields.append(("_varRef", variable)) }
-            return .object(fields)
+            var result = ""
+            let chars = Array(raw)
+            var index = 0
+            while index < chars.count {
+                if chars[index] == "\\", index + 1 < chars.count {
+                    index += 1
+                    let next = chars[index]
+                    if let mapped = escapes[next] {
+                        result.append(mapped)
+                    } else {
+                        result.append("\\")
+                        result.append(next)
+                    }
+                } else {
+                    result.append(chars[index])
+                }
+                index += 1
+            }
+            return result
         }
 
-        private func automationNumber(_ node: ParserValue?, depth: Int,
-                                      clamp01: Bool) throws -> ParserValue {
-            guard let node else {
-                throw CompilerIncomplete(stage: "validator", detail: "missing oscillator field")
+        private mutating func resolveAutomationEnum(
+            _ node: ParserValue?, enumName: String, fallback: Double?,
+            validValues: Set<Int>, descriptorName: String, fieldName: String
+        ) -> ParserValue {
+            var resolved: ParserValue? = nil
+            if let node, !node.isUndefined {
+                if node.type == "Number" {
+                    resolved = node.field("value")
+                } else if node.type == "Member",
+                          let path = node.field("path")?.elements?.compactMap(\.string) {
+                    resolved = resolveEnum(path)
+                } else if node.type == "Ident", let name = node.field("name")?.string {
+                    resolved = resolveEnum([enumName, name])
+                }
             }
-            if node.type == "Oscillator" { return try compileOscillator(node, depth: depth + 1) }
-            var value: Double
-            if node.type == "Number", let number = node.field("value")?.number { value = number }
-            else if node.type == "Boolean", let boolean = node.field("value")?.bool { value = boolean ? 1 : 0 }
-            else if node.type == "Member", let path = node.field("path")?.elements?.compactMap(\.string),
-                    let number = resolveEnum(path)?.number { value = number }
-            else { throw CompilerIncomplete(stage: "validator", detail: "unsupported oscillator field") }
-            guard value.isFinite else {
-                throw CompilerIncomplete(stage: "validator", detail: "nonfinite oscillator field")
+            if resolved?.type == "Number" { resolved = resolved?.field("value") }
+            if let number = resolved?.number, let intValue = Int(exactly: number),
+               validValues.contains(intValue) {
+                return .number(Double(intValue))
             }
-            if clamp01 { value = max(0, min(1, value)) }
-            return .number(value)
+            if node?.type == "String" {
+                report("S001", node, "String literal not allowed for \(descriptorName)() \(fieldName)")
+            } else {
+                let message: String
+                if descriptorName == "audio" && fieldName == "band" {
+                    let got: String
+                    if let number = resolved?.number { got = jsNumber(number) }
+                    else if let bool = resolved?.bool { got = bool ? "true" : "false" }
+                    else if let str = resolved?.string { got = str }
+                    else { got = "undefined" }
+                    message = "audio() band must resolve to an integer from 0 to 4 (got \(got))"
+                } else {
+                    message = "\(descriptorName)() \(fieldName) must resolve to a supported enum value"
+                }
+                report("S002", node, message)
+            }
+            return fallback.map(ParserValue.number) ?? .undefined
+        }
+
+        private mutating func resolveAutomationString(
+            _ node: ParserValue?, descriptorName: String, fieldName: String
+        ) -> ParserValue {
+            guard let node, !node.isUndefined else { return .undefined }
+            let allowlistKey = "\(descriptorName).\(fieldName)"
+            if !Self.allowedAutomationStringParams.contains(allowlistKey) {
+                report("S001", node, "String parameter '\(allowlistKey)' is not allowlisted")
+                return .undefined
+            }
+            if node.type != "String" {
+                report("S001", node, "\(descriptorName)() \(fieldName) requires a quoted string")
+                return .undefined
+            }
+            let raw = node.field("value")?.string ?? ""
+            if raw.isEmpty {
+                report("S001", node, "\(descriptorName)() \(fieldName) must not be empty")
+                return .undefined
+            }
+            return .string(decodeJsonStringLiteralContent(raw))
+        }
+
+        private mutating func resolveAutomationNumber(
+            _ node: ParserValue?, descriptorName: String, fieldName: String,
+            fallback: Double?, allowBoolean: Bool = false, allowAutomation: Bool = false,
+            allowMember: Bool = true, clamp01: Bool = false, integer: Bool = false,
+            min: Double? = nil, max: Double? = nil, depth: Int,
+            onInvalid: (() -> Void)? = nil
+        ) -> ParserValue {
+            let fallbackValue = fallback.map(ParserValue.number) ?? .undefined
+            guard let node, !node.isUndefined else { return fallbackValue }
+            func reject(_ code: String, _ message: String) -> ParserValue {
+                onInvalid?()
+                report(code, node, message)
+                return fallbackValue
+            }
+            var value: Double? = nil
+            if node.type == "Number" {
+                value = node.field("value")?.number
+            } else if allowBoolean && node.type == "Boolean" {
+                value = (node.field("value")?.bool == true) ? 1 : 0
+            } else if node.type == "Member" && allowMember {
+                if let path = node.field("path")?.elements?.compactMap(\.string) {
+                    var resolved = resolveEnum(path)
+                    if resolved?.type == "Number" { resolved = resolved?.field("value") }
+                    value = resolved?.number
+                }
+            } else if allowAutomation, let type = node.type, Self.automationFields[type] != nil {
+                let compiled = compileAutomationDescriptor(node, depth: depth + 1)
+                if compiled.field("_invalid")?.bool == true { onInvalid?() }
+                return compiled
+            } else if node.type == "String" {
+                return reject("S001", "String literal not allowed for \(descriptorName)() \(fieldName)")
+            } else if node.type == "Ident" {
+                let name = node.field("name")?.string ?? ""
+                return reject("S003", "Undefined automation source '\(name)' for \(descriptorName)() \(fieldName)")
+            } else {
+                let suffix = allowAutomation ? " or automation source" : ""
+                return reject("S002", "\(descriptorName)() \(fieldName) must be a number\(suffix)")
+            }
+            guard let numeric = value, numeric.isFinite else {
+                return reject("S002", "\(descriptorName)() \(fieldName) must resolve to a finite number")
+            }
+            if integer && numeric.rounded() != numeric {
+                return reject("S002", "\(descriptorName)() \(fieldName) must be an integer")
+            }
+            if let min, numeric < min {
+                return reject("S002", "\(descriptorName)() \(fieldName) must be at least \(jsNumber(min)) (got \(jsNumber(numeric)))")
+            }
+            if let max, numeric > max {
+                return reject("S002", "\(descriptorName)() \(fieldName) must be at most \(jsNumber(max)) (got \(jsNumber(numeric)))")
+            }
+            if clamp01 { return .number(Swift.max(0, Swift.min(1, numeric))) }
+            return .number(numeric)
+        }
+
+        /// Compiles an Oscillator, Midi or Audio descriptor node into the
+        /// validated descriptor the runtime binds, as upstream
+        /// compileAutomationDescriptor does. Invalid selections keep the
+        /// fallback values and carry the `_invalid` flag instead of failing.
+        private mutating func compileAutomationDescriptor(_ node: ParserValue, depth: Int) -> ParserValue {
+            if depth > Self.maxAutomationDepth {
+                report("S001", node, "Automation nesting exceeds the maximum depth of \(Self.maxAutomationDepth)")
+                return .number(0)
+            }
+
+            if node.type == "Oscillator" {
+                let oscType = resolveAutomationEnum(
+                    node.field("oscType"), enumName: "oscKind", fallback: 0,
+                    validValues: Set(0...6), descriptorName: "osc", fieldName: "type")
+                let minValue = resolveAutomationNumber(
+                    node.field("min"), descriptorName: "osc", fieldName: "min", fallback: 0,
+                    allowBoolean: true, allowAutomation: true, clamp01: true, depth: depth)
+                let maxValue = resolveAutomationNumber(
+                    node.field("max"), descriptorName: "osc", fieldName: "max", fallback: 1,
+                    allowBoolean: true, allowAutomation: true, clamp01: true, depth: depth)
+                let speed = resolveAutomationNumber(
+                    node.field("speed"), descriptorName: "osc", fieldName: "speed", fallback: 1,
+                    allowBoolean: true, allowAutomation: true, depth: depth)
+                let offset = resolveAutomationNumber(
+                    node.field("offset"), descriptorName: "osc", fieldName: "offset", fallback: 0,
+                    allowBoolean: true, allowAutomation: true, depth: depth)
+                let seed = resolveAutomationNumber(
+                    node.field("seed"), descriptorName: "osc", fieldName: "seed", fallback: 1,
+                    allowBoolean: true, allowAutomation: true, depth: depth)
+                var fields: [(String, ParserValue)] = [
+                    ("type", .string("Oscillator")), ("oscType", oscType),
+                    ("min", minValue), ("max", maxValue), ("speed", speed),
+                    ("offset", offset), ("seed", seed), ("_ast", node)
+                ]
+                if let variable = node.field("_varRef") { fields.append(("_varRef", variable)) }
+                return .object(fields)
+            }
+
+            if node.type == "Midi" {
+                let mode = resolveAutomationEnum(
+                    node.field("mode"), enumName: "midiMode", fallback: 4,
+                    validValues: Set(0...10), descriptorName: "midi", fieldName: "mode")
+                let zoneNode = node.field("zone")
+                let hasZone = isPresent(zoneNode)
+                let zone = hasZone
+                    ? resolveAutomationEnum(zoneNode, enumName: "midiZone", fallback: nil,
+                        validValues: [0, 1], descriptorName: "midi", fieldName: "zone")
+                    : .undefined
+                var validSelection = !hasZone || !zone.isUndefined
+                var members: ParserValue = .undefined
+                let membersNode = node.field("members")
+                let hasMembers = isPresent(membersNode)
+                if hasMembers {
+                    members = resolveAutomationNumber(
+                        membersNode, descriptorName: "midi", fieldName: "members", fallback: nil,
+                        allowMember: false, integer: true, min: 1, max: 15, depth: depth,
+                        onInvalid: { validSelection = false })
+                    if !hasZone { validSelection = false }
+                }
+                let channelNode = node.field("channel")
+                if hasZone && isPresent(channelNode) { validSelection = false }
+                var validChannel = true
+                let channel = hasZone ? .undefined : resolveAutomationNumber(
+                    channelNode, descriptorName: "midi", fieldName: "channel", fallback: 1,
+                    allowMember: false, integer: true, min: 1, max: 16, depth: depth,
+                    onInvalid: { validChannel = false })
+                var validCc = true
+                let ccNode = node.field("cc")
+                let cc: ParserValue
+                if isPresent(ccNode) || mode.number == 5 || mode.number == 6 {
+                    cc = resolveAutomationNumber(
+                        ccNode, descriptorName: "midi", fieldName: "cc", fallback: 1,
+                        allowMember: false, integer: true, min: 0, max: mode.number == 6 ? 31 : 127,
+                        depth: depth, onInvalid: { validCc = false })
+                } else {
+                    cc = .undefined
+                }
+                var nrpn: ParserValue = .undefined
+                let nrpnNode = node.field("nrpn")
+                if isPresent(nrpnNode) || mode.number == 7 {
+                    if !isPresent(nrpnNode) {
+                        report("S002", node, "midi() nrpn mode requires a parameter number")
+                        validSelection = false
+                    }
+                    nrpn = resolveAutomationNumber(
+                        nrpnNode, descriptorName: "midi", fieldName: "nrpn", fallback: nil,
+                        allowMember: false, integer: true, min: 0, max: 16382, depth: depth,
+                        onInvalid: { validSelection = false })
+                }
+                let minValue = resolveAutomationNumber(
+                    node.field("min"), descriptorName: "midi", fieldName: "min", fallback: 0,
+                    allowBoolean: true, allowAutomation: true, clamp01: true, depth: depth)
+                let maxValue = resolveAutomationNumber(
+                    node.field("max"), descriptorName: "midi", fieldName: "max", fallback: 1,
+                    allowBoolean: true, allowAutomation: true, clamp01: true, depth: depth)
+                let sensitivity = resolveAutomationNumber(
+                    node.field("sensitivity"), descriptorName: "midi", fieldName: "sensitivity", fallback: 1,
+                    allowBoolean: true, allowAutomation: true, depth: depth)
+                let name = resolveAutomationString(node.field("name"), descriptorName: "midi", fieldName: "name")
+                let id = resolveAutomationString(node.field("id"), descriptorName: "midi", fieldName: "id")
+
+                var fields: [(String, ParserValue)] = [
+                    ("type", .string("Midi")),
+                    ("channel", channel),
+                    ("mode", mode)
+                ]
+                if !cc.isUndefined { fields.append(("cc", cc)) }
+                if !nrpn.isUndefined { fields.append(("nrpn", nrpn)) }
+                if hasZone { fields.append(("zone", zone)) }
+                if hasMembers { fields.append(("members", members)) }
+                if !validCc || !validChannel || !validSelection { fields.append(("_invalid", .bool(true))) }
+                fields.append(("min", minValue))
+                fields.append(("max", maxValue))
+                fields.append(("sensitivity", sensitivity))
+                fields.append(("name", name))
+                fields.append(("id", id))
+                fields.append(("_ast", node))
+                if let variable = node.field("_varRef") { fields.append(("_varRef", variable)) }
+                return .object(fields)
+            }
+
+            if node.type == "Audio" {
+                let band = resolveAutomationEnum(
+                    node.field("band"), enumName: "audioBand", fallback: nil,
+                    validValues: Set(0...4), descriptorName: "audio", fieldName: "band")
+                var validMin = true
+                var validMax = true
+                let minValue = resolveAutomationNumber(
+                    node.field("min"), descriptorName: "audio", fieldName: "min", fallback: 0,
+                    allowAutomation: true, allowMember: false, clamp01: true, depth: depth,
+                    onInvalid: { validMin = false })
+                let maxValue = resolveAutomationNumber(
+                    node.field("max"), descriptorName: "audio", fieldName: "max", fallback: 1,
+                    allowAutomation: true, allowMember: false, clamp01: true, depth: depth,
+                    onInvalid: { validMax = false })
+                var channel: ParserValue = .undefined
+                var validChannel = true
+                if let chNode = node.field("channel"), !chNode.isUndefined {
+                    if chNode.type == "Number", let n = chNode.field("value")?.number,
+                       n.isFinite, n.rounded() == n, n >= 1, n <= 32 {
+                        channel = .number(n)
+                    } else {
+                        validChannel = false
+                        if chNode.type == "String" {
+                            report("S001", chNode, "String literal not allowed for audio() channel")
+                        } else {
+                            let got: String
+                            if let val = chNode.field("value"), !val.isUndefined && !val.isNull {
+                                if let n = val.number { got = jsNumber(n) }
+                                else if let b = val.bool { got = b ? "true" : "false" }
+                                else if let s = val.string { got = s }
+                                else { got = chNode.field("name")?.string ?? chNode.type ?? "undefined" }
+                            } else {
+                                got = chNode.field("name")?.string ?? chNode.type ?? "undefined"
+                            }
+                            report("S002", chNode, "audio() channel must be a positive integer from 1 to 32 (got \(got))")
+                        }
+                    }
+                }
+                let nameNode = node.field("name")
+                let idNode = node.field("id")
+                let name = resolveAutomationString(nameNode, descriptorName: "audio", fieldName: "name")
+                let id = resolveAutomationString(idNode, descriptorName: "audio", fieldName: "id")
+                let validName = !isPresent(nameNode) || !name.isUndefined
+                let validId = !isPresent(idNode) || !id.isUndefined
+                let invalid = band.isUndefined || !validMin || !validMax || !validName || !validId || !validChannel
+
+                var fields: [(String, ParserValue)] = [
+                    ("type", .string("Audio")),
+                    ("band", band),
+                    ("min", minValue),
+                    ("max", maxValue),
+                    ("channel", channel),
+                    ("name", name),
+                    ("id", id),
+                    ("_invalid", .bool(invalid)),
+                    ("_ast", node)
+                ]
+                if let variable = node.field("_varRef") { fields.append(("_varRef", variable)) }
+                return .object(fields)
+            }
+
+            return .number(0)
         }
 
         private func resolveEnum(_ path: [String]) -> ParserValue? {
@@ -843,12 +1186,25 @@ public enum NoisemakerValidator {
             return result
         }
 
-        private func substitute(_ node: ParserValue, resolving: Set<String> = []) throws -> ParserValue {
-            if node.type == "Ident", let name = node.field("name")?.string, let symbol = symbols[name] {
-                guard !resolving.contains(name), symbol != node else {
-                    throw CompilerIncomplete(stage: "validator", detail: "cyclic symbol \(name)")
+        private mutating func substitute(_ node: ParserValue, resolving: [String] = []) throws -> ParserValue {
+            if node.type == "Ident", let name = node.field("name")?.string {
+                if let cycleStart = resolving.firstIndex(of: name) {
+                    let cycle = Array(resolving[cycleStart...]) + [name]
+                    let cycleKey = cycle.joined(separator: " -> ")
+                    if !reportedAutomationCycles.contains(cycleKey) {
+                        reportedAutomationCycles.insert(cycleKey)
+                        report("S001", node, "Automation cycle detected: \(cycleKey)")
+                    }
+                    return .object([
+                        ("type", .string("Number")),
+                        ("value", .number(0)),
+                        ("_automationInvalid", .bool(true))
+                    ])
                 }
-                return try substitute(symbol, resolving: resolving.union([name])).setting("_varRef", .string(name))
+                if let symbol = symbols[name] {
+                    return try substitute(symbol, resolving: resolving + [name]).setting("_varRef", .string(name))
+                }
+                return node
             }
             if node.type == "Chain", let calls = node.field("chain")?.elements {
                 return .object([("type", .string("Chain")), ("chain", .array(try calls.map { try substitute($0, resolving: resolving) }))])
@@ -865,14 +1221,13 @@ public enum NoisemakerValidator {
                 }
                 return resolveCall(mapped)
             }
-            let automationFields: [String: [String]] = [
-                "Oscillator": ["oscType", "min", "max", "speed", "offset", "seed"],
-                "Midi": ["channel", "mode", "min", "max", "sensitivity", "name", "id"],
-                "Audio": ["band", "min", "max"]
-            ]
-            if let fields = automationFields[node.type ?? ""] {
+            if let type = node.type, Self.automationFields[type] != nil {
                 var result = node
-                for key in fields { result = result.setting(key, try substitute(node.field(key) ?? .undefined, resolving: resolving)) }
+                for name in Self.automationFields[type]! {
+                    if let value = node.field(name), !value.isUndefined {
+                        result = result.setting(name, try substitute(value, resolving: resolving))
+                    }
+                }
                 return result
             }
             return node
