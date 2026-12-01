@@ -587,4 +587,19 @@ import Testing
         #expect(mixerPasses[4].field("inputs")?.field("src")?.stringValue == "node_3_out")
         #expect(mixerPasses[4].field("outputs")?.field("color")?.stringValue == "global_o0")
     }
+
+    @Test func midiAndAudioAutomationCompileThroughGraphAndPasses() throws {
+        let compiler = try NoisemakerCompiler()
+        for source in [
+            "search synth\nnoise(seed: midi(1)).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(seed: audio(audioBand.low)).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(seed: osc(speed: midi(1, min: audio(audioBand.mid)))).write(o0)\nrender(o0)\n"
+        ] {
+            let stages = try compiler.compileStages(source: source)
+            let diags = stages.validated.field("diagnostics")?.elements ?? []
+            #expect(diags.isEmpty)
+            let graph = try compiler.compile(source: source)
+            #expect(graph.passes.count == 2)
+        }
+    }
 }

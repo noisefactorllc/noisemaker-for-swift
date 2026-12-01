@@ -511,4 +511,115 @@ extension ValidatorTests {
             }
         }
     }
+
+    @Test func midiAndAudioAutomationDescriptorsMatchPinnedReference() throws {
+        let registry = try EffectRegistry.bundled()
+        func validate(_ source: String) throws -> ParserValue {
+            let ast = try NoisemakerParser.parse(source)
+            return try NoisemakerValidator.validate(ast, registry: registry)
+        }
+        func seedArg(_ validated: ParserValue) throws -> ParserValue {
+            try #require(validated.field("plans")?.elements?[0].field("chain")?.elements?[0].field("args")?.field("seed"))
+        }
+        func diags(_ validated: ParserValue) -> [(code: String, severity: String, message: String)] {
+            (validated.field("diagnostics")?.elements ?? []).map {
+                ($0.field("code")?.string ?? "", $0.field("severity")?.string ?? "", $0.field("message")?.string ?? "")
+            }
+        }
+
+        // Valid basic midi(), single-quoted name with "," (must not truncate), JSON-escaped name, zone/members
+        let basicMidi = try validate("search synth\nnoise(seed: midi(1)).write(o0)\nrender(o0)\n")
+        let basicMidiArg = try seedArg(basicMidi)
+        #expect(diags(basicMidi).isEmpty)
+        #expect(basicMidiArg.field("type")?.string == "Midi")
+        #expect(basicMidiArg.field("channel")?.number == 1)
+        #expect(basicMidiArg.field("mode")?.number == 4)
+        #expect(basicMidiArg.field("min")?.number == 0)
+        #expect(basicMidiArg.field("max")?.number == 1)
+        #expect(basicMidiArg.field("sensitivity")?.number == 1)
+        #expect(basicMidiArg.field("_invalid") == nil)
+
+        let commaMidi = try validate("search synth\nnoise(seed: midi(1, name: 'a\",\"b', id: 'dev\\'1')).write(o0)\nrender(o0)\n")
+        let commaMidiArg = try seedArg(commaMidi)
+        #expect(diags(commaMidi).isEmpty)
+        #expect(commaMidiArg.field("name")?.string == "a\",\"b")
+        #expect(commaMidiArg.field("id")?.string == "dev'1")
+
+        let jsonMidi = try validate("search synth\nnoise(seed: midi(1, name: \"Synth \\\"1\\\"\\tA\")).write(o0)\nrender(o0)\n")
+        #expect(diags(jsonMidi).isEmpty)
+        #expect(try seedArg(jsonMidi).field("name")?.string == "Synth \"1\"\tA")
+
+        let zoneMidi = try validate("search synth\nnoise(seed: midi(zone: midiZone.lower, members: 4, mode: midiMode.cc, cc: 74)).write(o0)\nrender(o0)\n")
+        let zoneMidiArg = try seedArg(zoneMidi)
+        #expect(diags(zoneMidi).isEmpty)
+        #expect(zoneMidiArg.field("channel")?.isUndefined == true)
+        #expect(zoneMidiArg.field("zone")?.number == 0)
+        #expect(zoneMidiArg.field("members")?.number == 4)
+        #expect(zoneMidiArg.field("mode")?.number == 5)
+        #expect(zoneMidiArg.field("cc")?.number == 74)
+
+        // Invalid MIDI cc14, missing nrpn, out-of-range channel
+        let badCc14 = try validate("search synth\nnoise(seed: midi(1, mode: midiMode.cc14, cc: 32)).write(o0)\nrender(o0)\n")
+        let badCc14Arg = try seedArg(badCc14)
+        #expect(badCc14Arg.field("_invalid")?.bool == true)
+        #expect(badCc14Arg.field("cc")?.number == 1)
+        #expect(diags(badCc14).map { "\($0.code):\($0.message)" } == ["S002:midi() cc must be at most 31 (got 32)"])
+
+        let missingNrpn = try validate("search synth\nnoise(seed: midi(1, mode: midiMode.nrpn)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(missingNrpn).field("_invalid")?.bool == true)
+        #expect(diags(missingNrpn).map { "\($0.code):\($0.message)" } == ["S002:midi() nrpn mode requires a parameter number: '[Midi]'"])
+
+        // Valid and invalid audio() descriptors, including boolean channel formatting and string channel error
+        let basicAudio = try validate("search synth\nnoise(seed: audio(audioBand.low)).write(o0)\nrender(o0)\n")
+        let basicAudioArg = try seedArg(basicAudio)
+        #expect(diags(basicAudio).isEmpty)
+        #expect(basicAudioArg.field("type")?.string == "Audio")
+        #expect(basicAudioArg.field("band")?.number == 0)
+        #expect(basicAudioArg.field("_invalid")?.bool == false)
+
+        let devAudio = try validate("search synth\nnoise(seed: audio(low, 0.2, 0.8, channel: 2, name: 'Mic \"A\",\"B\"', id: \"dev-1\")).write(o0)\nrender(o0)\n")
+        let devAudioArg = try seedArg(devAudio)
+        #expect(diags(devAudio).isEmpty)
+        #expect(devAudioArg.field("channel")?.number == 2)
+        #expect(devAudioArg.field("name")?.string == "Mic \"A\",\"B\"")
+        #expect(devAudioArg.field("id")?.string == "dev-1")
+        #expect(devAudioArg.field("_invalid")?.bool == false)
+
+        let badBoolCh = try validate("search synth\nnoise(seed: audio(audioBand.low, channel: true)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(badBoolCh).field("_invalid")?.bool == true)
+        #expect(diags(badBoolCh).map { "\($0.code):\($0.message)" } == ["S002:audio() channel must be a positive integer from 1 to 32 (got true)"])
+
+        let badStrCh = try validate("search synth\nnoise(seed: audio(audioBand.low, channel: \"1\")).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(badStrCh).field("_invalid")?.bool == true)
+        #expect(diags(badStrCh).map { "\($0.code):\($0.message)" } == ["S001:String literal not allowed for audio() channel: '1'"])
+
+        let badBandNum = try validate("search synth\nnoise(seed: audio(9)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(badBandNum).field("_invalid")?.bool == true)
+        #expect(diags(badBandNum).map { "\($0.code):\($0.message)" } == ["S002:audio() band must resolve to an integer from 0 to 4 (got 9)"])
+
+        let badBandIdent = try validate("search synth\nnoise(seed: audio(bogus)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(badBandIdent).field("_invalid")?.bool == true)
+        #expect(diags(badBandIdent).map { "\($0.code):\($0.message)" } == ["S002:audio() band must resolve to an integer from 0 to 4 (got undefined): 'bogus'"])
+
+        // Nested osc(midi(audio())) + invalid propagation + let-bound substitution
+        let nested = try validate("search synth\nnoise(seed: osc(speed: midi(1, min: audio(audioBand.mid)))).write(o0)\nrender(o0)\n")
+        let nestedArg = try seedArg(nested)
+        #expect(diags(nested).isEmpty)
+        #expect(nestedArg.field("type")?.string == "Oscillator")
+        #expect(nestedArg.field("speed")?.field("type")?.string == "Midi")
+        #expect(nestedArg.field("speed")?.field("min")?.field("type")?.string == "Audio")
+        #expect(nestedArg.field("speed")?.field("min")?.field("band")?.number == 1)
+
+        let nestedInvalid = try validate("search synth\nnoise(seed: audio(audioBand.low, min: midi(17))).write(o0)\nrender(o0)\n")
+        let nestedInvalidArg = try seedArg(nestedInvalid)
+        #expect(nestedInvalidArg.field("_invalid")?.bool == true)
+        #expect(nestedInvalidArg.field("min")?.field("_invalid")?.bool == true)
+        #expect(diags(nestedInvalid).map { "\($0.code):\($0.message)" } == ["S002:midi() channel must be at most 16 (got 17)"])
+
+        let letBound = try validate("search synth\nlet ch = 3\nlet m = midi(ch)\nnoise(seed: osc(speed: m)).write(o0)\nrender(o0)\n")
+        let letBoundArg = try seedArg(letBound)
+        #expect(diags(letBound).isEmpty)
+        #expect(letBoundArg.field("speed")?.field("channel")?.number == 3)
+        #expect(letBoundArg.field("speed")?.field("_varRef")?.string == "m")
+    }
 }
