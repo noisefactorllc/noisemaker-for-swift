@@ -846,8 +846,29 @@ public enum NoisemakerValidator {
             if value.isNaN { return "NaN" }
             if value == .infinity { return "Infinity" }
             if value == -.infinity { return "-Infinity" }
+            if value == 0 { return "0" }
             if value.rounded() == value, abs(value) < 1e15 { return String(Int(value)) }
-            return String(value)
+            let raw = String(value)
+            if abs(value) < 1e21 {
+                if let expIdx = raw.firstIndex(of: "e") {
+                    let mantissa = raw[..<expIdx]
+                    if let exp = Int(raw[raw.index(after: expIdx)...]), exp >= 0 {
+                        let negative = mantissa.hasPrefix("-")
+                        let unsigned = negative ? mantissa.dropFirst() : mantissa
+                        let digits = unsigned.filter { $0 != "." }
+                        let dotOffset = unsigned.firstIndex(of: ".").map {
+                            unsigned.distance(from: unsigned.startIndex, to: $0)
+                        } ?? digits.count
+                        let zeros = exp + 1 - digits.count
+                        if dotOffset == 1, zeros >= 0 {
+                            return (negative ? "-" : "") + digits + String(repeating: "0", count: zeros)
+                        }
+                    }
+                } else if raw.hasSuffix(".0") {
+                    return String(raw.dropLast(2))
+                }
+            }
+            return raw
         }
 
         private func isPresent(_ value: ParserValue?) -> Bool {
@@ -904,9 +925,9 @@ public enum NoisemakerValidator {
                 }
             }
             if resolved?.type == "Number" { resolved = resolved?.field("value") }
-            if let number = resolved?.number, number.isFinite, number.rounded() == number,
-               validValues.contains(Int(number)) {
-                return .number(number)
+            if let number = resolved?.number, let intValue = Int(exactly: number),
+               validValues.contains(intValue) {
+                return .number(Double(intValue))
             }
             if node?.type == "String" {
                 report("S001", node, "String literal not allowed for \(descriptorName)() \(fieldName)")

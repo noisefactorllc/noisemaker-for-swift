@@ -622,4 +622,86 @@ extension ValidatorTests {
         #expect(letBoundArg.field("speed")?.field("channel")?.number == 3)
         #expect(letBoundArg.field("speed")?.field("_varRef")?.string == "m")
     }
+
+    @Test func oversizedAutomationEnumsEmitS002WithoutTrapping() throws {
+        let registry = try EffectRegistry.bundled()
+
+        func validate(_ source: String) throws -> ParserValue {
+            let parsed = try NoisemakerParser.parse(source)
+            return try NoisemakerValidator.validate(parsed, registry: registry)
+        }
+
+        func seedArg(_ validated: ParserValue) throws -> ParserValue {
+            let plans = try #require(validated.field("plans")?.elements)
+            for plan in plans {
+                for step in plan.field("chain")?.elements ?? [] {
+                    if step.field("op")?.string == "synth.noise",
+                       let value = step.field("args")?.field("seed") {
+                        return value
+                    }
+                }
+            }
+            Issue.record("Missing synth.noise.seed")
+            return .undefined
+        }
+
+        func diags(_ validated: ParserValue) -> [(code: String, severity: String, message: String, identifier: String?)] {
+            (validated.field("diagnostics")?.elements ?? []).map { entry in
+                (
+                    code: entry.field("code")?.string ?? "",
+                    severity: entry.field("severity")?.string ?? "",
+                    message: entry.field("message")?.string ?? "",
+                    identifier: entry.field("identifier")?.string
+                )
+            }
+        }
+
+        let bigAudio = try validate("search synth\nnoise(seed: audio(100000000000000000000)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(bigAudio).field("_invalid")?.bool == true)
+        #expect(diags(bigAudio).map { "\($0.code):\($0.severity):\($0.message)" } == [
+            "S002:warning:audio() band must resolve to an integer from 0 to 4 (got 100000000000000000000)"
+        ])
+        #expect(diags(bigAudio).first?.identifier == "100000000000000000000")
+
+        let negBigAudio = try validate("search synth\nnoise(seed: audio(-100000000000000000000)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(negBigAudio).field("_invalid")?.bool == true)
+        #expect(diags(negBigAudio).map { "\($0.code):\($0.message)" } == [
+            "S002:audio() band must resolve to an integer from 0 to 4 (got -100000000000000000000)"
+        ])
+
+        let expAudio = try validate("search synth\nnoise(seed: audio(1000000000000000000000)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(expAudio).field("_invalid")?.bool == true)
+        #expect(diags(expAudio).map { "\($0.code):\($0.message)" } == [
+            "S002:audio() band must resolve to an integer from 0 to 4 (got 1e+21)"
+        ])
+
+        let negZeroAudio = try validate("search synth\nnoise(seed: audio(-0)).write(o0)\nrender(o0)\n")
+        #expect(diags(negZeroAudio).isEmpty)
+        #expect(try seedArg(negZeroAudio).field("band")?.number == 0)
+        #expect(try seedArg(negZeroAudio).field("_invalid")?.bool == false)
+
+        let bigMidiMode = try validate("search synth\nnoise(seed: midi(channel: 1, mode: 100000000000000000000)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(bigMidiMode).field("mode")?.number == 4)
+        #expect(diags(bigMidiMode).map { "\($0.code):\($0.message)" } == [
+            "S002:midi() mode must resolve to a supported enum value: '100000000000000000000'"
+        ])
+
+        let bigMidiZone = try validate("search synth\nnoise(seed: midi(zone: 100000000000000000000)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(bigMidiZone).field("_invalid")?.bool == true)
+        #expect(diags(bigMidiZone).map { "\($0.code):\($0.message)" } == [
+            "S002:midi() zone must resolve to a supported enum value: '100000000000000000000'"
+        ])
+
+        let bigOscType = try validate("search synth\nnoise(seed: osc(type: 100000000000000000000)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(bigOscType).field("oscType")?.number == 0)
+        #expect(diags(bigOscType).map { "\($0.code):\($0.message)" } == [
+            "S002:osc() type must resolve to a supported enum value: '100000000000000000000'"
+        ])
+
+        let bigMidiChannel = try validate("search synth\nnoise(seed: midi(channel: 100000000000000000000)).write(o0)\nrender(o0)\n")
+        #expect(try seedArg(bigMidiChannel).field("_invalid")?.bool == true)
+        #expect(diags(bigMidiChannel).map { "\($0.code):\($0.message)" } == [
+            "S002:midi() channel must be at most 16 (got 100000000000000000000)"
+        ])
+    }
 }
