@@ -86,7 +86,7 @@ enum ShaderCompiler {
     /// entry point before this graph can render.
     static func provesFullOverwrite(pass: GraphPass, program: GraphProgram) -> Bool {
         guard program.stage == .fragment, program.vertexEntryPoint == nil,
-              pass.outputs.count == 1, pass.repeatCount == 1,
+              pass.outputs.count == 1, pass.repeatCount == 1, !pass.isDynamicRepeat,
               pass.conditions == nil else { return false }
         for key in ["drawMode", "count", "countUniform", "viewport"] {
             if let value = pass.raw.field(key), !value.isUndefined { return false }

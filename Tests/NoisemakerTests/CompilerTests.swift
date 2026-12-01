@@ -473,4 +473,118 @@ import Testing
         let expectedPrefix = "const BIG: i32 = 100000000000000000000;\nconst SMALL: f32 = 0.000001;\nconst TINY: f32 = 1e-7;\nconst FLAG: bool = true;\n"
         expectEqual(program.resolvedWGSL, expectedPrefix + shader)
     }
+
+    @Test func automatedStringRepeatUniformCompilesAndResolvesPerFrame() throws {
+        let compiler = try NoisemakerCompiler()
+        let source = "search synth\nreactionDiffusion(iterations: osc(min: 0.5, max: 1)).write(o0)\nrender(o0)\n"
+        let graph = try compiler.compile(source: source)
+        expectEqual(graph.passes.count, 3)
+        let simPass = try requireValue(graph.passes.first)
+        expectEqual(simPass.raw.field("repeat")?.stringValue, "iterations")
+        expectTrue(simPass.isDynamicRepeat)
+        // osc(min: 0.5, max: 1) starts at 0.5 at t=0 -> 1 + 0.5 * (32 - 1) = 16.5 -> floor = 16.
+        // At t=0.5 it reaches 1.0 -> 32.
+        expectEqual(try simPass.resolvedRepeatCount(frame: FrameState(time: 0, delta: 0, frameIndex: 0)), 16)
+        expectEqual(try simPass.resolvedRepeatCount(frame: FrameState(time: 0.5, delta: 0, frameIndex: 1)), 32)
+    }
+
+    @Test func volumeWrite3dAndRead3dCompileThroughExpanderAndRenderGraph() throws {
+        let compiler = try NoisemakerCompiler()
+        let source = """
+            search synth3d, filter3d, render
+            noise3d(volumeSize: x16).write3d(vol0, geo0)
+            read3d(vol0, geo0).flow3d().write3d(vol1, geo1)
+            read3d(vol1, geo1).render3d().write(o0)
+            render(o0)
+            """
+        let stages = try compiler.compileStages(source: source)
+        let diagnostics = stages.validated.field("diagnostics")?.elements ?? []
+        #expect(diagnostics.isEmpty)
+        let plans = try #require(stages.validated.field("plans")?.elements)
+        #expect(plans.count == 3)
+        #expect(plans[0].field("chain")?.elements?.map { $0.field("op")?.string } == ["synth3d.noise3d", "_write3d"])
+        #expect(plans[1].field("chain")?.elements?.map { $0.field("op")?.string } == ["_read3d", "filter3d.flow3d", "_write3d"])
+        #expect(plans[2].field("chain")?.elements?.map { $0.field("op")?.string } == ["_read3d", "render.render3d", "_write"])
+
+        let passes = try #require(stages.expanded.field("passes")?.arrayValue)
+        #expect(passes.count == 12)
+        #expect(passes[1].field("id")?.stringValue == "node_1_write3d_vol_blit")
+        #expect(passes[1].field("inputs")?.field("src")?.stringValue == "node_0_volumeCache")
+        #expect(passes[1].field("outputs")?.field("color")?.stringValue == "global_vol0")
+        #expect(passes[2].field("id")?.stringValue == "node_1_write3d_geo_blit")
+        #expect(passes[2].field("inputs")?.field("src")?.stringValue == "node_0_geoBuffer")
+        #expect(passes[2].field("outputs")?.field("color")?.stringValue == "global_geo0")
+        #expect(passes[3].field("inputs")?.field("mixerTex")?.stringValue == "global_vol0")
+        #expect(passes[3].field("inputs")?.field("inputGeoTex")?.stringValue == "global_geo0")
+        #expect(passes[8].field("id")?.stringValue == "node_4_write3d_vol_blit")
+        #expect(passes[8].field("outputs")?.field("color")?.stringValue == "global_vol1")
+        #expect(passes[9].field("id")?.stringValue == "node_4_write3d_geo_blit")
+        #expect(passes[9].field("outputs")?.field("color")?.stringValue == "global_geo1")
+        #expect(passes[10].field("inputs")?.field("volumeCache")?.stringValue == "global_vol1")
+        #expect(passes[10].field("inputs")?.field("analyticalGeo")?.stringValue == "global_geo1")
+        #expect(passes[10].field("uniforms")?.field("volumeSize")?.numberValue == 16)
+        #expect(passes[10].field("uniforms")?.field("volumeSize_chain_0")?.numberValue == 16)
+
+        let graph = try compiler.compile(source: source)
+        #expect(graph.passes.count == 12)
+        #expect(graph.dimensionParameters["volumeSize_chain_0"] == 16)
+        #expect(graph.textures.map(\.key).contains("global_vol0"))
+        #expect(graph.textures.map(\.key).contains("global_geo0"))
+        #expect(graph.textures.map(\.key).contains("global_vol1"))
+        #expect(graph.textures.map(\.key).contains("global_geo1"))
+    }
+
+    @Test func inlineChainSurfaceArgumentsForFilterAndMixerBindTempSurfaces() throws {
+        let compiler = try NoisemakerCompiler()
+
+        let filterSource = """
+            search synth, filter
+            noise().lighting(heightMap: noise().invert()).write(o0)
+            render(o0)
+            """
+        let filterStages = try compiler.compileStages(source: filterSource)
+        #expect((filterStages.validated.field("diagnostics")?.elements ?? []).isEmpty)
+        let filterChain = try #require(filterStages.validated.field("plans")?.elements?[0].field("chain")?.elements)
+        #expect(filterChain.map { $0.field("op")?.string } == [
+            "synth.noise", "synth.noise", "filter.invert", "filter.lighting", "_write"
+        ])
+        #expect(filterChain.map { $0.field("from")?.number } == [nil, nil, 1, 0, 3])
+        #expect(filterChain.map { $0.field("temp")?.number } == [0, 1, 2, 3, 4])
+        let heightMapRef = try #require(filterChain[3].field("args")?.field("heightMap"))
+        #expect(heightMapRef.field("kind")?.string == "temp")
+        #expect(heightMapRef.field("index")?.number == 2)
+
+        let filterPasses = try #require(filterStages.expanded.field("passes")?.arrayValue)
+        #expect(filterPasses.count == 5)
+        #expect(filterPasses[2].field("inputs")?.field("inputTex")?.stringValue == "node_1_out")
+        #expect(filterPasses[3].field("inputs")?.field("inputTex")?.stringValue == "node_0_out")
+        #expect(filterPasses[3].field("inputs")?.field("heightMap")?.stringValue == "node_2_out")
+        #expect(filterPasses[4].field("inputs")?.field("src")?.stringValue == "node_3_out")
+        #expect(filterPasses[4].field("outputs")?.field("color")?.stringValue == "global_o0")
+
+        let mixerSource = """
+            search synth, filter, mixer
+            solid().blendMode(tex: noise().invert()).write(o0)
+            render(o0)
+            """
+        let mixerStages = try compiler.compileStages(source: mixerSource)
+        #expect((mixerStages.validated.field("diagnostics")?.elements ?? []).isEmpty)
+        let mixerChain = try #require(mixerStages.validated.field("plans")?.elements?[0].field("chain")?.elements)
+        #expect(mixerChain.map { $0.field("op")?.string } == [
+            "synth.solid", "synth.noise", "filter.invert", "mixer.blendMode", "_write"
+        ])
+        #expect(mixerChain.map { $0.field("from")?.number } == [nil, nil, 1, 0, 3])
+        #expect(mixerChain.map { $0.field("temp")?.number } == [0, 1, 2, 3, 4])
+        let texRef = try #require(mixerChain[3].field("args")?.field("tex"))
+        #expect(texRef.field("kind")?.string == "temp")
+        #expect(texRef.field("index")?.number == 2)
+
+        let mixerPasses = try #require(mixerStages.expanded.field("passes")?.arrayValue)
+        #expect(mixerPasses.count == 5)
+        #expect(mixerPasses[2].field("inputs")?.field("inputTex")?.stringValue == "node_1_out")
+        #expect(mixerPasses[3].field("inputs")?.field("inputTex")?.stringValue == "node_0_out")
+        #expect(mixerPasses[3].field("inputs")?.field("tex")?.stringValue == "node_2_out")
+        #expect(mixerPasses[4].field("inputs")?.field("src")?.stringValue == "node_3_out")
+        #expect(mixerPasses[4].field("outputs")?.field("color")?.stringValue == "global_o0")
+    }
 }

@@ -124,4 +124,33 @@ struct DimensionParameterTests {
             }
         }
     }
+
+    @Test func threeDimensionalDepthCollectsDimensionParametersAndResolvesAgainstWidth() throws {
+        let definition = #"{"name":"Volume Depth Probe","namespace":"user","func":"volumeDepthProbe","starter":true,"globals":{"slices":{"type":"int","default":8,"uniform":"slices"}},"textures3d":{"volParam":{"width":16,"height":16,"depth":{"param":"slices","default":32},"format":"rgba8unorm"},"volPct":{"width":16,"height":16,"depth":"50%","format":"rgba8unorm"}},"passes":[{"name":"show","program":"show","inputs":{"paramTex":"volParam","pctTex":"volPct"},"outputs":{"fragColor":"outputTex"}}]}"#
+        let show = """
+            @group(0) @binding(0) var paramTex: texture_3d<f32>;
+            @group(0) @binding(1) var pctTex: texture_3d<f32>;
+            @group(0) @binding(2) var<uniform> slices: i32;
+            @fragment
+            fn main(@builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> {
+              let a = textureLoad(paramTex, vec3<i32>(0, 0, slices % 1), 0);
+              let b = textureLoad(pctTex, vec3<i32>(0, 0, 0), 0);
+              return a + b;
+            }
+            """
+        var registry = try EffectRegistry.bundled()
+        try registry.registerPortable(definitionJSON: Data(definition.utf8),
+            orderedShaderSources: [("show", show)])
+        let source = "search user\nvolumeDepthProbe().write(o0)\nrender(o0)\n"
+        let graph = try NoisemakerCompiler(registry: registry).compile(source: source)
+        expectEqual(graph.dimensionParameters["slices"], 8)
+        let volParam = try requireValue(graph.textures.first { $0.key == "node_0_volParam" })
+        let volPct = try requireValue(graph.textures.first { $0.key == "node_0_volPct" })
+        let paramWidth = try volParam.width.resolve(screen: 256, parameters: graph.dimensionParameters)
+        let pctWidth = try volPct.width.resolve(screen: 256, parameters: graph.dimensionParameters)
+        expectEqual(paramWidth, 16)
+        expectEqual(pctWidth, 16)
+        expectEqual(try requireValue(volParam.depth).resolve(screen: paramWidth, parameters: graph.dimensionParameters), 8)
+        expectEqual(try requireValue(volPct.depth).resolve(screen: pctWidth, parameters: graph.dimensionParameters), 8)
+    }
 }

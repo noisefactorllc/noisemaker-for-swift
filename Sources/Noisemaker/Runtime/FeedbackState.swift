@@ -69,7 +69,7 @@ final class FeedbackState: @unchecked Sendable {
             }
             let descriptor: MTLTextureDescriptor
             if spec.is3D {
-                guard let depth = try spec.depth?.resolve(screen: size.width,
+                guard let depth = try spec.depth?.resolve(screen: width,
                     parameters: graph.dimensionParameters) else {
                     throw GraphDiagnostic.missing("persistent 3D texture \(name) depth")
                 }

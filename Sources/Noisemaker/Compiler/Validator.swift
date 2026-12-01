@@ -294,18 +294,37 @@ public enum NoisemakerValidator {
                 report("S001", calls.first, "Chain must have explicit write() or write3d() target")
                 return nil
             }
-            guard let write, write.type == "OutputRef", write3d?.isNull != false,
-                  let writeName = write.field("name")?.string else {
-                throw CompilerIncomplete(stage: "validator", detail: "chain requires a 2D output write")
+            let writeSurface: ParserValue
+            if present(write) {
+                guard let write, write.type == "OutputRef",
+                      let writeName = write.field("name")?.string else {
+                    throw CompilerIncomplete(stage: "validator", detail: "chain requires a 2D output write")
+                }
+                writeSurface = .object([("kind", .string("output")), ("name", .string(writeName))])
+            } else {
+                writeSurface = .null
+            }
+            let write3dSurface: ParserValue
+            if present(write3d) {
+                guard let write3d,
+                      let tex3dName = write3d.field("tex3d")?.field("name")?.string ?? write3d.field("tex3d")?.string,
+                      let geoName = write3d.field("geo")?.field("name")?.string ?? write3d.field("geo")?.string else {
+                    throw CompilerIncomplete(stage: "validator", detail: "chain requires valid write3d target")
+                }
+                write3dSurface = .object([
+                    ("tex3d", .object([("kind", .string("vol")), ("name", .string(tex3dName))])),
+                    ("geo", .object([("kind", .string("geo")), ("name", .string(geoName))]))
+                ])
+            } else {
+                write3dSurface = .null
             }
             var chain: [ParserValue] = []
             var current: Int? = nil
             try appendChainNodes(calls, current: &current, chain: &chain)
-            let writeSurface = ParserValue.object([("kind", .string("output")), ("name", .string(writeName))])
             let final = current.map { ParserValue.number(Double($0)) } ?? .null
             var fields: [(String, ParserValue)] = [
                 ("chain", .array(chain)), ("write", writeSurface),
-                ("write3d", .null), ("final", final), ("states", .array([]))
+                ("write3d", write3dSurface), ("final", final), ("states", .array([]))
             ]
             if let comments = statement.field("leadingComments") { fields.append(("leadingComments", comments)) }
             return .object(fields)
@@ -333,6 +352,30 @@ public enum NoisemakerValidator {
                                         comments: original.field("leadingComments"))
                     chain.append(step)
                     current = tempIndex - 1
+                case "Read3D":
+                    guard current == nil else {
+                        report("S001", original, "read3d() is a starter node and cannot be chained inline. Use standalone read3d() to start a new chain.")
+                        continue
+                    }
+                    let tex3dNode = original.field("tex3d")
+                    let geoNode = original.field("geo")
+                    guard let tex3dName = tex3dNode?.field("name")?.string,
+                          let geoName = geoNode?.field("name")?.string else {
+                        report("S001", original, "read3d() as starter requires tex3d and geo references")
+                        continue
+                    }
+                    let tex3dKind = tex3dNode?.type == "VolRef" ? "vol" : "tex3d"
+                    var stepArgs: [(String, ParserValue)] = [
+                        ("tex3d", .object([("kind", .string(tex3dKind)), ("name", .string(tex3dName))])),
+                        ("geo", .object([("kind", .string("geo")), ("name", .string(geoName))]))
+                    ]
+                    if original.field("_skip")?.bool == true {
+                        stepArgs.append(("_skip", .bool(true)))
+                    }
+                    let step = makeStep(op: "_read3d", args: .object(stepArgs), from: nil, builtin: true,
+                                        comments: original.field("leadingComments"))
+                    chain.append(step)
+                    current = tempIndex - 1
                 case "Write":
                     guard let surface = toSurface(original.field("surface")) else {
                         report("S001", original, "write() requires a valid surface reference")
@@ -344,6 +387,27 @@ public enum NoisemakerValidator {
                     }
                     let args = ParserValue.object([("tex", surface)])
                     let step = makeStep(op: "_write", args: args, from: input, builtin: true,
+                                        comments: original.field("leadingComments"))
+                    chain.append(step)
+                    current = tempIndex - 1
+                case "Write3D":
+                    let tex3dNode = original.field("tex3d")
+                    let geoNode = original.field("geo")
+                    guard let tex3dName = tex3dNode?.field("name")?.string,
+                          let geoName = geoNode?.field("name")?.string else {
+                        report("S001", original, "write3d() requires tex3d and geo references")
+                        continue
+                    }
+                    guard let input = current else {
+                        report("S005", original, "write3d() requires an input - cannot be first in chain")
+                        continue
+                    }
+                    let tex3dKind = tex3dNode?.type == "VolRef" ? "vol" : "tex3d"
+                    let args = ParserValue.object([
+                        ("tex3d", .object([("kind", .string(tex3dKind)), ("name", .string(tex3dName))])),
+                        ("geo", .object([("kind", .string("geo")), ("name", .string(geoName))]))
+                    ])
+                    let step = makeStep(op: "_write3d", args: args, from: input, builtin: true,
                                         comments: original.field("leadingComments"))
                     chain.append(step)
                     current = tempIndex - 1
@@ -530,6 +594,12 @@ public enum NoisemakerValidator {
             if type == "surface" {
                 let surfaceNode = node.type == "Read" ? node.field("surface") : node
                 if let surface = toSurface(surfaceNode) { return surface }
+                if node.type == "Chain", let calls = node.field("chain")?.elements {
+                    var inlineCurrent: Int? = nil
+                    try appendChainNodes(calls, current: &inlineCurrent, chain: &chain)
+                    guard let index = inlineCurrent else { return fallback }
+                    return .object([("kind", .string("temp")), ("index", .number(Double(index)))])
+                }
                 if node.type == "Call" {
                     guard let inline = try compileCall(node, current: nil, chain: &chain) else { return fallback }
                     chain.append(inline)
