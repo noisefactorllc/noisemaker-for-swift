@@ -271,6 +271,7 @@ import Testing
         #expect(readTex.field("index")?.number == 4)
         let readGraph = try compiler.compile(source: readInline)
         #expect(readGraph.passes.count >= 5)
+    }
 
     @Test func nonFiniteScalarsMatchAuthorityFormattingAndLetJsonCloning() throws {
         let registry = try EffectRegistry.bundled()
