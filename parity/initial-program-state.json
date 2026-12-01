@@ -1,11 +1,11 @@
 {
   "authority": {
     "repository": "https://github.com/noisefactorllc/noisemaker",
-    "commit": "96f336c69a6a2f1e2b0cf47528068919318c9033",
-    "sourceManifestSha256": "36cfdbf53a5ac49b889423b07f3a997d39be5bc24ebe2112f1f8894b24930c1e",
+    "commit": "4d92e386ccbfe6ef269381578b9a324a8334bb06",
+    "sourceManifestSha256": "a6237b94e4c365606c2e1b61aa64c0926934dac6c7bdad7135b467ec6b1e6606",
     "licenseSha256": "43a6f2220dbf51b83fdaf43cfa520e34fac2d64669b3403211bcb62f546afe7c"
   },
-  "corpusSha256": "a171535d21a678d5dec26801adbc8492c916376b47a8805df02adb5443083cc5",
+  "corpusSha256": "2ea43adbf4f6213605a08e8d3c8bee0082b1bf5f562f465fff574baaaec9ed4c",
   "cases": [
     {
       "id": "curated/blender_bb_only",
@@ -22480,7 +22480,7 @@
     {
       "id": "programs/funcHiddenFloat",
       "sourceSha256": "f32e11f2babde233210f5210e1710c9b83b408007a91a0f45a189d8c48ac1c93",
-      "graphStageSha256": "a69dac6143fb35237e56fdd14cf16707f2fb15b696597ad418459453f8c5cd0f",
+      "graphStageSha256": "f64fd333a3ece1d34095bc4517f0956ae1e82bec7f0eba49d64e8625bba00615",
       "graphId": "46amit",
       "backend": "WebGPU",
       "hostStepApplyCount": 1,
