@@ -516,4 +516,125 @@ import Testing
             }
         }
     }
+
+    @Test func volumeWrite3dAndRead3dChainsValidateAndExpand() throws {
+        let compiler = try NoisemakerCompiler()
+        let registry = try EffectRegistry.bundled()
+        let multiChain = """
+            search synth3d, render
+            noise3d(volumeSize: x16).write3d(vol0, geo0)
+            read3d(vol0, geo0).render3d().write(o0)
+            render(o0)
+            """
+        let stages = try compiler.compileStages(source: multiChain)
+        let diagnostics = stages.validated.field("diagnostics")?.elements ?? []
+        #expect(diagnostics.isEmpty)
+        let plans = try #require(stages.validated.field("plans")?.elements)
+        #expect(plans.count == 2)
+        #expect(plans[0].field("write")?.isNull == true)
+        #expect(plans[0].field("write3d")?.field("tex3d")?.field("kind")?.string == "vol")
+        #expect(plans[0].field("write3d")?.field("tex3d")?.field("name")?.string == "vol0")
+        #expect(plans[0].field("write3d")?.field("geo")?.field("kind")?.string == "geo")
+        #expect(plans[0].field("write3d")?.field("geo")?.field("name")?.string == "geo0")
+        #expect(plans[0].field("chain")?.elements?.map { $0.field("op")?.string } == ["synth3d.noise3d", "_write3d"])
+        #expect(plans[1].field("chain")?.elements?.map { $0.field("op")?.string } == ["_read3d", "render.render3d", "_write"])
+        let graph = try compiler.compile(source: multiChain)
+        #expect(graph.passes.count == 5)
+        let expandedPasses = try #require(stages.expanded.field("passes")?.arrayValue)
+        #expect(expandedPasses[1].field("id")?.stringValue == "node_1_write3d_vol_blit")
+        #expect(expandedPasses[1].field("outputs")?.field("color")?.stringValue == "global_vol0")
+        #expect(expandedPasses[2].field("id")?.stringValue == "node_1_write3d_geo_blit")
+        #expect(expandedPasses[2].field("outputs")?.field("color")?.stringValue == "global_geo0")
+        #expect(expandedPasses[3].field("inputs")?.field("volumeCache")?.stringValue == "global_vol0")
+        #expect(expandedPasses[3].field("uniforms")?.field("volumeSize")?.numberValue == 16)
+        #expect(expandedPasses[3].field("uniforms")?.field("volumeSize_chain_0")?.numberValue == 16)
+
+        let filter3dChain = """
+            search synth3d, filter3d, render
+            noise3d(volumeSize: x16).write3d(vol0, geo0)
+            read3d(vol0, geo0).flow3d().write3d(vol1, geo1)
+            read3d(vol1, geo1).render3d().write(o0)
+            render(o0)
+            """
+        let filterStages = try compiler.compileStages(source: filter3dChain)
+        let filterDiagnostics = filterStages.validated.field("diagnostics")?.elements ?? []
+        #expect(filterDiagnostics.isEmpty)
+        let filterGraph = try compiler.compile(source: filter3dChain)
+        #expect(filterGraph.passes.count == 12)
+        let filterPasses = try #require(filterStages.expanded.field("passes")?.arrayValue)
+        #expect(filterPasses[3].field("inputs")?.field("mixerTex")?.stringValue == "global_vol0")
+        #expect(filterPasses[3].field("inputs")?.field("inputGeoTex")?.stringValue == "global_geo0")
+        #expect(filterPasses[10].field("inputs")?.field("volumeCache")?.stringValue == "global_vol1")
+        #expect(filterPasses[10].field("uniforms")?.field("volumeSize")?.numberValue == 16)
+        #expect(filterPasses[10].field("uniforms")?.field("volumeSize_chain_0")?.numberValue == 16)
+
+        let inlineWrite3d = """
+            search synth3d, render
+            noise3d(volumeSize: x32).write3d(vol0, geo0).render3d().write(o0)
+            render(o0)
+            """
+        let inlineGraph = try compiler.compile(source: inlineWrite3d)
+        #expect(inlineGraph.passes.count == 5)
+
+        let invalidInlineRead3d = """
+            search synth3d, render
+            noise3d().read3d(vol0, geo0).render3d().write(o0)
+            render(o0)
+            """
+        let invalidValidated = try NoisemakerValidator.validate(try NoisemakerParser.parse(invalidInlineRead3d),
+                                                                registry: registry)
+        let invalidCodes = (invalidValidated.field("diagnostics")?.elements ?? [])
+            .compactMap { $0.field("code")?.string }
+        #expect(invalidCodes.contains("S001"))
+
+        let invalidStarterWrite3d = """
+            search synth3d, render
+            unknownEffect().write3d(vol0, geo0)
+            read3d(vol0, geo0).render3d().write(o0)
+            render(o0)
+            """
+        let writeFirstValidated = try NoisemakerValidator.validate(try NoisemakerParser.parse(invalidStarterWrite3d),
+                                                                   registry: registry)
+        let writeFirstCodes = (writeFirstValidated.field("diagnostics")?.elements ?? [])
+            .compactMap { $0.field("code")?.string }
+        #expect(writeFirstCodes.contains("S005"))
+    }
+
+    @Test func inlineChainSurfaceArgumentsProduceTemporarySteps() throws {
+        let compiler = try NoisemakerCompiler()
+        let starterInline = """
+            search synth, filter, mixer
+            noise().blendMode(tex: noise().invert()).write(o0)
+            render(o0)
+            """
+        let starterStages = try compiler.compileStages(source: starterInline)
+        let starterDiagnostics = starterStages.validated.field("diagnostics")?.elements ?? []
+        #expect(starterDiagnostics.isEmpty)
+        let starterChain = try #require(starterStages.validated.field("plans")?.elements?[0].field("chain")?.elements)
+        #expect(starterChain.map { $0.field("op")?.string } == [
+            "synth.noise", "synth.noise", "filter.invert", "mixer.blendMode", "_write"
+        ])
+        #expect(starterChain.map { $0.field("from")?.number } == [nil, nil, 1, 0, 3])
+        #expect(starterChain.map { $0.field("temp")?.number } == [0, 1, 2, 3, 4])
+        let starterTex = try #require(starterChain[3].field("args")?.field("tex"))
+        #expect(starterTex.field("kind")?.string == "temp")
+        #expect(starterTex.field("index")?.number == 2)
+        let starterGraph = try compiler.compile(source: starterInline)
+        #expect(starterGraph.passes.count == 5)
+
+        let readInline = """
+            search synth, filter, mixer
+            solid(color: #ff0000).write(o1)
+            noise().blendMode(tex: read(o1).invert()).write(o0)
+            render(o0)
+            """
+        let registry = try EffectRegistry.bundled()
+        let readValidated = try NoisemakerValidator.validate(try NoisemakerParser.parse(readInline),
+                                                             registry: registry)
+        let readDiagnostics = readValidated.field("diagnostics")?.elements ?? []
+        #expect(readDiagnostics.count == 1)
+        #expect(readDiagnostics[0].field("code")?.string == "S001")
+        #expect(readDiagnostics[0].field("message")?.string ==
+                "Chain for argument 'tex' in blendMode() may contain only effect calls")
+    }
 }

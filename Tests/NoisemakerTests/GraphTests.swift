@@ -338,6 +338,29 @@ struct GraphTests {
         stages["graph"] = taggedGraph
         root["stages"] = stages
         expectThrows(try RenderGraph(exportedCaseData: JSONSerialization.data(withJSONObject: root)))
+        // Undefined/host-supplied string repeat uniform resolves per frame and enforces bounds.
+        let hostRepeat = try changingGraph(fixture()) { fields in
+            let passesIndex = try requireValue(fields.firstIndex { ($0.first as? String) == "passes" })
+            var passes = try requireValue(fields[passesIndex][1] as? [[String: Any]])
+            var pass = passes[0]
+            var passFields = try requireValue(pass["entries"] as? [[Any]])
+            let repeatIndex = try requireValue(passFields.firstIndex { ($0.first as? String) == "repeat" })
+            passFields[repeatIndex][1] = "iterations"
+            pass["entries"] = passFields
+            passes[0] = pass
+            fields[passesIndex][1] = passes
+            try addUniform(&fields, pass: 0, name: "iterations", value: ["$type": "undefined"])
+        }
+        let hostGraph = try RenderGraph(exportedCaseData: hostRepeat)
+        let hostPass = try requireValue(hostGraph.passes.first)
+        expectTrue(hostPass.isDynamicRepeat)
+        expectEqual(try hostPass.resolvedRepeatCount(frame: FrameState(time: 0, delta: 0, frameIndex: 0)), 1)
+        expectEqual(try hostPass.resolvedRepeatCount(frame: FrameState(time: 0, delta: 0, frameIndex: 0,
+            hostUniforms: ["node_0": ["iterations": .number(4.8)]])), 4)
+        expectEqual(try hostPass.resolvedRepeatCount(frame: FrameState(time: 0, delta: 0, frameIndex: 0,
+            hostUniforms: ["node_0": ["iterations": .string("not-a-number")]])), 1)
+        expectThrows(try hostPass.resolvedRepeatCount(frame: FrameState(time: 0, delta: 0, frameIndex: 0,
+            hostUniforms: ["node_0": ["iterations": .number(257)]])))
     }
     @Test func testExplicitClearFalseUsesLoadAndMalformedClearRefuses() throws {
         let data = try fixture()
@@ -611,6 +634,27 @@ struct GraphTests {
                     ResolvedViewport(x: expected, y: 0, w: 4, h: 4) as ResolvedViewport?)
             }
         }
+    }
+
+
+    @Test func testThreeDimensionalDepthValidatesAgainstTextureWidthNotScreenWidth() throws {
+        let small = try changingGraph(caseData("sampled3dProbe")) { fields in
+            try changeTexture(&fields, name: "node_0_volume", field: "width", to: 16)
+            try changeTexture(&fields, name: "node_0_volume", field: "height", to: 16)
+            try changeTexture(&fields, name: "node_0_volume", field: "depth", to: "200%")
+        }
+        let smallGraph = try RenderGraph(exportedCaseData: small)
+        // 200% of width=16 is depth=32 (<= 2048), even when screen width is 2048 (200% would be 4096).
+        try smallGraph.validateDimensions(for: RenderSize(width: 2048, height: 2048))
+
+        let oversized = try changingGraph(caseData("sampled3dProbe")) { fields in
+            try changeTexture(&fields, name: "node_0_volume", field: "width", to: 1600)
+            try changeTexture(&fields, name: "node_0_volume", field: "height", to: 16)
+            try changeTexture(&fields, name: "node_0_volume", field: "depth", to: "200%")
+        }
+        let oversizedGraph = try RenderGraph(exportedCaseData: oversized)
+        // 200% of width=1600 is depth=3200 (> 2048), even when screen width is 256 (200% would be 512).
+        expectThrows(try oversizedGraph.validateDimensions(for: RenderSize(width: 256, height: 256)))
     }
 
 }

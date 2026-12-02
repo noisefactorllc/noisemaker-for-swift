@@ -9,11 +9,26 @@ public enum NoisemakerExpander {
     }
 
     private struct Expander {
+        struct VolumeWriter {
+            let param: String
+            let value: GraphValue
+        }
+
+        struct VolumeRead {
+            let surface: String
+            let writer: VolumeWriter?
+        }
+
         let registry: EffectRegistry
         var passes: [GraphValue] = []
         var programs = OrderedObject()
         var textureSpecs = OrderedObject()
         var textureMap: [String: String] = [:]
+        var writtenVolumes: [String: VolumeWriter] = [:]
+        var readVolumes: [String: VolumeRead] = [:]
+        var readVolumeOrder: [String] = []
+        var exportedTextures: [String: String] = [:]
+        var exportedTextureOrder: [String] = []
         var mediaSteps: [GraphValue] = []
         var mediaStepIds: Set<String> = []
         var lastWrittenSurface: String? = nil
@@ -26,6 +41,7 @@ public enum NoisemakerExpander {
             for (planIndex, plan) in plans.enumerated() {
                 try expandPlan(plan, index: planIndex)
             }
+            resolveVolumeHandoffs()
             let surface = compilation.field("render")?.stringValue ?? lastWrittenSurface
             guard surface != nil || !errors.isEmpty else {
                 throw CompilerIncomplete(stage: "expander", detail: "missing render surface")
@@ -55,6 +71,7 @@ public enum NoisemakerExpander {
             let write = plan.field("write")
             let writeName = write?.field("name")?.stringValue
             let writeKind = write?.field("kind")?.stringValue
+            let volumeSizeParam = "volumeSize_chain_\(index)"
             var currentInput: String? = nil
             var currentInput3d: String? = nil
             var currentInputGeo: String? = nil
@@ -80,11 +97,44 @@ public enum NoisemakerExpander {
                 if step.field("builtin")?.boolValue == true {
                     switch op {
                     case "_read":
-                        guard currentInput == nil, let name = step.field("args")?.field("tex")?.field("name")?.stringValue else {
+                        guard let name = step.field("args")?.field("tex")?.field("name")?.stringValue else {
                             throw CompilerIncomplete(stage: "expander", detail: "invalid read surface")
                         }
                         currentInput = "global_\(name)"
                         textureMap["\(nodeID)_out"] = currentInput
+                    case "_read3d":
+                        let tex3d = step.field("args")?.field("tex3d")
+                        let geo = step.field("args")?.field("geo")
+                        if let tex3d, !tex3d.isNull && !tex3d.isUndefined {
+                            if tex3d.field("kind")?.stringValue == "vol" || tex3d.field("type")?.stringValue == "VolRef",
+                               let name = tex3d.field("name")?.stringValue {
+                                currentInput3d = "global_\(name)"
+                            } else {
+                                currentInput3d = tex3d.field("name")?.stringValue ?? tex3d.stringValue
+                            }
+                        }
+                        if let geo, !geo.isNull && !geo.isUndefined {
+                            if geo.field("kind")?.stringValue == "geo" || geo.field("type")?.stringValue == "GeoRef",
+                               let name = geo.field("name")?.stringValue {
+                                currentInputGeo = "global_\(name)"
+                            } else {
+                                currentInputGeo = geo.field("name")?.stringValue ?? geo.stringValue
+                            }
+                        }
+                        if let currentInput3d {
+                            let volume = writtenVolumes[currentInput3d]
+                            if readVolumes[volumeSizeParam] == nil {
+                                readVolumeOrder.append(volumeSizeParam)
+                            }
+                            readVolumes[volumeSizeParam] = VolumeRead(surface: currentInput3d, writer: volume)
+                            let resolvedSize = volume?.value ?? .number(64)
+                            pipelineUniforms["volumeSize"] = resolvedSize
+                            pipelineUniforms[volumeSizeParam] = resolvedSize
+                            textureMap["\(nodeID)_out3d"] = currentInput3d
+                        }
+                        if let currentInputGeo {
+                            textureMap["\(nodeID)_outGeo"] = currentInputGeo
+                        }
                     case "_write":
                         guard let name = step.field("args")?.field("tex")?.field("name")?.stringValue,
                               let source = currentInput else {
@@ -101,6 +151,47 @@ public enum NoisemakerExpander {
                             }
                         }
                         textureMap["\(nodeID)_out"] = source
+                    case "_write3d":
+                        let tex3d = step.field("args")?.field("tex3d")
+                        let geo = step.field("args")?.field("geo")
+                        if let tex3dName = tex3d?.field("name")?.stringValue, tex3dName != "none",
+                           let source3d = currentInput3d {
+                            let targetVol = "global_\(tex3dName)"
+                            if exportedTextures[targetVol] == nil {
+                                exportedTextureOrder.append(targetVol)
+                            }
+                            exportedTextures[targetVol] = source3d
+                            if let spec = textureSpecs[source3d] {
+                                textureSpecs[targetVol] = spec
+                            }
+                            if let volSize = pipelineUniforms["volumeSize"], !volSize.isUndefined {
+                                writtenVolumes[targetVol] = VolumeWriter(param: volumeSizeParam, value: volSize)
+                            }
+                            if source3d != targetVol {
+                                passes.append(blitPass(id: "\(nodeID)_write3d_vol_blit", source: source3d,
+                                                       target: targetVol, nodeID: nodeID, stepIndex: temp))
+                                programs["blit"] = registry.blitProgram
+                            }
+                        }
+                        if let geoName = geo?.field("name")?.stringValue, geoName != "none",
+                           let sourceGeo = currentInputGeo {
+                            let targetGeo = "global_\(geoName)"
+                            if exportedTextures[targetGeo] == nil {
+                                exportedTextureOrder.append(targetGeo)
+                            }
+                            exportedTextures[targetGeo] = sourceGeo
+                            if let spec = textureSpecs[sourceGeo] {
+                                textureSpecs[targetGeo] = spec
+                            }
+                            if sourceGeo != targetGeo {
+                                passes.append(blitPass(id: "\(nodeID)_write3d_geo_blit", source: sourceGeo,
+                                                       target: targetGeo, nodeID: nodeID, stepIndex: temp))
+                                programs["blit"] = registry.blitProgram
+                            }
+                        }
+                        if let currentInput { textureMap["\(nodeID)_out"] = currentInput }
+                        if let currentInput3d { textureMap["\(nodeID)_out3d"] = currentInput3d }
+                        if let currentInputGeo { textureMap["\(nodeID)_outGeo"] = currentInputGeo }
                     case "_subchain_begin", "_subchain_end":
                         if let currentInput { textureMap["\(nodeID)_out"] = currentInput }
                         if let currentInput3d { textureMap["\(nodeID)_out3d"] = currentInput3d }
@@ -236,6 +327,85 @@ public enum NoisemakerExpander {
                     if source != target {
                         passes.append(blitPass(id: "final_blit_\(writeName)", source: source,
                                                target: target, nodeID: nil, stepIndex: nil))
+                    }
+                }
+            }
+        }
+
+        private mutating func resolveVolumeHandoffs() {
+            func resolveVolume(_ param: String, visited: Set<String> = []) -> VolumeWriter? {
+                if visited.contains(param) { return nil }
+                var nextVisited = visited
+                nextVisited.insert(param)
+                let read = readVolumes[param]
+                let writer = read?.writer ?? read.flatMap { writtenVolumes[$0.surface] }
+                guard let writer, writer.param != param else { return nil }
+                return resolveVolume(writer.param, visited: nextVisited) ?? writer
+            }
+
+            var resolvedVolumes: [String: VolumeWriter] = [:]
+            var resolvedOrder: [String] = []
+            for param in readVolumeOrder {
+                if let source = resolveVolume(param) {
+                    resolvedVolumes[param] = source
+                    resolvedOrder.append(param)
+                }
+            }
+
+            @discardableResult
+            func resolveExport(_ id: String, visited: Set<String> = []) -> GraphValue? {
+                if visited.contains(id) { return textureSpecs[id] }
+                var nextVisited = visited
+                nextVisited.insert(id)
+                guard let source = exportedTextures[id], source != id else { return textureSpecs[id] }
+                if let spec = resolveExport(source, visited: nextVisited) {
+                    textureSpecs[id] = spec
+                }
+                return textureSpecs[id]
+            }
+
+            for id in exportedTextureOrder {
+                resolveExport(id)
+            }
+
+            if !resolvedVolumes.isEmpty {
+                for field in textureSpecs.fields {
+                    var spec = OrderedObject(field.value)
+                    var changed = false
+                    for axis in ["width", "height", "depth"] {
+                        if let dimension = spec[axis],
+                           let param = dimension.field("param")?.stringValue,
+                           let source = resolvedVolumes[param] {
+                            var updated = OrderedObject(dimension)
+                            updated["param"] = .string(source.param)
+                            spec[axis] = updated.value
+                            changed = true
+                        }
+                    }
+                    if changed {
+                        textureSpecs[field.name] = spec.value
+                    }
+                }
+                for passIndex in passes.indices {
+                    var passObj = OrderedObject(passes[passIndex])
+                    guard let uniformsValue = passObj["uniforms"] else { continue }
+                    var uniformsObj = OrderedObject(uniformsValue)
+                    var changed = false
+                    var scopedObj = passObj["scopedParams"].map { OrderedObject($0) }
+                    for param in resolvedOrder {
+                        guard let source = resolvedVolumes[param], uniformsObj[param] != nil else { continue }
+                        uniformsObj[param] = nil
+                        uniformsObj[source.param] = source.value
+                        uniformsObj["volumeSize"] = source.value
+                        if scopedObj?["volumeSize"]?.stringValue == param {
+                            scopedObj?["volumeSize"] = .string(source.param)
+                        }
+                        changed = true
+                    }
+                    if changed {
+                        passObj["uniforms"] = uniformsObj.value
+                        if let scopedObj { passObj["scopedParams"] = scopedObj.value }
+                        passes[passIndex] = passObj.value
                     }
                 }
             }

@@ -156,7 +156,7 @@ public final class NoisemakerRenderer {
             return !ShaderCompiler.provesFullOverwrite(pass: pass, program: program)
         }
         let usesFeedback = graph.passes.contains { pass in
-            pass.repeatCount > 1 || pass.inputs.contains(where: {
+            pass.repeatCount > 1 || pass.isDynamicRepeat || pass.inputs.contains(where: {
                 guard let name = $0.value.stringValue else { return false }
                 return name.hasPrefix("global_") &&
                     !graph.externalTextureNames.contains(name)
@@ -361,7 +361,8 @@ public final class NoisemakerRenderer {
         for prepared in passes {
             let pass = prepared.graphPass
             if pass.conditions?.shouldSkip(pass: pass, frame: frame) == true { continue }
-            for _ in 0..<pass.repeatCount {
+            let iterations = try pass.resolvedRepeatCount(frame: frame)
+            for _ in 0..<iterations {
                 let resolved = try passTargets(pass, targets: targets, surfaces: surfaceFrame)
                 switch prepared.pipeline {
                 case .render(let pipeline):
@@ -374,7 +375,7 @@ public final class NoisemakerRenderer {
                         audioBindingData: &audioBindingData)
                 }
                 try surfaceFrame?.advance(outputs: pass.outputs.compactMap { $0.value.stringValue },
-                    repeated: pass.repeatCount > 1)
+                    repeated: iterations > 1)
             }
         }
         if let mipGenerator {
@@ -1004,12 +1005,14 @@ public final class NoisemakerRenderer {
                     throw GraphDiagnostic.invalid("media texture \(name) dimensions or format")
                 }
             } else if let spec {
-                let expectedDepth = try spec.depth?.resolve(screen: size.width,
+                let expectedWidth = try spec.width.resolve(screen: size.width,
+                    parameters: graph.dimensionParameters)
+                let expectedHeight = try spec.height.resolve(screen: size.height,
+                    parameters: graph.dimensionParameters)
+                let expectedDepth = try spec.depth?.resolve(screen: expectedWidth,
                     parameters: graph.dimensionParameters) ?? 1
-                guard texture.width == (try spec.width.resolve(screen: size.width,
-                          parameters: graph.dimensionParameters)),
-                      texture.height == (try spec.height.resolve(screen: size.height,
-                          parameters: graph.dimensionParameters)),
+                guard texture.width == expectedWidth,
+                      texture.height == expectedHeight,
                       texture.depth == expectedDepth,
                       texture.pixelFormat == (try Self.pixelFormat(spec.format)) else {
                     throw GraphDiagnostic.invalid("external texture \(name) dimensions or format")
@@ -1058,7 +1061,7 @@ public final class NoisemakerRenderer {
         let format = try spec.map { try Self.pixelFormat($0.format) } ?? .rgba16Float
         let descriptor: MTLTextureDescriptor
         if spec?.is3D == true {
-            guard let depth = try spec?.depth?.resolve(screen: size.width,
+            guard let depth = try spec?.depth?.resolve(screen: width,
                 parameters: parameters) else {
                 throw GraphDiagnostic.missing("3D texture \(name) depth")
             }

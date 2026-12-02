@@ -24,6 +24,11 @@ public struct GraphProgram {
     public let defaultEntryPoint: String
 }
 
+enum GraphRepeatSpec: Equatable {
+    case fixed(Int)
+    case uniform(String)
+}
+
 public struct GraphPass {
     public let id: String
     public let program: String
@@ -33,11 +38,17 @@ public struct GraphPass {
     public let uniforms: [GraphField]
     public let entryPoint: String
     public let repeatCount: Int
+    let repeatSpec: GraphRepeatSpec
     let conditions: GraphConditions?
+
+    var isDynamicRepeat: Bool {
+        if case .uniform = repeatSpec { return true }
+        return false
+    }
 
     init(id: String, program: String, raw: GraphValue, inputs: [GraphNamedValue],
          outputs: [GraphNamedValue], uniforms: [GraphField], entryPoint: String,
-         repeatCount: Int, conditions: GraphConditions? = nil) {
+         repeatCount: Int, repeatSpec: GraphRepeatSpec? = nil, conditions: GraphConditions? = nil) {
         self.id = id
         self.program = program
         self.raw = raw
@@ -46,7 +57,28 @@ public struct GraphPass {
         self.uniforms = uniforms
         self.entryPoint = entryPoint
         self.repeatCount = repeatCount
+        self.repeatSpec = repeatSpec ?? .fixed(repeatCount)
         self.conditions = conditions
+    }
+
+    func resolvedRepeatCount(frame: FrameState) throws -> Int {
+        switch repeatSpec {
+        case .fixed(let count):
+            return count
+        case .uniform(let name):
+            guard let authored = runtimeUniformValue(named: name, frame: frame), !authored.isUndefined else {
+                return 1
+            }
+            let resolved = AutomationEvaluator.resolve(authored, time: frame.time,
+                parameterSpec: raw.field("uniformSpecs")?.field(name), inputs: frame.inputs)
+            guard case .number(let number) = resolved else {
+                return 1
+            }
+            guard number.isFinite, number >= 0, number <= 256 else {
+                throw GraphDiagnostic.unsupported("pass \(id) repeat count is not a bounded number")
+            }
+            return max(1, Int(number.rounded(.down)))
+        }
     }
 }
 
@@ -366,25 +398,43 @@ public struct RenderGraph {
                 }
             }
             let repeatCount: Int
+            let repeatSpec: GraphRepeatSpec
             if let repeated = value.field("repeat"), !repeated.isUndefined {
-                let resolved: Double?
                 switch repeated {
-                case .number(let number): resolved = number
-                case .string(let uniform): resolved = uniforms.first(where: { $0.name == uniform })?.value.numberValue
-                default: resolved = nil
-                }
-                guard let resolved, resolved.isFinite, resolved >= 0, resolved <= 256 else {
+                case .number(let number):
+                    guard number.isFinite, number >= 0, number <= 256 else {
+                        throw GraphDiagnostic.unsupported("pass \(id) repeat count is not a bounded number")
+                    }
+                    let count = max(1, Int(number.rounded(.down)))
+                    repeatCount = count
+                    repeatSpec = .fixed(count)
+                case .string(let uniform):
+                    guard let uniformField = uniforms.first(where: { $0.name == uniform }) else {
+                        throw GraphDiagnostic.unsupported("pass \(id) repeat count is not a bounded number")
+                    }
+                    if case .number(let number) = uniformField.value {
+                        guard number.isFinite, number >= 0, number <= 256 else {
+                            throw GraphDiagnostic.unsupported("pass \(id) repeat count is not a bounded number")
+                        }
+                        let count = max(1, Int(number.rounded(.down)))
+                        repeatCount = count
+                        repeatSpec = .fixed(count)
+                    } else {
+                        repeatCount = 1
+                        repeatSpec = .uniform(uniform)
+                    }
+                default:
                     throw GraphDiagnostic.unsupported("pass \(id) repeat count is not a bounded number")
                 }
-                repeatCount = max(1, Int(resolved.rounded(.down)))
             } else {
                 repeatCount = 1
+                repeatSpec = .fixed(1)
             }
             let requestedEntry = value.field("entryPoint")?.stringValue
             let entryPoint = requestedEntry ?? programs[program]!.defaultEntryPoint
             return GraphPass(id: id, program: program, raw: value, inputs: inputs,
                 outputs: outputs, uniforms: uniforms, entryPoint: entryPoint,
-                repeatCount: repeatCount, conditions: conditions)
+                repeatCount: repeatCount, repeatSpec: repeatSpec, conditions: conditions)
         }
         let textures = try textureValues.map { item -> GraphTexture in
             guard let fields = item.value.objectFields else {
@@ -644,7 +694,7 @@ public struct RenderGraph {
                 height: texture.height.resolve(screen: size.height, parameters: dimensionParameters))
             let maximum = texture.is3D ? 2_048 : maximumTextureDimension2D
             guard dimensions.width <= maximum, dimensions.height <= maximum,
-                  (try texture.depth?.resolve(screen: size.width, parameters: dimensionParameters) ?? 1) <= maximum else {
+                  (try texture.depth?.resolve(screen: dimensions.width, parameters: dimensionParameters) ?? 1) <= maximum else {
                 throw GraphDiagnostic.unsupported("texture \(texture.key) exceeds the selected device capability profile")
             }
             resolved[texture.key] = dimensions
@@ -668,7 +718,7 @@ public struct RenderGraph {
         var names = Set<String>()
         var divisors = Set<String>()
         for texture in textures {
-            for dimension in [texture.width, texture.height] {
+            for dimension in [texture.width, texture.height, texture.depth].compactMap({ $0 }) {
                 switch dimension {
                 case .parameter(let name, _, _, _, _): names.insert(name)
                 case .screenDivide(let name, _): names.insert(name); divisors.insert(name)
