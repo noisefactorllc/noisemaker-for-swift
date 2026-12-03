@@ -36,4 +36,21 @@ struct HostUniformBindingTests {
             hostUniforms: ["node_0": ["imageSize": .number(96)]])
         expectEqual(try value(pass(node: "node_0", authored: .number(48)), frame: frame), 48)
     }
+
+    @Test func testPassConditionsReadHostUniforms() throws {
+        let conditionalPass = pass(node: "node_0")
+        let runIf = GraphConditions(skipIf: [],
+            runIf: [GraphPredicate(uniform: "imageSize", equals: .number(48))])
+        let skipIf = GraphConditions(
+            skipIf: [GraphPredicate(uniform: "imageSize", equals: .number(48))],
+            runIf: [])
+        let matchingFrame = FrameState(time: 0, delta: 0, frameIndex: 0,
+            hostUniforms: ["node_0": ["imageSize": .number(48)]])
+        let otherFrame = FrameState(time: 0, delta: 0, frameIndex: 0,
+            hostUniforms: ["node_0": ["imageSize": .number(96)]])
+        expectEqual(runIf.shouldSkip(pass: conditionalPass, frame: matchingFrame), false)
+        expectEqual(runIf.shouldSkip(pass: conditionalPass, frame: otherFrame), true)
+        expectEqual(skipIf.shouldSkip(pass: conditionalPass, frame: matchingFrame), true)
+        expectEqual(skipIf.shouldSkip(pass: conditionalPass, frame: otherFrame), false)
+    }
 }

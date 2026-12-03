@@ -93,10 +93,12 @@ struct GraphConditions {
 
     func shouldSkip(pass: GraphPass, frame: FrameState) -> Bool {
         func matches(_ condition: GraphPredicate) -> Bool {
-            let raw = pass.uniforms.first(where: { $0.name == condition.uniform })?.value
+            let raw = pass.runtimeUniformValue(named: condition.uniform, frame: frame)
             let resolved: GraphValue
             if let raw, !raw.isNullish {
-                resolved = raw
+                resolved = AutomationEvaluator.resolve(raw, time: frame.time,
+                    parameterSpec: pass.raw.field("uniformSpecs")?.field(condition.uniform),
+                    inputs: frame.inputs)
             } else {
                 switch condition.uniform {
                 case "frame": resolved = .number(Double(frame.frameIndex))
