@@ -477,9 +477,9 @@ import Testing
     @Test func automationCyclesMatchPinnedReference() throws {
         let registry = try EffectRegistry.bundled()
         let compiler = try NoisemakerCompiler()
-        // Pinned reference: a `let` whose initializer reads itself reports one
-        // S001 error at the declaration and the compiler refuses the program.
-        // The nested case detects the cycle through the second declaration.
+        // Pinned reference: a `let` whose initializer reads itself reports an
+        // S001 error at the declaration, and the compiler refuses the program.
+        // The nested case detects the cycle through the later declaration.
         let cases: [(name: String, source: String, cycle: String)] = [
             ("self", "search synth\nlet a = midi(channel: 1, min: a)\nnoise(seed: a).write(o0)\nrender(o0)\n", "a -> a"),
             ("nested", "search synth\nlet a = midi(channel: 1, min: b)\nlet b = midi(channel: 2, max: a)\nnoise(seed: a).write(o0)\nrender(o0)\n", "b -> a -> b"),

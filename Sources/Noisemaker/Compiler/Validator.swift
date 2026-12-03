@@ -81,7 +81,7 @@ public enum NoisemakerValidator {
         private static let allowedAutomationStringParams: Set<String> = [
             "midi.name", "midi.id", "audio.name", "audio.id"
         ]
-        /// The named fields of the three animation descriptors, as upstream's
+        /// The named fields of the animation descriptors, as upstream's
         /// AUTOMATION_FIELDS. substitute() walks them so a `let`-bound source
         /// reaches the descriptor's binding, and the descriptor compiler reads
         /// them to decide which node types nest inside numeric fields.
@@ -102,7 +102,7 @@ public enum NoisemakerValidator {
         /// let. Upstream keys them by node identity; parser positions are unique.
         var readsBeforeLet: Set<String> = []
         /// Automation cycles substitute() has already reported, keyed by the
-        /// joined name path. Upstream reports each distinct cycle once.
+        /// joined name path. Upstream does not report a cycle it has already reported.
         var reportedAutomationCycles: Set<String> = []
 
         mutating func validate(_ ast: ParserValue) throws -> ParserValue {

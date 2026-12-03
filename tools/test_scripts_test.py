@@ -1,5 +1,6 @@
 """Unit tests for scripts/test changed-path selection and shard partitioning."""
 import os
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -95,6 +96,54 @@ class ScriptsTestSelectionAndShardingTests(unittest.TestCase):
                 self.assertNotEqual(res.returncode, 0, f"expected failure for {extra}")
                 self.assertEqual(len(oracle), 0)
                 self.assertEqual(len(swift), 0)
+
+
+class ScriptsTestWithoutSwift(unittest.TestCase):
+    """A run that needs the Swift tests fails when swift is not on PATH, and a run
+    that leaves them out says so in its log."""
+
+    def setUp(self):
+        # A PATH that holds a copy of dirname, which scripts/test calls, and no swift.
+        # Bytes and the execute bit only: copying a system binary's file flags is not permitted.
+        tmp = tempfile.TemporaryDirectory(prefix="nm-no-swift-")
+        self.addCleanup(tmp.cleanup)
+        self.bin = tmp.name
+        dirname = shutil.which("dirname")
+        self.assertIsNotNone(dirname, "dirname is on PATH")
+        target = os.path.join(self.bin, "dirname")
+        with open(dirname, "rb") as source, open(target, "wb") as copy:
+            copy.write(source.read())
+        os.chmod(target, 0o755)
+        self.assertIsNone(shutil.which("swift", path=self.bin))
+
+    def run_script(self, **variables):
+        env = {"PATH": self.bin, "HOME": os.environ.get("HOME", "/"), **variables}
+        return subprocess.run(["/bin/sh", str(SCRIPT)], cwd=str(REPO), env=env,
+                              capture_output=True, text=True, timeout=60)
+
+    def test_a_run_that_needs_the_swift_tests_fails_without_swift(self):
+        result = self.run_script(NM_CHANGED_FILES="Sources/Noisemaker/Compiler/Validator.swift")
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("swift is not on PATH", result.stderr)
+        self.assertNotIn("skipping", result.stdout + result.stderr)
+
+    def test_the_swift_shard_fails_without_swift(self):
+        # An unmapped path selects both suites, and this shard keeps the Swift tests.
+        result = self.run_script(NM_CHANGED_FILES="README.md\n", NM_SHARD_COUNT="2", NM_SHARD_INDEX="1")
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("swift is not on PATH", result.stderr)
+
+    def test_the_oracle_shard_names_its_mode_and_needs_no_swift(self):
+        result = self.run_script(NM_CHANGED_FILES="Sources/Noisemaker/Compiler/Validator.swift",
+                                 NM_SHARD_COUNT="2", NM_SHARD_INDEX="0")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("NM_SHARD_INDEX=0", result.stdout)
+
+    def test_a_focused_run_that_needs_no_swift_says_so(self):
+        # A tools path selects the oracle only, and this shard leaves the oracle out.
+        result = self.run_script(NM_CHANGED_FILES="tools/export-lexer.mjs", NM_SHARD_COUNT="2", NM_SHARD_INDEX="1")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("the Swift tests cover; they are not run", result.stdout)
 
 
 if __name__ == "__main__":

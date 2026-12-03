@@ -74,9 +74,16 @@ if [ "$oracle" = 1 ]; then
   python3 tools/verify-artifact.py
 fi
 if [ "$swift" = 1 ]; then
-  if command -v swift >/dev/null 2>&1; then
-    swift test --skip 'GPUTests'
-  else
-    echo "swift not found: skipping the Swift tests (macOS CI runs them)"
+  # A run that needs the Swift tests fails without swift; it never passes by
+  # skipping them. A host without Swift runs the oracle shard by name.
+  if ! command -v swift >/dev/null 2>&1; then
+    echo "scripts/test: this run needs the Swift tests, and swift is not on PATH." >&2
+    echo "scripts/test: on a host without Swift, run the oracle shard: NM_SHARD_COUNT=2 NM_SHARD_INDEX=0." >&2
+    exit 1
   fi
+  swift test --skip 'GPUTests'
+elif [ "${NM_SHARD_INDEX:-}" = 0 ]; then
+  echo "scripts/test: NM_SHARD_INDEX=0 runs the oracle shard; the Swift tests run in shard NM_SHARD_INDEX=1."
+else
+  echo "scripts/test: NM_CHANGED_FILES names no path that the Swift tests cover; they are not run."
 fi
