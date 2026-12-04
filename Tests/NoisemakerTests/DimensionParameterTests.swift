@@ -141,6 +141,27 @@ struct DimensionParameterTests {
         }
     }
 
+    @Test func functionValuedAndAutomatedZoomDivisorsCompileOnAllScreenDivideSynths() throws {
+        let compiler = try NoisemakerCompiler()
+        for synth in ["cellularAutomata", "mnca", "navierStokes", "reactionDiffusion"] {
+            for argument in ["() => 2", "osc(min: 0.5, max: 1)"] {
+                let source = "search synth, render\n\(synth)(zoom: \(argument)).write(o0)\nrender(o0)\n"
+                let graph = try compiler.compile(source: source)
+                var divisors = 0
+                for texture in graph.textures {
+                    for dimension in [texture.width, texture.height].compactMap({ $0 }) {
+                        guard case .screenDivide(let name, _) = dimension else { continue }
+                        divisors += 1
+                        expectTrue(graph.dimensionParameters[name]?.isNaN == true, source)
+                        expectEqual(try dimension.resolve(screen: 256, parameters: graph.dimensionParameters),
+                                    try dimension.resolve(screen: 256, parameters: [name: .nan]), source)
+                    }
+                }
+                expectTrue(divisors > 0, source)
+            }
+        }
+    }
+
     @Test func threeDimensionalDepthCollectsDimensionParametersAndResolvesAgainstWidth() throws {
         let definition = #"{"name":"Volume Depth Probe","namespace":"user","func":"volumeDepthProbe","starter":true,"globals":{"slices":{"type":"int","default":8,"uniform":"slices"}},"textures3d":{"volParam":{"width":16,"height":16,"depth":{"param":"slices","default":32},"format":"rgba8unorm"},"volPct":{"width":16,"height":16,"depth":"50%","format":"rgba8unorm"}},"passes":[{"name":"show","program":"show","inputs":{"paramTex":"volParam","pctTex":"volPct"},"outputs":{"fragColor":"outputTex"}}]}"#
         let show = """
