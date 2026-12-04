@@ -718,12 +718,11 @@ public struct RenderGraph {
 
     private static func dimensionParameters(passes: [GraphPass], textures: [GraphTexture]) throws -> [String: Double] {
         var names = Set<String>()
-        var divisors = Set<String>()
         for texture in textures {
             for dimension in [texture.width, texture.height, texture.depth].compactMap({ $0 }) {
                 switch dimension {
                 case .parameter(let name, _, _, _, _): names.insert(name)
-                case .screenDivide(let name, _): names.insert(name); divisors.insert(name)
+                case .screenDivide(let name, _): names.insert(name)
                 default: break
                 }
             }
@@ -733,17 +732,10 @@ public struct RenderGraph {
             for field in pass.uniforms where names.contains(field.name) {
                 // Pipeline.collectDefaultUniforms merges pass uniforms in graph order.
                 // Later pass values also govern shared scoped texture dimensions.
-                if divisors.contains(field.name) {
-                    guard let number = field.value.numberValue, number.isFinite else {
-                        throw GraphDiagnostic.unsupported("texture dimension parameter \(field.name) is not a finite number")
-                    }
-                    result[field.name] = number
-                    continue
-                }
-                // A parameter dimension reads an undefined or null value as
-                // missing and any other value as JavaScript Number() reads it. A
-                // function or object value is NaN, which the dimension's nonfinite
-                // fallback sizes, as Pipeline.resolveDimension does.
+                // A dimension reads an undefined or null value as missing and any
+                // other value as JavaScript Number() reads it. A function, object
+                // or oscillator value is NaN, which the dimension's fallback
+                // sizes, as Pipeline.resolveDimension does.
                 switch field.value {
                 case .undefined, .null: result[field.name] = nil
                 case .number(let number): result[field.name] = number

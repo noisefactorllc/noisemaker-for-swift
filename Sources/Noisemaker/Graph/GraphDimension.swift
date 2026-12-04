@@ -128,7 +128,10 @@ public enum GraphDimension {
                 value = fallback
             }
         case .screenDivide(let name, let fallback):
-            let divisor = parameters[name] ?? fallback
+            // Pipeline.resolveDimension does not evaluate function-valued or
+            // other nonnumeric divisors; they take the spec's default, else 1.
+            let parameter = parameters[name].flatMap { $0.isFinite ? $0 : nil }
+            let divisor = parameter ?? fallback
             guard divisor > 0 else { throw GraphDiagnostic.unsupported("invalid screen divisor \(name)") }
             value = (Double(screen) / divisor).rounded()
         }

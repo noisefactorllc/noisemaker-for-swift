@@ -531,7 +531,7 @@ struct GraphTests {
         expectThrows(try graph.validateDimensions(for: RenderSize(width: 257, height: 129)))
     }
 
-    @Test func testNonNumericScreenDivisorRefusesAndNumericUsesLastPass() throws {
+    @Test func testNonNumericScreenDivisorFallsBackAndNumericUsesLastPass() throws {
         let divisor: [String: Any] = ["$type": "object", "entries": [["screenDivide", "zoom"]]]
         let nonnumeric = try changingGraph(fixture()) { fields in
             try changeTexture(&fields, name: "node_0_out", field: "width", to: divisor)
@@ -539,7 +539,12 @@ struct GraphTests {
                 "$type": "object", "entries": [["oscillator", "unresolved"]]
             ])
         }
-        expectThrows(try RenderGraph(exportedCaseData: nonnumeric))
+        let refusing = try RenderGraph(exportedCaseData: nonnumeric)
+        expectTrue(refusing.dimensionParameters["zoom"]?.isNaN == true)
+        let texture = try requireValue(refusing.textures.first { $0.key == "node_0_out" })
+        // The oscillator divisor is nonnumeric, so the dimension takes the
+        // spec default, here the missing default of 1.
+        expectEqual(try texture.width.resolve(screen: 256, parameters: refusing.dimensionParameters), 256)
         let varying = try changingGraph(fixture()) { fields in
             try changeTexture(&fields, name: "node_0_out", field: "width", to: divisor)
             try addUniform(&fields, pass: 0, name: "zoom", value: 2)

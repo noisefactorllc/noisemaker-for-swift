@@ -110,6 +110,37 @@ struct DimensionParameterTests {
         }
     }
 
+    @Test func functionValuedAndAutomatedZoomDivisorsTakeTheSpecDefault() throws {
+        // Pipeline.resolveDimension: a function-valued or oscillator-valued
+        // screenDivide divisor is nonnumeric and takes the spec default, 32,
+        // sizing global_ca_state at max(1, round(256 / 32)) = 8.
+        let sources = [
+            "search synth, render\ncellularAutomata(zoom: () => 2).write(o0)\nrender(o0)\n",
+            "search synth, render\ncellularAutomata(zoom: osc(min: 0.5, max: 1)).write(o0)\nrender(o0)\n"
+        ]
+        let compiler = try NoisemakerCompiler()
+        for source in sources {
+            for (label, graph) in [("compile", try compiler.compile(source: source)),
+                                   ("host", try compiler.compileForHost(source: source))] {
+                // compileForHost applies initial ProgramState controls, which
+                // materialize a func-valued control at its numeric default, so
+                // only the compiler graph carries the nonnumeric parameter.
+                if label == "compile" {
+                    expectTrue(graph.dimensionParameters["zoom_chain_0"]?.isNaN == true, source)
+                }
+                for texture in graph.textures where texture.key.hasPrefix("global_ca") {
+                    for dimension in [texture.width, texture.height].compactMap({ $0 }) {
+                        guard case .screenDivide(let name, let fallback) = dimension else { continue }
+                        expectEqual(name, "zoom_chain_0", texture.key)
+                        expectEqual(fallback, 32, texture.key)
+                        expectEqual(try dimension.resolve(screen: 256, parameters: graph.dimensionParameters),
+                                    8, "\(label) \(texture.key)")
+                    }
+                }
+            }
+        }
+    }
+
     @Test func threeDimensionalDepthCollectsDimensionParametersAndResolvesAgainstWidth() throws {
         let definition = #"{"name":"Volume Depth Probe","namespace":"user","func":"volumeDepthProbe","starter":true,"globals":{"slices":{"type":"int","default":8,"uniform":"slices"}},"textures3d":{"volParam":{"width":16,"height":16,"depth":{"param":"slices","default":32},"format":"rgba8unorm"},"volPct":{"width":16,"height":16,"depth":"50%","format":"rgba8unorm"}},"passes":[{"name":"show","program":"show","inputs":{"paramTex":"volParam","pctTex":"volPct"},"outputs":{"fragColor":"outputTex"}}]}"#
         let show = """
