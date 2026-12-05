@@ -142,6 +142,11 @@ public struct RenderGraph {
     public let renderSurface: String
     let dimensionParameters: [String: Double]
     let globalSurfaceNames: [String]
+    let feedbackSurfaceNames: Set<String>
+    let persistentGlobalSurfaceNames: Set<String>
+    var persistentSurfaceNames: Set<String> {
+        feedbackSurfaceNames.union(persistentGlobalSurfaceNames)
+    }
     let conservativePersistentTextureNames: [String]
     var persistentTextureNames: [String]
     public let externalTextureNames: [String]
@@ -553,11 +558,19 @@ public struct RenderGraph {
         }
         var produced = Set<String>()
         var globalNames = Set<String>()
+        var readBeforeWriteGlobalNames = Set<String>()
+        var writtenGlobalNames = Set<String>()
         var externalNames = Set<String>()
         var persistentNames = Set(textures.compactMap { texture -> String? in
             guard !texture.key.hasPrefix("global_"),
                   (texture.mipmaps || texture.raw.field("persistent")?.boolValue == true) else { return nil }
             return texture.key
+        })
+        let persistentGlobalNames = Set(textures.compactMap { texture -> String? in
+            guard texture.key.hasPrefix("global_"),
+                  !Self.isExternalMeshTexture(texture.key),
+                  texture.raw.field("persistent")?.boolValue == true else { return nil }
+            return String(texture.key.dropFirst(7))
         })
         for pass in passes {
             let storageNames = pass.raw.field("storageTextures")?.objectFields?
@@ -599,7 +612,11 @@ public struct RenderGraph {
                 if Self.isExternalMeshTexture(source) || source == "midiNoteGrid" {
                     externalNames.insert(source)
                 } else if source.hasPrefix("global_") {
-                    globalNames.insert(String(source.dropFirst(7)))
+                    let name = String(source.dropFirst(7))
+                    globalNames.insert(name)
+                    if !writtenGlobalNames.contains(name) {
+                        readBeforeWriteGlobalNames.insert(name)
+                    }
                 }
             }
             let blends = pass.raw.field("blend").map { blend -> Bool in
@@ -624,7 +641,9 @@ public struct RenderGraph {
             }
             for target in outputNames {
                 if target.hasPrefix("global_") {
-                    globalNames.insert(String(target.dropFirst(7)))
+                    let name = String(target.dropFirst(7))
+                    globalNames.insert(name)
+                    writtenGlobalNames.insert(name)
                 } else {
                     produced.insert(target)
                 }
@@ -642,6 +661,8 @@ public struct RenderGraph {
         self.renderSurface = renderSurface
         self.dimensionParameters = try Self.dimensionParameters(passes: passes, textures: textures)
         self.globalSurfaceNames = globalNames.sorted()
+        self.feedbackSurfaceNames = readBeforeWriteGlobalNames.intersection(writtenGlobalNames)
+        self.persistentGlobalSurfaceNames = persistentGlobalNames
         self.conservativePersistentTextureNames = persistentNames.sorted()
         self.persistentTextureNames = persistentNames.sorted()
         self.externalTextureNames = externalNames.sorted()

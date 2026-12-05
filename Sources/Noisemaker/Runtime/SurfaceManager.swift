@@ -8,15 +8,17 @@ struct SurfaceManager {
         var write: String
     }
     private let names: [String]
+    private let persistentSurfaces: Set<String>
     private var surfaces: [String: Pair]
     private var frame: [String: Pair] = [:]
     private var frameActive = false
 
-    init(surfaces names: [String]) throws {
+    init(surfaces names: [String], persistentSurfaces: Set<String> = []) throws {
         guard Set(names).count == names.count, names.allSatisfy({ !$0.isEmpty }) else {
             throw GraphDiagnostic.invalid("global surface names must be unique and nonempty")
         }
         self.names = names
+        self.persistentSurfaces = persistentSurfaces
         self.surfaces = Dictionary(uniqueKeysWithValues: names.map {
             ($0, Pair(read: "global_\($0)_read", write: "global_\($0)_write"))
         })
@@ -67,7 +69,7 @@ struct SurfaceManager {
         guard frameActive else { throw GraphDiagnostic.invalid("surface frame has not begun") }
         frameActive = false
         for name in names {
-            if Self.isStateSurface(name), let final = frame[name] {
+            if Self.isStateSurface(name) || persistentSurfaces.contains(name), let final = frame[name] {
                 surfaces[name] = final
             } else if let prior = surfaces[name] {
                 // This intentionally matches the authority's display-surface
