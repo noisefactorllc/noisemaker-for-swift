@@ -3,6 +3,41 @@ import Testing
 @testable import Noisemaker
 
 @Suite(.serialized) struct CompilerTests {
+    @Test func portableRegistrationRejectsNonFunctionLifecycleHooks() throws {
+        let shader = ["probe": "@fragment fn main() {}"]
+        let rejected: [Any] = ["not-a-function", NSNull(), false, true, 0, 1, "", [Any](), [String: Any]()]
+        for hook in ["onInit", "onUpdate", "onDestroy", "asyncInit"] {
+            for value in rejected {
+                var registry = try EffectRegistry.bundled()
+                let count = registry.effects.count
+                let starters = registry.starterOps
+                let ops = registry.validatorOps
+                let definition: [String: Any] = ["namespace": "user", "func": "hookProbe",
+                    "passes": [["program": "probe"]], hook: value]
+                let data = try JSONSerialization.data(withJSONObject: definition)
+                expectThrows(try registry.registerPortable(definitionJSON: data, shaderSources: shader),
+                    "\(hook) \(value)") { error in
+                    guard case let CatalogError.malformed(problem) = error else {
+                        recordFailure("unexpected error for \(hook) \(value): \(error)")
+                        return
+                    }
+                    #expect(problem == "Portable effect: \(hook) must be a function")
+                }
+                #expect(registry.effects.count == count, "hook \(hook) value \(value)")
+                #expect(registry.starterOps == starters, "hook \(hook) value \(value)")
+                #expect(registry.validatorOps == ops, "hook \(hook) value \(value)")
+                #expect(registry.effect(key: "user.hookProbe") == nil, "hook \(hook) value \(value)")
+                #expect(registry.validatorOp("user.hookProbe") == nil, "hook \(hook) value \(value)")
+            }
+            var registry = try EffectRegistry.bundled()
+            let base: [String: Any] = ["namespace": "user", "func": "hookProbe",
+                "passes": [["program": "probe"]]]
+            try registry.registerPortable(definitionJSON: JSONSerialization.data(withJSONObject: base),
+                shaderSources: shader)
+            #expect(registry.effect(key: "user.hookProbe") != nil, "hook \(hook) reserves no name")
+        }
+    }
+
     @Test func portableForwardedOutputsRequireJavaScriptNonemptyNames() throws {
         let shader = ["probe": "@fragment fn main() {}"]
         let rejected: [Any] = [NSNull(), 7, false, "", " \t\n", "\u{FEFF}"]

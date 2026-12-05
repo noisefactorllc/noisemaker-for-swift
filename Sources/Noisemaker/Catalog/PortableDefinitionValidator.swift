@@ -9,6 +9,11 @@ enum PortableDefinitionValidator {
         if let starter = definition.field("starter"), bool(starter) == nil {
             return "starter must be boolean"
         }
+        for field in ["onInit", "onUpdate", "onDestroy", "asyncInit"] {
+            if definition.field(field) != nil {
+                return "\(field) must be a function"
+            }
+        }
         for field in ["outputTex", "outputXyz", "outputVel", "outputRgba"] {
             guard let value = definition.field(field) else { continue }
             guard let text = value.stringValue,
