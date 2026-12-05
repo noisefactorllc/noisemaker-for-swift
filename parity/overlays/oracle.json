@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "authority": {
     "repository": "https://github.com/noisefactorllc/noisemaker",
-    "commit": "fbe0ff3f41dc78cb8956fb2003f870f50a083fa9",
-    "sourceManifestSha256": "8395c0d4dbcea14938fa975e3d4adb716b9f25c6ed8b0ba9eb18d4d04e878688"
+    "commit": "cebe8f7fdfb8163141fa4f7d0d1676c71f3c47b3",
+    "sourceManifestSha256": "e54a9bf0eecc4756cc0b1b10dfe1c4642e4a67a5fc83391a20b88f3113e1dee3"
   },
   "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36",
   "format": {

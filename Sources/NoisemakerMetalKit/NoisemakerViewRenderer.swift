@@ -55,7 +55,10 @@ public final class NoisemakerViewRenderer: NSObject, MTKViewDelegate {
     }
 
     /// Prepare before swapping. A compile/allocation failure preserves the active graph.
+    /// After publication the swapped-out graph's resources are reclaimed, as
+    /// the upstream swapGraph reclamation does; a refusal reclaims nothing.
     public func replaceGraph(_ graph: RenderGraph, registry: EffectRegistry? = nil) throws {
+        let previous = renderer
         let prepared = try NoisemakerRenderer(device: renderer.device, graph: graph, size: renderer.size,
             defaultVertexWGSL: vertexWGSL, vertexEntryPoint: vertexEntryPoint,
             registry: registry ?? self.registry,
@@ -63,6 +66,7 @@ public final class NoisemakerViewRenderer: NSObject, MTKViewDelegate {
         let preparedInputs = try externalTexturesPreparation?(prepared.graph, renderer.size)
         self.registry = registry ?? self.registry
         renderer = prepared
+        previous.reclaimAfterSwap()
         if let preparedInputs { externalTexturesProvider = preparedInputs }
         resetClock()
     }
@@ -78,6 +82,7 @@ public final class NoisemakerViewRenderer: NSObject, MTKViewDelegate {
         let preparedInputs = try externalTexturesPreparation?(prepared.graph, size)
         try prepared.adoptFeedback(from: active)
         renderer = prepared
+        active.reclaimAfterSwap()
         if let preparedInputs { externalTexturesProvider = preparedInputs }
         lastError = nil
     }
@@ -112,6 +117,7 @@ public final class NoisemakerViewRenderer: NSObject, MTKViewDelegate {
         let preparedInputs = try externalTexturesPreparation?(prepared.graph, active.size)
         try prepared.adoptFeedback(from: active)
         renderer = prepared
+        active.reclaimAfterSwap()
         registry = selectedRegistry
         if let preparedInputs { externalTexturesProvider = preparedInputs }
         lastError = nil

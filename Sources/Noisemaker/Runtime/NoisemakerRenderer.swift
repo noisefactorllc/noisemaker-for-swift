@@ -472,6 +472,26 @@ public final class NoisemakerRenderer {
         previous.retired = true
     }
 
+    /// Reclaims the swapped-out graph's resources after a successful graph
+    /// swap. Mirrors the upstream swapGraph reclamation (Pipeline
+    /// collectGraphTextureIds, pruneReplacedResources and
+    /// pruneUnreferencedPrograms) on this port's ownership model: a swap
+    /// publishes a fully prepared renderer only after every allocation step
+    /// succeeds, so a refused swap never reaches this call and the accepted
+    /// renderer keeps every resource. The swapped-out renderer's pooled idle
+    /// render targets are the storage only the old graph still owns, and its
+    /// compiled passes are released with the renderer, so reclaiming drops
+    /// the pool's idle storage now instead of at deinit. Persistent feedback
+    /// never enters the pool, and textures a lease still holds stay live
+    /// until that lease and its GPU work finish; a recycled lease from before
+    /// the purge can no longer repopulate the storage.
+    public func reclaimAfterSwap() {
+        texturePool.purge()
+    }
+
+    /// Idle pooled render-target storage in bytes, for lifecycle tests.
+    var pooledIdleBytes: Int { texturePool.cachedBytes }
+
     private struct PassTargets {
         let inputs: [String: MTLTexture]
         let outputs: [MTLTexture]
