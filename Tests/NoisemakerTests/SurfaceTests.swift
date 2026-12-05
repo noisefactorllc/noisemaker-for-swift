@@ -80,7 +80,8 @@ struct SurfaceTests {
         var manager = try SurfaceManager(
             surfaces: feedbackGraph.globalSurfaceNames,
             persistentSurfaces: feedbackGraph.persistentSurfaceNames)
-        // 2-write frame: feedback surface o0 persists frame[o0].read while scratch o1 swaps.
+        // Both passes write again in the frame: feedback surface o0 persists
+        // frame[o0].read while scratch o1 swaps.
         manager.beginFrame()
         try manager.advance(outputs: ["global_o0"], repeated: false)
         try manager.advance(outputs: ["global_o0"], repeated: false)
@@ -94,13 +95,14 @@ struct SurfaceTests {
         expectEqual(try manager.writeTarget("global_o0"), "global_o0_write")
         expectEqual(try manager.readTarget("global_o1"), "global_o1_write")
         expectEqual(try manager.writeTarget("global_o1"), "global_o1_read")
-        // 0-write frame: feedback surface o0 still persists its prior read half.
+        // No pass writes the feedback surface: o0 still persists its prior read half.
         try manager.finishFrame()
         manager.beginFrame()
         expectEqual(try manager.readTarget("global_o0"), "global_o0_read")
         expectEqual(try manager.writeTarget("global_o0"), "global_o0_write")
 
-        // Explicit persistent: true global surface spec is also persisted across 0-write and 2-write frames.
+        // Explicit persistent: true global surface spec is also persisted whether
+        // its writer pass is skipped or writes twice in a frame.
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let solidData = try Data(contentsOf: root.appendingPathComponent(".build/reference/cases/solid.json"))
