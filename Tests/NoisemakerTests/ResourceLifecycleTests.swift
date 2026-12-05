@@ -19,13 +19,13 @@ struct ResourceLifecycleTests {
         var idle: TextureLease? = try pool.checkout(pixelFormat: .rgba8Unorm,
             width: 17, height: 9, usage: [.shaderRead, .renderTarget], storageMode: .private)
         #expect(pool.cachedCount == 0)
-        idle = nil // recycle into the idle cache
+        idle = nil
         #expect(pool.cachedCount == 1)
         #expect(pool.cachedBytes > 0)
         pool.purge()
         #expect(pool.cachedCount == 0)
         #expect(pool.cachedBytes == 0)
-        stale = nil // a lease from before the purge must not repopulate storage
+        stale = nil
         #expect(pool.cachedCount == 0)
         #expect(pool.cachedBytes == 0)
         _ = try pool.checkout(pixelFormat: .rgba8Unorm,

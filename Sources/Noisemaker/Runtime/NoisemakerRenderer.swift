@@ -489,7 +489,6 @@ public final class NoisemakerRenderer {
         texturePool.purge()
     }
 
-    /// Idle pooled render-target storage in bytes, for lifecycle tests.
     var pooledIdleBytes: Int { texturePool.cachedBytes }
 
     private struct PassTargets {
