@@ -20,7 +20,9 @@ public struct GraphMediaStep: Sendable {
                   let rawIndex = value.field("stepIndex")?.numberValue,
                   let index = Int(exactly:rawIndex), index >= 0,
                   let effect = value.field("effect")?.stringValue, !effect.isEmpty,
-                  texture == "\(uniform)_step_\(index)", ids.insert(texture).inserted else {
+                  (texture == "\(uniform)_step_\(index)" ||
+                   (texture.hasPrefix("id_") && texture.contains("@") && texture.hasSuffix("_\(uniform)"))),
+                  ids.insert(texture).inserted else {
                 throw GraphDiagnostic.invalid("graph mediaSteps has an invalid or duplicate binding")
             }
             return GraphMediaStep(textureId:texture,uniform:uniform,stepIndex:index,effect:effect)

@@ -399,4 +399,47 @@ import Testing
         #expect(legacyLife.raw.field("inheritsStateSize")?.boolValue != true)
         #expect(legacyLife.raw.field("uniforms")?.field("stateSize")?.numberValue == 256)
     }
+
+    @Test func particleSurfaceForwardingAndKeyedExternalTextures() throws {
+        var registry = try EffectRegistry.bundled()
+        let shader = "@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }"
+        let emitDef = #"{"format":"noisemaker-portable-effect","version":2,"name":"Emit Probe","namespace":"user","func":"emitProbe","globals":{"heightTex":{"type":"surface","default":"none","colorModeUniform":"fieldActive"},"diffuseTex":{"type":"surface","default":"none","colorModeUniform":"diffuseActive"}},"textures":{"global_xyz":{"width":16,"height":16,"format":"rgba32f","persistent":true},"global_vel":{"width":16,"height":16,"format":"rgba32f","persistent":true},"global_rgba":{"width":16,"height":16,"format":"rgba16f","persistent":true}},"outputTex":"inputTex","outputXyz":"global_xyz","outputVel":"global_vel","outputRgba":"global_rgba","passes":[{"program":"main","inputs":{"heightTex":"heightTex","diffuseTex":"diffuseTex"},"outputs":{"fragColor":"global_xyz"}}]}"#
+        let behaveDef = #"{"format":"noisemaker-portable-effect","version":2,"name":"Behave Probe","namespace":"user","func":"behaveProbe","globals":{"heightTex":{"type":"surface","default":"none","colorModeUniform":"fieldActive"},"diffuseTex":{"type":"surface","default":"none","colorModeUniform":"diffuseActive"}},"outputXyz":"global_xyz","passes":[{"program":"main","inputs":{"inputTex":"inputTex","xyz":"inputXyz","heightTex":"heightTex","diffuseTex":"diffuseTex"},"outputs":{"fragColor":"outputTex"}}]}"#
+        try registry.registerPortable(definitionJSON: Data(emitDef.utf8), shaderSources: ["main": shader])
+        try registry.registerPortable(definitionJSON: Data(behaveDef.utf8), shaderSources: ["main": shader])
+        let compiler = NoisemakerCompiler(registry: registry)
+        let pGraph = try compiler.compile(source: """
+        search synth, user
+        solid().write(o1)
+        solid().write(o2)
+        solid().write(o3)
+        solid().emitProbe(heightTex: read(o1), diffuseTex: read(o2)).behaveProbe().behaveProbe(heightTex: read(o3)).behaveProbe().emitProbe(heightTex: none, diffuseTex: none).behaveProbe().write(o0)
+        render(o0)
+        """)
+        let beh = pGraph.passes.filter { $0.raw.field("effectFunc")?.stringValue == "behaveProbe" }
+        #expect(beh.count == 4)
+        func inputOf(_ pass: GraphPass, _ name: String) -> String? {
+            pass.raw.field("inputs")?.field(name)?.stringValue
+        }
+        #expect(inputOf(beh[0], "heightTex") == "global_o1")
+        #expect(inputOf(beh[0], "diffuseTex") == "global_o2")
+        #expect(beh[0].raw.field("uniforms")?.field("fieldActive")?.numberValue == 1)
+        #expect(beh[0].raw.field("uniforms")?.field("diffuseActive")?.numberValue == 1)
+        #expect(inputOf(beh[1], "heightTex") == "global_o3")
+        #expect(inputOf(beh[1], "diffuseTex") == "global_o2")
+        #expect(inputOf(beh[2], "heightTex") == "global_o1")
+        #expect(inputOf(beh[2], "diffuseTex") == "global_o2")
+        #expect(inputOf(beh[3], "heightTex") != "global_o1")
+        #expect(beh[3].raw.field("uniforms")?.field("fieldActive")?.numberValue == 0)
+        #expect(beh[3].raw.field("uniforms")?.field("diffuseActive")?.numberValue == 0)
+
+        let mGraph = try compiler.compile(source: """
+        search synth, filter
+        media(_id: photo).text(_id: title).write(o0)
+        render(o0)
+        """)
+        let mediaIds = Set(mGraph.mediaSteps.map(\.textureId))
+        #expect(mediaIds.contains("id_photo@synth.media_imageTex"))
+        #expect(mediaIds.contains("id_title@filter.text_textTex"))
+    }
 }

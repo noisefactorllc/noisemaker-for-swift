@@ -85,6 +85,10 @@ public enum NoisemakerExpander {
             var currentInputVel: String? = nil
             var currentInputRgba: String? = nil
             var particleID: String? = nil
+            var currentParticleHeightTex: String? = nil
+            var currentParticleDiffuseTex: String? = nil
+            var currentParticleFieldActive: Double = 0
+            var currentParticleDiffuseActive: Double = 0
             var lastInlineWrite: String? = nil
             var pipelineUniforms = OrderedObject()
             let chainScope = "chain_\(index)"
@@ -286,6 +290,27 @@ public enum NoisemakerExpander {
                         }
                     }
                 }
+                if createsParticleTextures {
+                    currentParticleHeightTex = nil
+                    currentParticleDiffuseTex = nil
+                    currentParticleFieldActive = 0
+                    currentParticleDiffuseActive = 0
+                    pipelineUniforms["fieldActive"] = nil
+                    pipelineUniforms["diffuseActive"] = nil
+                    func resolveEmitterSurface(_ paramName: String) -> String? {
+                        if let inlineTex = inlineBoundInputs[paramName] { return inlineTex }
+                        guard let arg = arguments.first(where: { $0.name == paramName })?.value else { return nil }
+                        return resolveSurfaceArgValue(arg, currentInput: currentInput)
+                    }
+                    if let hTex = resolveEmitterSurface("heightTex") {
+                        currentParticleHeightTex = hTex
+                        currentParticleFieldActive = 1
+                    }
+                    if let dTex = resolveEmitterSurface("diffuseTex") {
+                        currentParticleDiffuseTex = dTex
+                        currentParticleDiffuseActive = 1
+                    }
+                }
                 let declaresVolumeSize = definition.field("globals")?.field("volumeSize") != nil
                 let inheritsVolumeSize = currentInput3d != nil && !isInlineStarter && pipelineUniforms["volumeSize"] != nil
                 let ownsVolumeSize = declaresVolumeSize && !inheritsVolumeSize
@@ -323,11 +348,15 @@ public enum NoisemakerExpander {
                     }
                     currentInput = textureMap["node_\(index)_out"]
                 }
-                try updatePipelineUniforms(definition: definition, arguments: arguments,
+                let stepColorModeUniforms = try updatePipelineUniforms(
+                                           definition: definition, step: step, arguments: arguments,
                                            inlineBoundInputs: inlineBoundInputs,
                                            ownsVolumeSize: ownsVolumeSize,
                                            inheritsVolumeSize: inheritsVolumeSize,
                                            createsParticleTextures: createsParticleTextures,
+                                           particleID: particleID,
+                                           currentParticleFieldActive: currentParticleFieldActive,
+                                           currentParticleDiffuseActive: currentParticleDiffuseActive,
                                            inheritsStateSize: inheritsStateSize,
                                            legacy1x: legacy1x,
                                            pipelineUniforms: &pipelineUniforms)
@@ -335,7 +364,7 @@ public enum NoisemakerExpander {
                     throw CompilerIncomplete(stage: "expander", detail: "effect \(op) has no passes")
                 }
                 for (passIndex, passDefinition) in effectPasses.enumerated() {
-                    let pass = try expandPass(passDefinition, effect: effect, nodeID: nodeID,
+                    let pass = try expandPass(passDefinition, effect: effect, step: step, nodeID: nodeID,
                                               temp: temp, passIndex: passIndex,
                                               currentInput: currentInput,
                                               arguments: arguments,
@@ -346,6 +375,9 @@ public enum NoisemakerExpander {
                                               currentInputVel: currentInputVel,
                                               currentInputRgba: currentInputRgba,
                                               particleID: particleID,
+                                              currentParticleHeightTex: currentParticleHeightTex,
+                                              currentParticleDiffuseTex: currentParticleDiffuseTex,
+                                              stepColorModeUniforms: stepColorModeUniforms,
                                               inheritsVolumeSize: inheritsVolumeSize,
                                               inheritsStateSize: inheritsStateSize,
                                               pipelineUniforms: &pipelineUniforms,
@@ -370,6 +402,10 @@ public enum NoisemakerExpander {
                         currentInputVel = nil
                         currentInputRgba = nil
                         particleID = nil
+                        currentParticleHeightTex = nil
+                        currentParticleDiffuseTex = nil
+                        currentParticleFieldActive = 0
+                        currentParticleDiffuseActive = 0
                     }
                 }
                 currentInput = textureMap["\(nodeID)_out"]
@@ -832,15 +868,84 @@ public enum NoisemakerExpander {
             return "\(context.nodeID)_\(name)"
         }
 
-        private mutating func updatePipelineUniforms(definition: GraphValue, arguments: [GraphField],
+        private func isParticleForwardedFlag(particleID: String?, globalName: String, uniformName: String) -> Bool {
+            particleID != nil &&
+                ((globalName == "heightTex" && uniformName == "fieldActive") ||
+                 (globalName == "diffuseTex" && uniformName == "diffuseActive"))
+        }
+
+        private func isExplicitSurfaceArg(paramName: String, definition: GraphValue, step: GraphValue,
+                                          arguments: [GraphField], inlineBoundInputs: [String: String]) -> Bool {
+            if inlineBoundInputs[paramName] != nil { return true }
+            guard let arg = arguments.first(where: { $0.name == paramName })?.value else { return false }
+            let rawKw = step.field("rawKwargs")
+            if rawKw?.field(paramName) != nil { return true }
+            for alias in definition.field("paramAliases")?.objectFields ?? [] {
+                if alias.value.stringValue == paramName, rawKw?.field(alias.name) != nil { return true }
+            }
+            let defVal = definition.field("globals")?.field(paramName)?.field("default")?.stringValue
+            let argName = arg.stringValue ?? arg.field("name")?.stringValue
+            if defVal == "none" { return argName != "none" }
+            if defVal == "inputTex" || defVal == "inputColor" {
+                let isPipelineDefault = (arg.stringValue == defVal) ||
+                    (arg.field("kind")?.stringValue == "pipeline" && arg.field("name")?.stringValue == defVal)
+                return !isPipelineDefault
+            }
+            return true
+        }
+
+        private func shouldInheritParticleSurface(paramName: String, particleID: String?,
+                                                  createsParticleTextures: Bool, definition: GraphValue,
+                                                  step: GraphValue, arguments: [GraphField],
+                                                  inlineBoundInputs: [String: String]) -> Bool {
+            guard particleID != nil, !createsParticleTextures else { return false }
+            guard paramName == "heightTex" || paramName == "diffuseTex" else { return false }
+            guard definition.field("globals")?.field(paramName)?.field("type")?.stringValue == "surface" else {
+                return false
+            }
+            return !isExplicitSurfaceArg(paramName: paramName, definition: definition, step: step,
+                                         arguments: arguments, inlineBoundInputs: inlineBoundInputs)
+        }
+
+        private func resolveSurfaceArgValue(_ arg: GraphValue, currentInput: String?) -> String? {
+            if arg.isNull || arg.isUndefined { return nil }
+            if let kind = arg.field("kind")?.stringValue {
+                if kind == "temp",
+                   let index = arg.field("index")?.numberValue,
+                   let integer = Int(exactly: index), integer >= 0 {
+                    return textureMap["node_\(integer)_out"]
+                }
+                if let name = arg.field("name")?.stringValue {
+                    if kind == "pipeline" && (name == "inputTex" || name == "inputColor") {
+                        return currentInput ?? name
+                    }
+                    if ["output", "source", "vol", "geo", "xyz", "vel", "rgba"].contains(kind) {
+                        return name == "none" ? nil : "global_\(name)"
+                    }
+                }
+                return nil
+            }
+            if let name = arg.stringValue {
+                if name == "none" { return nil }
+                return name.hasPrefix("global_") ? name : "global_\(name)"
+            }
+            return nil
+        }
+
+        private mutating func updatePipelineUniforms(definition: GraphValue, step: GraphValue,
+                                                      arguments: [GraphField],
                                                       inlineBoundInputs: [String: String],
                                                       ownsVolumeSize: Bool,
                                                       inheritsVolumeSize: Bool,
                                                       createsParticleTextures: Bool,
+                                                      particleID: String?,
+                                                      currentParticleFieldActive: Double,
+                                                      currentParticleDiffuseActive: Double,
                                                       inheritsStateSize: Bool,
                                                       legacy1x: Bool,
-                                                      pipelineUniforms: inout OrderedObject) throws {
+                                                      pipelineUniforms: inout OrderedObject) throws -> [String: GraphValue] {
             let globals = definition.field("globals")?.objectFields ?? []
+            var stepColorModeUniforms: [String: GraphValue] = [:]
             for global in globals {
                 let spec = global.value
                 if let uniform = spec.field("uniform")?.stringValue,
@@ -852,24 +957,56 @@ public enum NoisemakerExpander {
                     }
                 }
                 if spec.field("type")?.stringValue == "surface",
-                   let mode = spec.field("colorModeUniform")?.stringValue,
-                   !arguments.contains(where: { $0.name == global.name }) {
-                    pipelineUniforms[mode] = .number(spec.field("default")?.stringValue == "none" ? 0 : 1)
+                   let mode = spec.field("colorModeUniform")?.stringValue {
+                    if inlineBoundInputs[global.name] != nil {
+                        stepColorModeUniforms[mode] = .number(1)
+                        if !isParticleForwardedFlag(particleID: particleID, globalName: global.name, uniformName: mode) {
+                            pipelineUniforms[mode] = .number(1)
+                        }
+                    } else if shouldInheritParticleSurface(paramName: global.name, particleID: particleID,
+                                                           createsParticleTextures: createsParticleTextures,
+                                                           definition: definition, step: step, arguments: arguments,
+                                                           inlineBoundInputs: inlineBoundInputs) {
+                        if global.name == "heightTex" && mode == "fieldActive" {
+                            stepColorModeUniforms["fieldActive"] = .number(currentParticleFieldActive)
+                        } else if global.name == "diffuseTex" && mode == "diffuseActive" {
+                            stepColorModeUniforms["diffuseActive"] = .number(currentParticleDiffuseActive)
+                        }
+                    } else if !arguments.contains(where: { $0.name == global.name }) {
+                        let activeVal: GraphValue = .number(spec.field("default")?.stringValue == "none" ? 0 : 1)
+                        stepColorModeUniforms[mode] = activeVal
+                        if !isParticleForwardedFlag(particleID: particleID, globalName: global.name, uniformName: mode) {
+                            pipelineUniforms[mode] = activeVal
+                        }
+                    }
                 }
             }
             var controlled: Set<String> = []
-            for argument in arguments {
-                guard argument.value.field("kind")?.stringValue != nil,
-                      let spec = globals.first(where: { $0.name == argument.name })?.value,
-                      let mode = spec.field("colorModeUniform")?.stringValue else { continue }
-                let isInline = inlineBoundInputs[argument.name] != nil
-                pipelineUniforms[mode] = .number((isInline || argument.value.field("name")?.stringValue != "none") ? 1 : 0)
-                controlled.insert(mode)
-            }
             for (inputName, _) in inlineBoundInputs {
                 guard let spec = globals.first(where: { $0.name == inputName })?.value,
                       let mode = spec.field("colorModeUniform")?.stringValue else { continue }
-                pipelineUniforms[mode] = .number(1)
+                controlled.insert(mode)
+            }
+            for argument in arguments {
+                if inlineBoundInputs[argument.name] != nil { continue }
+                if shouldInheritParticleSurface(paramName: argument.name, particleID: particleID,
+                                                createsParticleTextures: createsParticleTextures,
+                                                definition: definition, step: step, arguments: arguments,
+                                                inlineBoundInputs: inlineBoundInputs) {
+                    if let spec = globals.first(where: { $0.name == argument.name })?.value,
+                       let mode = spec.field("colorModeUniform")?.stringValue {
+                        controlled.insert(mode)
+                    }
+                    continue
+                }
+                guard argument.value.field("kind")?.stringValue != nil,
+                      let spec = globals.first(where: { $0.name == argument.name })?.value,
+                      let mode = spec.field("colorModeUniform")?.stringValue else { continue }
+                let activeVal: GraphValue = .number(argument.value.field("name")?.stringValue != "none" ? 1 : 0)
+                stepColorModeUniforms[mode] = activeVal
+                if !isParticleForwardedFlag(particleID: particleID, globalName: argument.name, uniformName: mode) {
+                    pipelineUniforms[mode] = activeVal
+                }
                 controlled.insert(mode)
             }
             for argument in arguments {
@@ -883,6 +1020,7 @@ public enum NoisemakerExpander {
                 let value = argument.value.field("value") ?? argument.value
                 pipelineUniforms[uniform] = value
             }
+            return stepColorModeUniforms
         }
 
         private func resolveDefault(_ value: GraphValue, spec: GraphValue) throws -> GraphValue {
@@ -899,12 +1037,16 @@ public enum NoisemakerExpander {
         }
 
         private mutating func expandPass(_ passDefinition: GraphValue, effect: CatalogEffect,
+                                         step: GraphValue,
                                          nodeID: String, temp: Int, passIndex: Int,
                                          currentInput: String?, arguments: [GraphField],
                                          inlineBoundInputs: [String: String],
                                          currentInput3d: String?, currentInputGeo: String?,
                                          currentInputXyz: String?, currentInputVel: String?,
                                          currentInputRgba: String?, particleID: String?,
+                                         currentParticleHeightTex: String?,
+                                         currentParticleDiffuseTex: String?,
+                                         stepColorModeUniforms: [String: GraphValue],
                                          inheritsVolumeSize: Bool,
                                          inheritsStateSize: Bool,
                                          pipelineUniforms: inout OrderedObject,
@@ -946,6 +1088,9 @@ public enum NoisemakerExpander {
                 fields.append(GraphField(name: key, value: passDefinition.field(key) ?? .undefined))
             }
             var uniforms = pipelineUniforms
+            for (mode, val) in stepColorModeUniforms {
+                uniforms[mode] = val
+            }
             let globals = effect.definition.field("globals")?.objectFields ?? []
             var specs = OrderedObject()
             var aliases = OrderedObject()
@@ -1012,7 +1157,9 @@ public enum NoisemakerExpander {
                                        currentInputXyz: currentInputXyz,
                                        currentInputVel: currentInputVel,
                                        currentInputRgba: currentInputRgba,
-                                       arguments: arguments, inlineBoundInputs: inlineBoundInputs,
+                                       currentParticleHeightTex: currentParticleHeightTex,
+                                       currentParticleDiffuseTex: currentParticleDiffuseTex,
+                                       step: step, arguments: arguments, inlineBoundInputs: inlineBoundInputs,
                                        effect: effect, nodeID: nodeID,
                                        context: context, writeName: writeName,
                                        writeKind: writeKind, stepIndex: temp,
@@ -1058,6 +1205,9 @@ public enum NoisemakerExpander {
                                currentInput3d: String?, currentInputGeo: String?,
                                currentInputXyz: String?, currentInputVel: String?,
                                currentInputRgba: String?,
+                               currentParticleHeightTex: String?,
+                               currentParticleDiffuseTex: String?,
+                               step: GraphValue,
                                arguments: [GraphField], inlineBoundInputs: [String: String],
                                effect: CatalogEffect, nodeID: String,
                                context: ScopeContext, writeName: String?, writeKind: String?,
@@ -1086,7 +1236,7 @@ public enum NoisemakerExpander {
                         value = currentInput ?? "global_inputTex"
                     }
                 } else if effect.definition.field("externalTexture")?.stringValue == reference {
-                    value = "\(reference)_step_\(stepIndex)"
+                    value = context.stateKey.map { "\($0)_\(reference)" } ?? "\(reference)_step_\(stepIndex)"
                     if mediaStepIds.insert(value).inserted {
                         mediaSteps.append(.object([
                             GraphField(name: "textureId", value: .string(value)),
@@ -1095,6 +1245,12 @@ public enum NoisemakerExpander {
                             GraphField(name: "effect", value: .string(effectName))
                         ]))
                     }
+                } else if shouldInheritParticleSurface(paramName: reference, particleID: context.particleID,
+                                                       createsParticleTextures: context.createsParticleTextures,
+                                                       definition: effect.definition, step: step,
+                                                       arguments: arguments, inlineBoundInputs: inlineBoundInputs),
+                          let inherited = (reference == "heightTex" ? currentParticleHeightTex : currentParticleDiffuseTex) {
+                    value = inherited
                 } else if let argument = arguments.first(where: { $0.name == reference })?.value {
                     if argument.isNull || argument.isUndefined { continue }
                     if argument.field("kind")?.stringValue == "temp",
