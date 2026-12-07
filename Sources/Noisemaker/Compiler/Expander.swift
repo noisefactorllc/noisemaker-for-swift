@@ -944,9 +944,9 @@ public enum NoisemakerExpander {
                                                       currentParticleDiffuseActive: Double,
                                                       inheritsStateSize: Bool,
                                                       legacy1x: Bool,
-                                                      pipelineUniforms: inout OrderedObject) throws -> [String: GraphValue] {
+                                                      pipelineUniforms: inout OrderedObject) throws -> OrderedObject {
             let globals = definition.field("globals")?.objectFields ?? []
-            var stepColorModeUniforms: [String: GraphValue] = [:]
+            var stepColorModeUniforms = OrderedObject()
             for global in globals {
                 let spec = global.value
                 if let uniform = spec.field("uniform")?.stringValue,
@@ -1047,7 +1047,7 @@ public enum NoisemakerExpander {
                                          currentInputRgba: String?, particleID: String?,
                                          currentParticleHeightTex: String?,
                                          currentParticleDiffuseTex: String?,
-                                         stepColorModeUniforms: [String: GraphValue],
+                                         stepColorModeUniforms: OrderedObject,
                                          inheritsVolumeSize: Bool,
                                          inheritsStateSize: Bool,
                                          pipelineUniforms: inout OrderedObject,
@@ -1089,8 +1089,8 @@ public enum NoisemakerExpander {
                 fields.append(GraphField(name: key, value: passDefinition.field(key) ?? .undefined))
             }
             var uniforms = pipelineUniforms
-            for (mode, val) in stepColorModeUniforms {
-                uniforms[mode] = val
+            for field in stepColorModeUniforms.fields {
+                uniforms[field.name] = field.value
             }
             let globals = effect.definition.field("globals")?.objectFields ?? []
             var specs = OrderedObject()
@@ -1106,15 +1106,21 @@ public enum NoisemakerExpander {
                 let spec = global.value
                 let uniform = spec.field("uniform")?.stringValue ?? global.name
                 let type = spec.field("type")?.stringValue
-                if (type == "float" || type == "int") && spec.field("choices")?.isUndefined != false {
+                if let type, (type == "float" || type == "int") && spec.field("choices")?.isUndefined != false {
                     var range = OrderedObject()
+                    if !legacy1x {
+                        range["type"] = .string(type)
+                    }
                     range["min"] = spec.field("min")?.numberValue.map { .number($0) } ?? .number(0)
                     range["max"] = spec.field("max")?.numberValue.map { .number($0) } ?? .number(100)
                     specs[uniform] = range.value
                 } else if type == "int", let choices = spec.field("choices"),
-                          !choices.isUndefined, conditionalUniforms.contains(uniform) {
+                          !choices.isUndefined, (!legacy1x || conditionalUniforms.contains(uniform)) {
                     var selector = OrderedObject()
                     selector["type"] = .string("int")
+                    if !legacy1x && conditionalUniforms.contains(uniform) {
+                        selector["legacyRound"] = .bool(true)
+                    }
                     if let minimum = spec.field("min")?.numberValue,
                        let maximum = spec.field("max")?.numberValue,
                        minimum.isFinite, maximum.isFinite {
@@ -1127,7 +1133,15 @@ public enum NoisemakerExpander {
             for mapping in passDefinition.field("uniforms")?.objectFields ?? [] {
                 if let constant = mapping.value.numberValue { uniforms[mapping.name] = .number(constant) }
                 else if let name = mapping.value.stringValue {
-                    if name != mapping.name { aliases[mapping.name] = .string(name) }
+                    if name != mapping.name {
+                        aliases[mapping.name] = .string(name)
+                        if let gSpec = globals.first(where: { $0.name == name })?.value,
+                           gSpec.field("type")?.stringValue == "int",
+                           specs[mapping.name] == nil,
+                           let existing = specs[gSpec.field("uniform")?.stringValue ?? name] {
+                            specs[mapping.name] = existing
+                        }
+                    }
                     if let value = pipelineUniforms[mapping.name] ?? pipelineUniforms[name] {
                         uniforms[mapping.name] = value
                     } else if let defaultValue = globals.first(where: { $0.name == name })?.value.field("default") {

@@ -33,7 +33,7 @@ public enum AutomationEvaluator {
             types.contains(value.field("_ast")?.field("type")?.stringValue ?? "")
     }
     public static func resolve(_ value: GraphValue, time: Double, parameterSpec: GraphValue? = nil,
-                               inputs: AutomationInputs = AutomationInputs()) -> GraphValue {
+                               inputs: AutomationInputs = AutomationInputs(), legacy1x: Bool = false) -> GraphValue {
         guard isAutomation(value) else { return value }
         var range: Range?
         if let low = finite(parameterSpec?.field("min")), let high = finite(parameterSpec?.field("max")) {
@@ -41,7 +41,13 @@ public enum AutomationEvaluator {
         }
         let output = evaluate(value, time: time, range: range, inputs: inputs, depth: 0)
         if parameterSpec?.field("type")?.stringValue == "int" {
-            return .number(DiscreteInt.jsMathRound(output))
+            if legacy1x {
+                return parameterSpec?.field("legacyRound")?.boolValue == true
+                    ? .number(DiscreteInt.jsMathRound(output))
+                    : .number(output)
+            }
+            let coerced = DiscreteInt.coerce(output, min: range?.min, max: range?.max)
+            return .number(coerced.ok ? coerced.value : DiscreteInt.jsMathRound(output))
         }
         return .number(output)
     }

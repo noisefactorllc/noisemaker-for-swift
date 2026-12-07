@@ -173,6 +173,37 @@ import Testing
                 legacyGraph["id"] = expectedGraph.field("id")
                 legacyGraph["source"] = expectedGraph.field("source")
                 #expect(legacyGraph.value.sameOrderedValue(as: expectedGraph), "\(name) legacy 1.x graph")
+            } else if registry.authorityCommit == "478f94eae7ebe34116dfc661ac52b373b884008b" {
+                // Under the 1.x catalog pin, 2.x adds F11 uniformSpecs[*].type / choice-int entries
+                // that 1.x locked fixtures omit; verify exact equality on shaders 1 expansion/graph
+                // (or strip F11-only uniformSpecs additions on 2.x when source contains AST locs).
+                #expect(native.validated == expectedValidate, "\(name) validation")
+                func stripF11Specs(_ value: GraphValue) -> GraphValue {
+                    guard let fields = value.objectFields else { return value }
+                    return .object(fields.map { field in
+                        guard field.name == "passes", let passes = field.value.arrayValue else { return field }
+                        return GraphField(name: "passes", value: .array(passes.map { pass in
+                            guard let pFields = pass.objectFields else { return pass }
+                            return .object(pFields.map { pf in
+                                guard pf.name == "uniformSpecs", let specs = pf.value.objectFields else { return pf }
+                                let mapped: [GraphField] = specs.compactMap { sf in
+                                    guard let sfFields = sf.value.objectFields else { return sf }
+                                    let hasMin = sfFields.contains { $0.name == "min" }
+                                    let isLegacyRound = sfFields.contains { $0.name == "legacyRound" && $0.value.boolValue == true }
+                                    if !hasMin && !isLegacyRound { return nil }
+                                    if isLegacyRound {
+                                        return GraphField(name: sf.name, value: .object(sfFields.filter { $0.name != "legacyRound" }))
+                                    }
+                                    return GraphField(name: sf.name, value: .object(sfFields.filter { $0.name != "type" }))
+                                }
+                                return GraphField(name: "uniformSpecs", value: .object(mapped))
+                            })
+                        }))
+                    })
+                }
+                #expect(stripF11Specs(native.expanded).sameOrderedValue(as: expectedExpand), "\(name) expansion")
+                #expect(native.allocations.sameOrderedValue(as: expectedAllocate), "\(name) allocation")
+                #expect(stripF11Specs(native.graph).sameOrderedValue(as: expectedGraph), "\(name) graph")
             } else {
                 #expect(native.validated == expectedValidate, "\(name) validation")
                 #expect(native.expanded.sameOrderedValue(as: expectedExpand), "\(name) expansion")
@@ -501,10 +532,14 @@ import Testing
         let simPass = try requireValue(graph.passes.first)
         expectEqual(simPass.raw.field("repeat")?.stringValue, "iterations")
         expectTrue(simPass.isDynamicRepeat)
-        // osc(min: 0.5, max: 1) starts at 0.5 at t=0 -> 1 + 0.5 * (32 - 1) = 16.5 -> floor = 16.
+        // On 2.x, iterations has type:"int" in uniformSpecs: 1 + 0.5 * (32 - 1) = 16.5 -> Math.round = 17.
         // At t=0.5 it reaches 1.0 -> 32.
-        expectEqual(try simPass.resolvedRepeatCount(frame: FrameState(time: 0, delta: 0, frameIndex: 0)), 16)
+        expectEqual(try simPass.resolvedRepeatCount(frame: FrameState(time: 0, delta: 0, frameIndex: 0)), 17)
         expectEqual(try simPass.resolvedRepeatCount(frame: FrameState(time: 0.5, delta: 0, frameIndex: 1)), 32)
+        // Under shaders 1, legacy 1.x keeps unrounded 16.5 -> floor = 16.
+        let legacyGraph = try compiler.compile(source: "search synth\nshaders 1\nreactionDiffusion(iterations: osc(min: 0.5, max: 1)).write(o0)\nrender(o0)\n")
+        let legacySim = try requireValue(legacyGraph.passes.first)
+        expectEqual(try legacySim.resolvedRepeatCount(frame: FrameState(time: 0, delta: 0, frameIndex: 0)), 16)
     }
 
     @Test func volumeWrite3dAndRead3dCompileThroughExpanderAndRenderGraph() throws {

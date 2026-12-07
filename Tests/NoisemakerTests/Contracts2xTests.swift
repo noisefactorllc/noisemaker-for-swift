@@ -198,6 +198,25 @@ import Testing
         let resolved = AutomationEvaluator.resolve(osc, time: 0.0, parameterSpec: intSpec)
         let autoNum = try #require(resolved.numberValue)
         #expect(autoNum == 0.0 && autoNum.sign == .plus)
+
+        // Expanded 2.x passes emit uniformSpecs[u].type == "int" for non-choice int globals.
+        #expect(graph.passes.first?.raw.field("uniformSpecs")?.field("seed")?.field("type")?.stringValue == "int")
+        let saw = GraphValue.object([
+            GraphField(name: "type", value: .string("Oscillator")),
+            GraphField(name: "oscType", value: .number(2)),
+            GraphField(name: "min", value: .number(0)),
+            GraphField(name: "max", value: .number(1)),
+            GraphField(name: "speed", value: .number(1)),
+            GraphField(name: "offset", value: .number(0)),
+        ])
+        let rangeSpec = GraphValue.object([
+            GraphField(name: "type", value: .string("int")),
+            GraphField(name: "min", value: .number(-5)),
+            GraphField(name: "max", value: .number(5)),
+        ])
+        #expect(AutomationEvaluator.resolve(saw, time: 0.25, parameterSpec: rangeSpec).numberValue == -2.0)
+        #expect(AutomationEvaluator.resolve(saw, time: 0.75, parameterSpec: rangeSpec).numberValue == 3.0)
+        #expect(AutomationEvaluator.resolve(saw, time: 0.25, parameterSpec: rangeSpec, legacy1x: true).numberValue == -2.5)
     }
 
     // MARK: - shaders pragma at all 3 precisions
