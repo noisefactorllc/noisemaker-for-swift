@@ -83,6 +83,6 @@ struct SurfaceManager {
         ["xyz", "vel", "rgba", "trail"].contains(name) ||
         ["_xyz", "_vel", "_rgba", "_trail"].contains(where: name.hasSuffix) ||
         name.contains("state") || name.contains("State") ||
-        name.range(of: #"^(xyz|vel|rgba|points_trail)_node_\d+$"#, options: .regularExpression) != nil
+        name.range(of: #"^(xyz|vel|rgba|points_trail)_(node_\d+|id_.+)$"#, options: .regularExpression) != nil
     }
 }

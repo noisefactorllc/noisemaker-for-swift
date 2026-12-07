@@ -41,7 +41,7 @@ public enum AutomationEvaluator {
         }
         let output = evaluate(value, time: time, range: range, inputs: inputs, depth: 0)
         if parameterSpec?.field("type")?.stringValue == "int" {
-            return .number(output < 0 && output >= -0.5 ? -0.0 : floor(output + 0.5))
+            return .number(DiscreteInt.jsMathRound(output))
         }
         return .number(output)
     }

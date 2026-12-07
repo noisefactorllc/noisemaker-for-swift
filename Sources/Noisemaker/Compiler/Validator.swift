@@ -96,6 +96,8 @@ public enum NoisemakerValidator {
         /// let. Upstream keys them by node identity; parser positions are unique.
         var readsBeforeLet: Set<String> = []
         var reportedAutomationCycles: Set<String> = []
+        var isLegacy1x = false
+        var seenElementIds: Set<String> = []
 
         mutating func validate(_ ast: ParserValue) throws -> ParserValue {
             guard ast.type == "Program",
@@ -103,6 +105,11 @@ public enum NoisemakerValidator {
                   let search = namespace.field("searchOrder")?.elements,
                   let plans = ast.field("plans")?.elements else {
                 throw CompilerIncomplete(stage: "validator", detail: "malformed parser program")
+            }
+            let shadersDirective = ast.field("shaders")
+            if let version = shadersDirective?.field("value")?.string,
+               version.range(of: #"^1(?:\.(?:0|[1-9][0-9]*)){0,2}$"#, options: .regularExpression) != nil {
+                isLegacy1x = true
             }
             searchOrder = try search.map { value in
                 guard let name = value.string else {
@@ -139,6 +146,7 @@ public enum NoisemakerValidator {
                 ("searchNamespaces", .array(searchOrder.map { .string($0) }))
             ]
             if let comments = ast.field("trailingComments") { fields.append(("trailingComments", comments)) }
+            if let shadersDirective { fields.append(("shaders", shadersDirective)) }
             return .object(fields)
         }
 
@@ -485,8 +493,10 @@ public enum NoisemakerValidator {
                 report("S005", original)
                 return nil
             }
-            if starter && current != nil { report("S005", original) }
-            let from = starter ? nil : current
+            let starterHasInput = starter && current != nil
+            if starterHasInput && isLegacy1x { report("S005", original) }
+            let from = (starterHasInput && isLegacy1x) ? nil : current
+            var authoredInputs: [String] = []
             let keyword = original.field("kwargs")
             var keywordFields = keyword?.fields ?? []
             // Resolve deprecated parameter aliases as upstream resolveParamAliases
@@ -520,6 +530,10 @@ public enum NoisemakerValidator {
                 }
                 let keywordNode = keywordFields.first(where: { $0.name == key })?.value
                 let sourceNode = keywordNode ?? (index < positional.count ? positional[index] : nil)
+                if starterHasInput && !isLegacy1x && sourceNode != nil &&
+                   ["surface", "volume", "geometry"].contains(type) {
+                    authoredInputs.append(key)
+                }
                 let node = try sourceNode.map { try substitute($0) }
                 if keywordNode != nil { seen.insert(key) }
                 let value = try resolveArgument(node, key: key, type: type, spec: spec,
@@ -531,6 +545,30 @@ public enum NoisemakerValidator {
                 args.append(("_skip", .bool(skip.type == "Boolean" && skip.field("value")?.bool == true)))
                 seen.insert("_skip")
             }
+            var idDuplicate = false
+            if let idNode = keywordFields.first(where: { $0.name == "_id" })?.value {
+                seen.insert("_id")
+                let rawId: String?
+                if idNode.type == "Ident" {
+                    rawId = idNode.field("name")?.string
+                } else if idNode.type == "String" {
+                    rawId = idNode.field("value")?.string
+                } else {
+                    rawId = nil
+                }
+                if let rawId,
+                   rawId.range(of: #"^[A-Za-z][A-Za-z0-9_]*$"#, options: .regularExpression) != nil {
+                    args.append(("_id", .string(rawId)))
+                    if seenElementIds.contains(rawId) {
+                        idDuplicate = true
+                        report("S010", idNode, "Duplicate element id '\(rawId)'")
+                    } else {
+                        seenElementIds.insert(rawId)
+                    }
+                } else {
+                    report("S010", idNode, "Element '_id' must be a valid identifier")
+                }
+            }
             for field in keywordFields where !seen.contains(field.name) {
                 report("S001", field.value, "Unknown argument '\(field.name)' for \(name)()")
             }
@@ -540,6 +578,15 @@ public enum NoisemakerValidator {
                                 namespace: namespaceSnapshot)
             if keyword != nil { step = step.adding("rawKwargs", .object(keywordFields.map { ($0.name, $0.value) })) }
             if !argSources.isEmpty { step = step.adding("argSources", .object(argSources)) }
+            if starterHasInput && !isLegacy1x {
+                step = step.adding("inlineStarter", .bool(true))
+                if !authoredInputs.isEmpty {
+                    step = step.adding("authoredInputs", .array(authoredInputs.map { .string($0) }))
+                }
+            }
+            if idDuplicate {
+                step = step.adding("idDuplicate", .bool(true))
+            }
             return step
         }
 
@@ -723,6 +770,10 @@ public enum NoisemakerValidator {
                 ])
             }
             if node.type == "Number", node.field("value")?.isNull == true {
+                if type == "int" {
+                    report("S016", node, "Integer parameter '\(key)' in \(callName)() must be a finite number with |round(value)| < 16777216")
+                    return fallback
+                }
                 var clamped: Double? = nil
                 if let minimum = spec.field("min")?.number, 0 < minimum { clamped = minimum }
                 else if let maximum = spec.field("max")?.number, 0 > maximum { clamped = maximum }
@@ -770,6 +821,35 @@ public enum NoisemakerValidator {
             } else {
                 throw CompilerIncomplete(stage: "validator", detail: "numeric expression for \(opName).\(key)")
             }
+            if type == "int" {
+                let coerced = DiscreteInt.coerce(value,
+                                                 min: spec.field("min")?.number,
+                                                 max: spec.field("max")?.number)
+                if !coerced.ok {
+                    report("S016", node, "Integer parameter '\(key)' in \(callName)() must be a finite number with |round(value)| < 16777216 (got \(jsNumber(value)))")
+                    return fallback
+                }
+                if coerced.outOfRange {
+                    let identifier: String
+                    if node.type == "Member", let path = node.field("path")?.elements?.compactMap(\.string) {
+                        identifier = path.joined(separator: ".")
+                    } else if let name = node.field("name")?.string {
+                        identifier = name
+                    } else if let number = node.field("value")?.number, number != 0, !number.isNaN {
+                        identifier = jsNumber(number)
+                    } else {
+                        identifier = "[\(node.type ?? "unknown")]"
+                    }
+                    diagnostics.append(.object([
+                        ("code", .string("S002")),
+                        ("message", .string("Argument out of range for '\(key)' in \(callName)() (got \(jsNumber(coerced.rounded)), clamped to \(jsNumber(coerced.value)))")),
+                        ("severity", .string("warning")),
+                        ("nodeId", node.field("id") ?? .undefined),
+                        ("identifier", .string(identifier))
+                    ]))
+                }
+                return .number(coerced.value)
+            }
             let originalValue = value
             if let minimum = spec.field("min")?.number, value < minimum { value = minimum }
             else if let maximum = spec.field("max")?.number, value > maximum { value = maximum }
@@ -800,7 +880,9 @@ public enum NoisemakerValidator {
             "S002": ("warning", "Argument out of range"),
             "S003": ("error", "Variable used before assignment"),
             "S004": ("error", "Cannot assign null or undefined"),
-            "S005": ("error", "Illegal chain structure")
+            "S005": ("error", "Illegal chain structure"),
+            "S010": ("error", "Invalid or duplicate element id"),
+            "S016": ("error", "Invalid integer parameter")
         ]
 
         /// Records a diagnostic as upstream pushDiag does: the message gains the

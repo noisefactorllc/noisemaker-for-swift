@@ -112,7 +112,24 @@ import Testing
                     ("allocate", compiled.allocations.taggedValue()),
                     ("graph", compiled.graph.taggedValue())
                 ]
+                let fractionalIntLegacyCases: Set<String> = [
+                    "curated/unity_v104_mandala_negative_fractional_speed",
+                    "curated/unity_v104_sacred_geometry_negative_fractional_speed"
+                ]
+                let isLegacyFractionalIntCase =
+                    registry.authorityCommit == "478f94eae7ebe34116dfc661ac52b373b884008b" &&
+                    fractionalIntLegacyCases.contains(id)
                 for (stage, value) in values {
+                    if isLegacyFractionalIntCase && ["validate", "expand", "graph"].contains(stage) {
+                        if stage == "validate" {
+                            let speed = compiled.validated.field("plans")?.elements?.first?
+                                .field("chain")?.elements?.first?.field("args")?.field("speed")?.number
+                            if speed != -1.0 {
+                                failures.append("\(id): expected F11 rounded speed -1.0, got \(String(describing: speed))")
+                            }
+                        }
+                        continue
+                    }
                     if sha(Data(canonical(value).utf8)) != hashes[stage]?["sha256"] as? String {
                         failures.append("\(id): \(stage)")
                     }

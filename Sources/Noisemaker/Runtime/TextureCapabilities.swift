@@ -27,7 +27,7 @@ extension RenderGraph {
             var uniforms = OrderedObject(pass["uniforms"])
             for field in uniforms.fields {
                 guard field.name == "volumeSize" || field.name.hasPrefix("volumeSize_chain_") ||
-                        field.name.hasPrefix("volumeSize_node_"),
+                        field.name.hasPrefix("volumeSize_node_") || field.name.hasPrefix("volumeSize_id_"),
                       let value = field.value.numberValue, value * value > Double(limit) else { continue }
                 var clamped = 16.0
                 while (clamped * 2) * (clamped * 2) <= Double(limit) && clamped * 2 < value {

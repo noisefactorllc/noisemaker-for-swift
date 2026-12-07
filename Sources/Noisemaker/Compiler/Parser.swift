@@ -201,6 +201,7 @@ public enum NoisemakerParser {
         let strictSubchainArguments: Bool
         var current = 0
         var searchOrder: [String]? = nil
+        var programShaders: ParserValue? = nil
 
         private var token: LexerToken { tokens[min(current, tokens.count - 1)] }
         private func look(_ distance: Int) -> LexerToken? {
@@ -281,6 +282,10 @@ public enum NoisemakerParser {
                     try parseSearchDirective()
                     continue
                 }
+                if isShadersDirectiveStart() {
+                    try parseShadersDirective(hasStatements: !plans.isEmpty || !vars.isEmpty || render != .null)
+                    continue
+                }
                 if token.type == "RENDER" {
                     render = try parseRenderDirective()
                     if !leading.isEmpty { render = render.adding("leadingComments", .array(leading.map { .string($0) })) }
@@ -312,7 +317,52 @@ public enum NoisemakerParser {
                 ("searchOrder", .array(searchOrder.map { .string($0) }))
             ])
             fields.append(("namespace", namespace))
+            if let programShaders { fields.append(("shaders", programShaders)) }
             return .object(fields)
+        }
+
+        private func isShadersDirectiveStart() -> Bool {
+            guard token.type == "IDENT" && token.lexeme == "shaders" else { return false }
+            let next = look(1)?.type
+            return next != "LPAREN" && next != "DOT"
+        }
+
+        private mutating func parseShadersDirective(hasStatements: Bool) throws {
+            let t = advance()
+            if programShaders != nil {
+                throw error("P014", "Only one shaders directive is allowed per program at line \(t.line) col \(t.col)", t)
+            }
+            if hasStatements {
+                throw error("P014", "'shaders' directive must appear before other statements at line \(t.line) col \(t.col)", t)
+            }
+            if searchOrder == nil {
+                throw error("P014", "'shaders' directive must follow the search directive at line \(t.line) col \(t.col)", t)
+            }
+            let first = token
+            if first.type != "NUMBER" || first.line != t.line {
+                throw error("P014", "The shaders version must be a 1.x version (1, 1.0, or 1.0.353) at line \(first.line) col \(first.col)", first)
+            }
+            var prev = advance()
+            var version = prev.lexeme
+            while token.type == "NUMBER",
+                  token.lexeme.hasPrefix("."),
+                  token.line == prev.line,
+                  token.col == prev.col + prev.lexeme.utf16.count {
+                prev = advance()
+                version += prev.lexeme
+            }
+            let trailing = token
+            if trailing.line == t.line &&
+               trailing.type != "EOF" &&
+               trailing.type != "SEMICOLON" &&
+               trailing.type != "COMMENT" {
+                throw error("P014", "Unexpected token '\(trailing.lexeme)' in shaders directive at line \(trailing.line) col \(trailing.col)", trailing)
+            }
+            guard version.range(of: #"^1(?:\.(?:0|[1-9][0-9]*)){0,2}$"#, options: .regularExpression) != nil else {
+                throw error("P014", "The shaders version '\(version)' must be a 1.x version (1, 1.0, or 1.0.353) at line \(first.line) col \(first.col)", first)
+            }
+            programShaders = .object([("value", .string(version)), ("loc", loc(t))])
+            while token.type == "SEMICOLON" { advance() }
         }
 
         private mutating func parseSearchDirective() throws {

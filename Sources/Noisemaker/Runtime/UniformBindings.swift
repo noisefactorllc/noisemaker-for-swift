@@ -349,7 +349,7 @@ enum UniformPlan {
         guard scalar == .i32 || scalar == .u32 else { return values }
         return values.map { value in
             guard value.isFinite else { return 0 }
-            let rounded = floor(value + 0.5)
+            let rounded = DiscreteInt.jsMathRound(value)
             let remainder = rounded.truncatingRemainder(dividingBy: 4_294_967_296)
             let unsigned = remainder < 0 ? remainder + 4_294_967_296 : remainder
             return scalar == .i32 && unsigned >= 2_147_483_648 ? unsigned - 4_294_967_296 : unsigned

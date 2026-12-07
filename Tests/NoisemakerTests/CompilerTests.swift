@@ -321,73 +321,79 @@ import Testing
     }
 
     @Test func compileTimeDefinesMatchReferenceFormattingAndTypes() throws {
-        let compiler = try NoisemakerCompiler()
+        var registry = try EffectRegistry.bundled()
+        let floatDefineShader = "@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }"
+        let floatDefineDef = #"{"namespace":"user","func":"floatDefineProbe","globals":{"scale":{"type":"float","default":1,"define":"SCALE"}},"passes":[{"program":"probe","inputs":{},"outputs":{"color":"outputTex"}}]}"#
+        try registry.registerPortable(definitionJSON: Data(floatDefineDef.utf8),
+                                      shaderSources: ["probe": floatDefineShader])
+        let compiler = NoisemakerCompiler(registry: registry)
+
+        // Integer defines refuse non-finite and |round(x)| >= 2^24 with S016 under 2.x F11.
+        for badIntSource in [
+            "search synth\nnoise(loopOffset: 1 / 0).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(loopOffset: -1 / 0).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(loopOffset: 0 / 0).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(type: 1 / 0).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(type: -1 / 0).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(type: 0 / 0).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(loopOffset: 100000000000000000000).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(loopOffset: -100000000000000000000).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(loopOffset: 1000000000000000000000).write(o0)\nrender(o0)\n",
+        ] {
+            expectThrows(try compiler.compile(source: badIntSource)) { error in
+                let compileError = error as? CompilationError
+                #expect(compileError?.diagnostics.contains { $0.code == "S016" } == true)
+            }
+        }
+
         let cases: [(name: String, source: String, program: String, prefix: String)] = [
             (
-                "loopOffset_inf",
-                "search synth\nnoise(loopOffset: 1 / 0).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_Infinity__NOISE_TYPE_10",
-                "const LOOP_OFFSET: f32 = Infinity;\nconst NOISE_TYPE: i32 = 10;\n"
+                "float_inf",
+                "search user\nfloatDefineProbe(scale: 1 / 0).write(o0)\nrender(o0)\n",
+                "node_0_probe__SCALE_Infinity",
+                "const SCALE: f32 = Infinity;\n"
             ),
             (
-                "loopOffset_ninf",
-                "search synth\nnoise(loopOffset: -1 / 0).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_-Infinity__NOISE_TYPE_10",
-                "const LOOP_OFFSET: f32 = -Infinity;\nconst NOISE_TYPE: i32 = 10;\n"
+                "float_ninf",
+                "search user\nfloatDefineProbe(scale: -1 / 0).write(o0)\nrender(o0)\n",
+                "node_0_probe__SCALE_-Infinity",
+                "const SCALE: f32 = -Infinity;\n"
             ),
             (
-                "loopOffset_nan",
-                "search synth\nnoise(loopOffset: 0 / 0).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_NaN__NOISE_TYPE_10",
-                "const LOOP_OFFSET: f32 = NaN;\nconst NOISE_TYPE: i32 = 10;\n"
+                "float_nan",
+                "search user\nfloatDefineProbe(scale: 0 / 0).write(o0)\nrender(o0)\n",
+                "node_0_probe__SCALE_NaN",
+                "const SCALE: f32 = NaN;\n"
             ),
             (
-                "type_inf",
-                "search synth\nnoise(type: 1 / 0).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_Infinity",
-                "const LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: f32 = Infinity;\n"
+                "float_1e20",
+                "search user\nfloatDefineProbe(scale: 100000000000000000000).write(o0)\nrender(o0)\n",
+                "node_0_probe__SCALE_100000000000000000000",
+                "const SCALE: i32 = 100000000000000000000;\n"
             ),
             (
-                "type_ninf",
-                "search synth\nnoise(type: -1 / 0).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_-Infinity",
-                "const LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: f32 = -Infinity;\n"
+                "float_n1e20",
+                "search user\nfloatDefineProbe(scale: -100000000000000000000).write(o0)\nrender(o0)\n",
+                "node_0_probe__SCALE_-100000000000000000000",
+                "const SCALE: i32 = -100000000000000000000;\n"
             ),
             (
-                "type_nan",
-                "search synth\nnoise(type: 0 / 0).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_NaN",
-                "const LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: f32 = NaN;\n"
+                "float_1e21",
+                "search user\nfloatDefineProbe(scale: 1000000000000000000000).write(o0)\nrender(o0)\n",
+                "node_0_probe__SCALE_1e+21",
+                "const SCALE: i32 = 1e+21;\n"
             ),
             (
-                "loopOffset_1e20",
-                "search synth\nnoise(loopOffset: 100000000000000000000).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_100000000000000000000__NOISE_TYPE_10",
-                "const LOOP_OFFSET: i32 = 100000000000000000000;\nconst NOISE_TYPE: i32 = 10;\n"
+                "float_1e_6",
+                "search user\nfloatDefineProbe(scale: 0.000001).write(o0)\nrender(o0)\n",
+                "node_0_probe__SCALE_0.000001",
+                "const SCALE: f32 = 0.000001;\n"
             ),
             (
-                "loopOffset_n1e20",
-                "search synth\nnoise(loopOffset: -100000000000000000000).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_-100000000000000000000__NOISE_TYPE_10",
-                "const LOOP_OFFSET: i32 = -100000000000000000000;\nconst NOISE_TYPE: i32 = 10;\n"
-            ),
-            (
-                "loopOffset_1e21",
-                "search synth\nnoise(loopOffset: 1000000000000000000000).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_1e+21__NOISE_TYPE_10",
-                "const LOOP_OFFSET: i32 = 1e+21;\nconst NOISE_TYPE: i32 = 10;\n"
-            ),
-            (
-                "loopOffset_1e_6",
-                "search synth\nnoise(loopOffset: 0.000001).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_0.000001__NOISE_TYPE_10",
-                "const LOOP_OFFSET: f32 = 0.000001;\nconst NOISE_TYPE: i32 = 10;\n"
-            ),
-            (
-                "loopOffset_1e_7",
-                "search synth\nnoise(loopOffset: 0.0000001).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_1e-7__NOISE_TYPE_10",
-                "const LOOP_OFFSET: f32 = 1e-7;\nconst NOISE_TYPE: i32 = 10;\n"
+                "float_1e_7",
+                "search user\nfloatDefineProbe(scale: 0.0000001).write(o0)\nrender(o0)\n",
+                "node_0_probe__SCALE_1e-7",
+                "const SCALE: f32 = 1e-7;\n"
             ),
             (
                 "loopOffset_neg0",
@@ -396,16 +402,16 @@ import Testing
                 "const LOOP_OFFSET: i32 = 0;\nconst NOISE_TYPE: i32 = 10;\n"
             ),
             (
-                "loopOffset_frac",
+                "loopOffset_frac_rounds",
                 "search synth\nnoise(loopOffset: 1.5).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_1.5__NOISE_TYPE_10",
-                "const LOOP_OFFSET: f32 = 1.5;\nconst NOISE_TYPE: i32 = 10;\n"
+                "node_0_noise__LOOP_OFFSET_2__NOISE_TYPE_10",
+                "const LOOP_OFFSET: i32 = 2;\nconst NOISE_TYPE: i32 = 10;\n"
             ),
             (
-                "loopOffset_nfrac",
+                "loopOffset_nfrac_rounds",
                 "search synth\nnoise(loopOffset: -1.5).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_-1.5__NOISE_TYPE_10",
-                "const LOOP_OFFSET: f32 = -1.5;\nconst NOISE_TYPE: i32 = 10;\n"
+                "node_0_noise__LOOP_OFFSET_-1__NOISE_TYPE_10",
+                "const LOOP_OFFSET: i32 = -1;\nconst NOISE_TYPE: i32 = 10;\n"
             ),
             (
                 "loopOffset_int",
@@ -420,10 +426,10 @@ import Testing
                 "const LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: i32 = 12;\n"
             ),
             (
-                "type_frac",
+                "type_frac_rounds",
                 "search synth\nnoise(type: 1.5).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_1.5",
-                "const LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: f32 = 1.5;\n"
+                "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_2",
+                "const LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: i32 = 2;\n"
             ),
             (
                 "curl_ridges_true",

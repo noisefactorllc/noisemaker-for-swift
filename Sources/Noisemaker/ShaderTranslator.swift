@@ -87,6 +87,7 @@ public struct ShaderTranslator: Sendable {
         appleGPUFamily9: Bool = false,
         strictMath: Bool = true
     ) throws -> TintTranslation {
+        let wgsl = try ShaderPreprocessor.preprocessWGSL(wgsl)
         guard !entryPoint.isEmpty, !entryPoint.utf8.contains(0) else {
             throw TintTranslationError.invalidInput("entry point must be a nonempty C string")
         }

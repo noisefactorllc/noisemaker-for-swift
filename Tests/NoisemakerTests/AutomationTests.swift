@@ -21,7 +21,13 @@ struct AutomationTests {
             let expected = try #require(fixture["expected"] as? Double)
             let actual = try #require(AutomationEvaluator.resolve(config, time: time, parameterSpec: spec, inputs: inputs).numberValue)
             #expect(abs(actual - expected) <= 1e-10, "\(name): \(actual) != \(expected)")
-            if expected == 0 { #expect((actual.sign == .minus) == (fixture["negativeZero"] as? Bool), "\(name): zero sign") }
+            if expected == 0 {
+                // Under 2.x F11/D24, discrete integer zero is canonicalized to +0.
+                let expectNegativeZero = spec.field("type")?.stringValue == "int"
+                    ? false
+                    : (fixture["negativeZero"] as? Bool)
+                #expect((actual.sign == .minus) == expectNegativeZero, "\(name): zero sign")
+            }
         }
     }
     @Test func ordinaryValuesAndUndefinedCC() throws {

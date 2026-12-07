@@ -177,7 +177,7 @@ public struct EffectRegistry: Sendable {
               let function = functionValue?.stringValue,
               function.range(of: #"^[A-Za-z_][A-Za-z0-9_]*$"#, options: String.CompareOptions.regularExpression) != nil,
               source.field("namespace") == nil || source.field("namespace")?.stringValue == "user",
-              let passes = source.field("passes")?.arrayValue, !passes.isEmpty else {
+              let passes = PortableDefinitionValidator.normalizedPasses(source), !passes.isEmpty else {
             throw CatalogError.malformed("invalid Portable identity or passes")
         }
         guard Self.parsesAsUserEffectCall(function) else {
@@ -213,7 +213,10 @@ public struct EffectRegistry: Sendable {
             }
         }
         var definition = OrderedObject()
-        for field in fields where field.name != "shaders" { definition[field.name] = field.value }
+        for field in fields where field.name != "shaders" && field.name != "passes" {
+            definition[field.name] = field.value
+        }
+        definition["passes"] = .array(passes)
         definition["func"] = .string(function)
         definition["namespace"] = .string("user")
         definition["shaders"] = shaders.value

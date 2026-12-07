@@ -4,13 +4,43 @@ import Foundation
 /// Effect-schema validation is a separate source API and is not called by
 /// Portable registration.
 enum PortableDefinitionValidator {
+    static func normalizedPasses(_ definition: GraphValue) -> [GraphValue]? {
+        guard let rawPasses = definition.field("passes") else { return nil }
+        if let array = rawPasses.arrayValue {
+            return array.isEmpty ? nil : array
+        }
+        if let entries = rawPasses.objectFields, !entries.isEmpty {
+            var list: [GraphValue] = []
+            for entry in entries {
+                guard entry.value.objectFields != nil else { return nil }
+                var pass = OrderedObject(entry.value)
+                if pass["name"] == nil {
+                    pass["name"] = .string(entry.name)
+                }
+                list.append(pass.value)
+            }
+            return list
+        }
+        return nil
+    }
+
     static func validateMetadata(_ definition: GraphValue) -> String? {
         guard definition.objectFields != nil else { return "expected a definition object" }
+        if let format = definition.field("format") {
+            guard format.stringValue == "noisemaker-portable-effect" else {
+                return "unsupported Portable format"
+            }
+        }
+        if let version = definition.field("version") {
+            guard case .number(let num) = version, num == 1 || num == 2 else {
+                return "unsupported Portable version (supported: 1, 2)"
+            }
+        }
         if let starter = definition.field("starter"), bool(starter) == nil {
             return "starter must be boolean"
         }
-        guard let passes = definition.field("passes")?.arrayValue, !passes.isEmpty else {
-            return "passes must be a nonempty array"
+        guard let passes = normalizedPasses(definition), !passes.isEmpty else {
+            return "passes must be a nonempty array or pass map"
         }
         for pass in passes {
             guard pass.objectFields != nil, let program = pass.field("program")?.stringValue,

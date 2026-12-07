@@ -1,0 +1,351 @@
+import Foundation
+import Testing
+@testable import Noisemaker
+
+@Suite(.serialized) struct Contracts2xTests {
+    // MARK: - Integer hash library & fail-closed WGSL #include
+
+    @Test func f1IntegerHashMatchesTrackedVectorsBitForBit() {
+        let hashU32Vectors: [(UInt32, UInt32, Float)] = [
+            (0, 129_708_002, 0.030199944972991943),
+            (1, 2_831_084_092, 0.6591631174087524),
+            (42, 1_223_963_391, 0.28497612476348877),
+            (1337, 3_761_346_165, 0.8757566213607788),
+            (2_147_483_647, 3_919_530_446, 0.9125867486000061),
+            (2_147_483_648, 566_699_590, 0.13194501399993896),
+            (3_735_928_559, 1_730_779_506, 0.40297847986221313),
+            (4_294_967_295, 3_861_530_882, 0.8990827202796936),
+        ]
+        for (input, expected, expectedUnorm) in hashU32Vectors {
+            let actual = NoisemakerHash.hashU32(input)
+            #expect(actual == expected, "hashU32(\(input))")
+            #expect(NoisemakerHash.hashToUnorm(actual).bitPattern == expectedUnorm.bitPattern,
+                    "hashToUnorm(\(input))")
+        }
+
+        #expect(NoisemakerHash.hashUVec2(0, 0) == 817_759_070)
+        #expect(NoisemakerHash.hashUVec2(1, 2) == 2_112_726_488)
+        #expect(NoisemakerHash.hashUVec2(42, 99) == 2_495_159_676)
+        #expect(NoisemakerHash.hashUVec2(4_294_967_295, 2_147_483_648) == 2_323_923_399)
+        #expect(NoisemakerHash.hashUVec2(123_456, 789_012) == 731_245_721)
+
+        #expect(NoisemakerHash.hashUVec3(0, 0, 0) == 2_145_236_065)
+        #expect(NoisemakerHash.hashUVec3(1, 2, 3) == 1_493_219_802)
+        #expect(NoisemakerHash.hashUVec3(17, 31, 63) == 3_736_070_669)
+        #expect(NoisemakerHash.hashUVec3(4_294_967_295, 305_419_896, 2_596_069_104) == 2_744_203_245)
+
+        #expect(NoisemakerHash.hashUVec4(0, 0, 0, 0) == 2_368_882_721)
+        #expect(NoisemakerHash.hashUVec4(1, 2, 3, 4) == 4_257_183_816)
+        #expect(NoisemakerHash.hashUVec4(10, 20, 30, 40) == 2_443_925_079)
+        #expect(NoisemakerHash.hashUVec4(4_294_967_295, 0, 2_147_483_648, 1) == 604_163_281)
+
+        let pcg0 = NoisemakerHash.pcg3d(0, 0, 0)
+        #expect(pcg0.0 == 2_611_992_518 && pcg0.1 == 2_833_812_075 && pcg0.2 == 1_058_359_340)
+        let pcg123 = NoisemakerHash.pcg3d(1, 2, 3)
+        #expect(pcg123.0 == 4_204_755_366 && pcg123.1 == 1_223_881_804 && pcg123.2 == 1_500_469_937)
+        #expect(NoisemakerHash.randU32(seed: 42, index: 99) == 2_495_159_676)
+        #expect(NoisemakerHash.cellHash2(x: -1, y: 0, seed: 0) == NoisemakerHash.hashUVec3(UInt32(bitPattern: -1), 0, 0))
+    }
+
+    @Test func f1WgslIncludePreprocessorExpandsAndFailsClosed() throws {
+        let source = """
+        // #include "shared/missing.wgsl"
+        /* #include "shared/missing.wgsl" */
+        #include "shared/hash.wgsl"
+        @fragment
+        fn main() -> @location(0) vec4<f32> {
+            return vec4<f32>(nm_hash_to_unorm(nm_hash_u32(42u)), 0.0, 0.0, 1.0);
+        }
+        """
+        let expanded = try ShaderPreprocessor.preprocessWGSL(source)
+        #expect(expanded.contains("fn nm_hash_u32("))
+        #expect(expanded.contains("fn nm_pcg3d("))
+        #expect(!expanded.contains(#"#include "shared/hash.wgsl""#))
+
+        // Missing include fails closed.
+        expectThrows(try ShaderPreprocessor.preprocessWGSL(#"#include "shared/nope.wgsl""#))
+        // Language mismatch fails closed.
+        expectThrows(try ShaderPreprocessor.preprocessWGSL(#"#include "shared/hash.glsl""#))
+        // Trailing comment on #include line fails closed.
+        expectThrows(try ShaderPreprocessor.preprocessWGSL(#"#include "shared/hash.wgsl" // comment"#))
+        // Path traversal fails closed.
+        expectThrows(try ShaderPreprocessor.preprocessWGSL(#"#include "../shared/hash.wgsl""#))
+        // Cyclic include fails closed.
+        let cyclic = [
+            "shared/a.wgsl": "#include \"shared/b.wgsl\"\n",
+            "shared/b.wgsl": "#include \"shared/a.wgsl\"\n",
+        ]
+        expectThrows(try ShaderPreprocessor.preprocessWGSL("#include \"shared/a.wgsl\"\n", includes: cyclic))
+        // Forbidden enable/requires inside included file fails closed.
+        let forbidden = ["shared/bad.wgsl": "enable f16;\n"]
+        expectThrows(try ShaderPreprocessor.preprocessWGSL("#include \"shared/bad.wgsl\"\n", includes: forbidden))
+
+        // Compiler expands #include on registered portable WGSL effect into resolvedWGSL.
+        var registry = try EffectRegistry.bundled()
+        let def = #"{"format":"noisemaker-portable-effect","version":2,"name":"Hash Probe","namespace":"user","func":"hashProbe","includes":["shared/hash.wgsl"],"passes":[{"program":"main","outputs":{"color":"outputTex"}}]}"#
+        try registry.registerPortable(definitionJSON: Data(def.utf8), shaderSources: ["main": source])
+        let graph = try NoisemakerCompiler(registry: registry).compile(source: "search user\nhashProbe().write(o0)\nrender(o0)\n")
+        let resolved = try #require(graph.programs["node_0_main"]?.resolvedWGSL)
+        #expect(resolved.contains("fn nm_hash_u32("))
+        #expect(!resolved.contains(#"#include "shared/hash.wgsl""#))
+    }
+
+    // MARK: - Discrete integer rounding, 2^24 refusal, +0 canonicalization
+
+    @Test func f11DiscreteIntMathRoundAndBounds() {
+        #expect(DiscreteInt.jsMathRound(2.5) == 3.0)
+        #expect(DiscreteInt.jsMathRound(-2.5) == -2.0)
+        #expect(DiscreteInt.jsMathRound(0.49999999999999994) == 0.0)
+        #expect(DiscreteInt.jsMathRound(-0.5) == 0.0)
+        #expect(DiscreteInt.jsMathRound(-0.5).sign == .plus)
+        #expect(DiscreteInt.jsMathRound(-0.0).sign == .plus)
+        #expect(DiscreteInt.jsMathRound(-0.5000000000000001) == -1.0)
+        #expect(DiscreteInt.jsMathRound(4_503_599_627_370_495.5) == 4_503_599_627_370_496.0)
+
+        // Round before clamp.
+        let okNoClamp = DiscreteInt.coerce(8.4, min: 1, max: 8)
+        #expect(okNoClamp.ok && okNoClamp.value == 8.0 && !okNoClamp.outOfRange)
+        let okClamp = DiscreteInt.coerce(8.5, min: 1, max: 8)
+        #expect(okClamp.ok && okClamp.rounded == 9.0 && okClamp.value == 8.0 && okClamp.outOfRange)
+        let negHalf = DiscreteInt.coerce(-0.5, min: -10, max: 10)
+        #expect(negHalf.ok && negHalf.value == 0.0 && negHalf.value.sign == .plus)
+
+        // Refusal at |round(x)| >= 2^24 and non-finite.
+        for bad in [Double.nan, .infinity, -.infinity, 16_777_216.0, -16_777_216.0, 16_777_215.5, -16_777_216.5] {
+            #expect(!DiscreteInt.coerce(bad).ok, "must refuse \(bad)")
+        }
+        #expect(DiscreteInt.coerce(16_777_215.0).ok)
+        #expect(DiscreteInt.coerce(-16_777_215.0).ok)
+        #expect(DiscreteInt.coerce(-16_777_215.5).ok)
+        #expect(DiscreteInt.coerce(-16_777_215.5).value == -16_777_215.0)
+    }
+
+    @Test func f11ValidatorAndParameterUpdatesEnforceDiscreteInt() throws {
+        let registry = try EffectRegistry.bundled()
+
+        func validate(_ source: String) throws -> ParserValue {
+            try NoisemakerValidator.validate(NoisemakerParser.parse(source), registry: registry)
+        }
+        func firstArg(_ validated: ParserValue, _ name: String) throws -> ParserValue {
+            let step = try #require(validated.field("plans")?.elements?.first?.field("chain")?.elements?.first)
+            return try #require(step.field("args")?.field(name))
+        }
+        func diags(_ validated: ParserValue) -> [(code: String, severity: String)] {
+            (validated.field("diagnostics")?.elements ?? []).map {
+                ($0.field("code")?.string ?? "", $0.field("severity")?.string ?? "")
+            }
+        }
+
+        // Half toward +infinity and +0 canonicalization.
+        let rPos = try validate("search synth\nnoise(octaves: 2.5, speed: -2.5).write(o0)\nrender(o0)\n")
+        #expect(try firstArg(rPos, "octaves") == .number(3))
+        #expect(try firstArg(rPos, "speed") == .number(-2))
+        #expect(diags(rPos).isEmpty)
+
+        let rNegZero = try validate("search synth\nnoise(speed: -0.5).write(o0)\nrender(o0)\n")
+        let speedVal = try #require(try firstArg(rNegZero, "speed").number)
+        #expect(speedVal == 0.0 && speedVal.sign == .plus)
+        #expect(try firstArg(rNegZero, "speed") == .number(0.0))
+
+        // Round BEFORE clamp: 8.4 -> 8 (no warning), 8.5 -> 9 -> clamped to 8 (S002 warning).
+        let r84 = try validate("search synth\nnoise(octaves: 8.4).write(o0)\nrender(o0)\n")
+        #expect(try firstArg(r84, "octaves") == .number(8))
+        #expect(diags(r84).isEmpty)
+
+        let r85 = try validate("search synth\nnoise(octaves: 8.5).write(o0)\nrender(o0)\n")
+        #expect(try firstArg(r85, "octaves") == .number(8))
+        #expect(diags(r85).first?.code == "S002")
+
+        // S016 refusal for >= 2^24 and non-finite.
+        for badSource in [
+            "search synth\nnoise(octaves: 16777216).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(speed: -16777216).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(octaves: 16777215.5).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(octaves: 1 / 0).write(o0)\nrender(o0)\n",
+            "search synth\nnoise(octaves: 0 / 0).write(o0)\nrender(o0)\n",
+        ] {
+            let v = try validate(badSource)
+            #expect(diags(v).contains(where: { $0.code == "S016" && $0.severity == "error" }),
+                    "expected S016 for \(badSource)")
+        }
+
+        // ParameterUpdates refuses >= 2^24, rounds half-toward-+inf, canonicalizes +0.
+        let graph = try NoisemakerCompiler(registry: registry).compile(source: "search synth\nnoise().write(o0)\nrender(o0)\n")
+        expectThrows(try graph.updatedParameter(stepIndex: 0, name: "speed", value: .number(16_777_216), registry: registry))
+        expectThrows(try graph.updatedParameter(stepIndex: 0, name: "speed", value: .number(16_777_215.5), registry: registry))
+        let updatedNegHalf = try graph.updatedParameter(stepIndex: 0, name: "speed", value: .number(-0.5), registry: registry)
+        let speedUniform = try #require(updatedNegHalf.passes.first?.raw.field("uniforms")?.field("speed")?.numberValue)
+        #expect(speedUniform == 0.0 && speedUniform.sign == .plus)
+        let updatedNearHalf = try graph.updatedParameter(stepIndex: 0, name: "speed", value: .number(0.49999999999999994), registry: registry)
+        let nearHalfUniform = try #require(updatedNearHalf.passes.first?.raw.field("uniforms")?.field("speed")?.numberValue)
+        #expect(nearHalfUniform == 0.0 && nearHalfUniform.sign == .plus)
+
+        // AutomationEvaluator canonicalizes integer zero to +0 and uses exact JS Math.round.
+        let osc = GraphValue.object([
+            GraphField(name: "type", value: .string("Oscillator")),
+            GraphField(name: "oscType", value: .number(0)),
+            GraphField(name: "min", value: .number(0)),
+            GraphField(name: "max", value: .number(1)),
+            GraphField(name: "speed", value: .number(1)),
+            GraphField(name: "offset", value: .number(0)),
+            GraphField(name: "seed", value: .number(1)),
+        ])
+        let intSpec = GraphValue.object([
+            GraphField(name: "type", value: .string("int")),
+            GraphField(name: "min", value: .number(-0.5)),
+            GraphField(name: "max", value: .number(0.5)),
+        ])
+        let resolved = AutomationEvaluator.resolve(osc, time: 0.0, parameterSpec: intSpec)
+        let autoNum = try #require(resolved.numberValue)
+        #expect(autoNum == 0.0 && autoNum.sign == .plus)
+    }
+
+    // MARK: - shaders pragma at all 3 precisions
+
+    @Test func f9ShadersPragmaThreePrecisionsAndErrors() throws {
+        let registry = try EffectRegistry.bundled()
+        for precision in ["1", "1.0", "1.0.353"] {
+            let source = "search synth\nshaders \(precision)\nnoise().write(o0)\nrender(o0)\n"
+            let ast = try NoisemakerParser.parse(source)
+            #expect(ast.field("shaders")?.field("value")?.string == precision)
+            let validated = try NoisemakerValidator.validate(ast, registry: registry)
+            #expect(validated.field("shaders")?.field("value")?.string == precision)
+            // Under shaders 1*, inline starters are refused with S005.
+            let inlineLegacy = "search synth\nshaders \(precision)\nnoise().noise().write(o0)\nrender(o0)\n"
+            let vLegacy = try NoisemakerValidator.validate(NoisemakerParser.parse(inlineLegacy), registry: registry)
+            let codes = (vLegacy.field("diagnostics")?.elements ?? []).compactMap { $0.field("code")?.string }
+            #expect(codes.contains("S005"), "shaders \(precision) must reject inline starter with S005")
+        }
+
+        // P014 errors: before search, duplicate, after statement, non-1.x, leading zeros, whitespace gap, trailing token.
+        let invalid = [
+            "shaders 1\nsearch synth\nnoise().write(o0)\nrender(o0)\n",
+            "search synth\nshaders 1\nshaders 1.0\nnoise().write(o0)\nrender(o0)\n",
+            "search synth\nnoise().write(o0)\nshaders 1\nrender(o0)\n",
+            "search synth\nshaders 2\nnoise().write(o0)\nrender(o0)\n",
+            "search synth\nshaders 1.01\nnoise().write(o0)\nrender(o0)\n",
+            "search synth\nshaders 1.0 .353\nnoise().write(o0)\nrender(o0)\n",
+            "search synth\nshaders 1 extra\nnoise().write(o0)\nrender(o0)\n",
+        ]
+        for source in invalid {
+            expectThrows(try NoisemakerParser.parse(source)) { error in
+                let parserError = error as? ParserError
+                #expect(parserError?.diagnostic.code == "P014", "expected P014 for \(source), got \(error)")
+            }
+        }
+    }
+
+    // MARK: - _id:, state isolation, cooperatingGroups, inline starters
+
+    @Test func f12PrivateGlobalIsolationAndCooperatingGroupsAndElementIds() throws {
+        var registry = try EffectRegistry.bundled()
+        let shader = "@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }"
+
+        // Two unrelated effects that both declare global_ca_state (2D CA and 3D CA analogy):
+        // must NEVER share state by name match alone on 2.x.
+        let ca2d = #"{"format":"noisemaker-portable-effect","version":2,"name":"CA 2D","namespace":"user","func":"caTwoD","starter":true,"textures":{"global_ca_state":{"width":"screen","height":"screen","format":"rgba16f","persistent":true}},"passes":[{"program":"main","inputs":{"stateTex":"global_ca_state"},"outputs":{"color":"global_ca_state"}},{"program":"main","inputs":{"stateTex":"global_ca_state"},"outputs":{"color":"outputTex"}}]}"#
+        let ca3d = #"{"format":"noisemaker-portable-effect","version":2,"name":"CA 3D","namespace":"user","func":"caThreeD","starter":false,"textures":{"global_ca_state":{"width":"screen","height":"screen","format":"rgba16f","persistent":true}},"passes":[{"program":"main","inputs":{"inputTex":"inputTex","stateTex":"global_ca_state"},"outputs":{"color":"global_ca_state"}},{"program":"main","inputs":{"stateTex":"global_ca_state"},"outputs":{"color":"outputTex"}}]}"#
+        try registry.registerPortable(definitionJSON: Data(ca2d.utf8), shaderSources: ["main": shader])
+        try registry.registerPortable(definitionJSON: Data(ca3d.utf8), shaderSources: ["main": shader])
+
+        let compiler = NoisemakerCompiler(registry: registry)
+        let isolated = try compiler.compile(source: "search user\ncaTwoD().caThreeD().write(o0)\nrender(o0)\n")
+        let ca2dTex = try #require(isolated.passes[0].raw.field("outputs")?.field("color")?.stringValue)
+        let ca3dTex = try #require(isolated.passes[2].raw.field("outputs")?.field("color")?.stringValue)
+        #expect(ca2dTex != ca3dTex, "unrelated effects must not share global_ca_state by name match alone")
+
+        // Declared cooperatingGroups DO share state, keyed under owner _id: when present.
+        let writerDef = #"{"format":"noisemaker-portable-effect","version":2,"name":"Loop Begin Probe","namespace":"user","func":"coopWriter","starter":true,"cooperatingGroups":[{"group":"feedbackLoop","role":"owner","resources":{"global_loop_state":"read-write"}}],"textures":{"global_loop_state":{"width":"screen","height":"screen","format":"rgba16f","persistent":true}},"passes":[{"program":"main","outputs":{"color":"global_loop_state"}},{"program":"main","inputs":{"src":"global_loop_state"},"outputs":{"color":"outputTex"}}]}"#
+        let readerDef = #"{"format":"noisemaker-portable-effect","version":2,"name":"Loop End Probe","namespace":"user","func":"coopReader","starter":false,"cooperatingGroups":[{"group":"feedbackLoop","role":"reader","resources":{"global_loop_state":"read"}}],"passes":[{"program":"main","inputs":{"inputTex":"inputTex","loopTex":"global_loop_state"},"outputs":{"color":"outputTex"}}]}"#
+        try registry.registerPortable(definitionJSON: Data(writerDef.utf8), shaderSources: ["main": shader])
+        try registry.registerPortable(definitionJSON: Data(readerDef.utf8), shaderSources: ["main": shader])
+
+        let compilerWithCoop = NoisemakerCompiler(registry: registry)
+        let shared = try compilerWithCoop.compile(source: "search user\ncoopWriter(_id: mainLoop).coopReader().write(o0)\nrender(o0)\n")
+        let writerOut = try #require(shared.passes[0].raw.field("outputs")?.field("color")?.stringValue)
+        let readerIn = try #require(shared.passes[2].raw.field("inputs")?.field("loopTex")?.stringValue)
+        #expect(writerOut == "global_loop_state_id_mainLoop@user.coopWriter")
+        #expect(readerIn == writerOut)
+
+        // _id: validation: invalid id -> S010, duplicate id -> second gets S010 and keeps positional key.
+        let badId = try NoisemakerValidator.validate(
+            NoisemakerParser.parse("search user\ncaTwoD(_id: 123).write(o0)\nrender(o0)\n"),
+            registry: registry
+        )
+        #expect((badId.field("diagnostics")?.elements ?? []).contains { $0.field("code")?.string == "S010" })
+
+        let dupId = try NoisemakerValidator.validate(
+            NoisemakerParser.parse("search user\ncaTwoD(_id: same).write(o0)\ncaTwoD(_id: same).write(o1)\nrender(o1)\n"),
+            registry: registry
+        )
+        let dupCodes = (dupId.field("diagnostics")?.elements ?? []).compactMap { $0.field("code")?.string }
+        #expect(dupCodes == ["S010"])
+        let secondStep = try #require(dupId.field("plans")?.elements?[1].field("chain")?.elements?.first)
+        #expect(secondStep.field("idDuplicate")?.bool == true)
+
+        // SurfaceManager recognizes _id_ state surfaces, and TextureCapabilities clamps volumeSize_id_*.
+        var manager = try SurfaceManager(surfaces: ["xyz_id_p@render.pointsEmit", "o0"])
+        manager.beginFrame()
+        try manager.advance(outputs: ["global_xyz_id_p@render.pointsEmit"], repeated: false)
+        try manager.finishFrame()
+        manager.beginFrame()
+        #expect(try manager.readTarget("global_xyz_id_p@render.pointsEmit") == "global_xyz_id_p@render.pointsEmit_write")
+
+        let volGraph = try compiler.compile(source: "search synth3d, render\nnoise3d(_id: volA, volumeSize: 64, octaves: 1, speed: 0).render3d().write(o0)\nrender(o0)\n")
+        let volUniformKey = volGraph.passes.first?.raw.field("scopedParams")?.field("volumeSize")?.stringValue
+        #expect(volUniformKey == "volumeSize_id_volA@synth3d.noise3d")
+        let clamped = try volGraph.clampingVolumeSizes(maximumTextureDimension2D: 256, registry: registry)
+        #expect(clamped.dimensionParameters["volumeSize_id_volA@synth3d.noise3d"] == 16)
+    }
+
+    @Test func f12InlineStarterBindsFirstUnsetInputAndPreservesAuthored() throws {
+        var registry = try EffectRegistry.bundled()
+        let shader = "@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }"
+        let starterDef = #"{"format":"noisemaker-portable-effect","version":2,"name":"Seeded Starter","namespace":"user","func":"seededStarter","starter":true,"globals":{"firstTex":{"type":"surface","default":"none"},"secondTex":{"type":"surface","default":"none"}},"passes":[{"program":"main","inputs":{"a":"firstTex","b":"secondTex"},"outputs":{"color":"outputTex"}}]}"#
+        try registry.registerPortable(definitionJSON: Data(starterDef.utf8), shaderSources: ["main": shader])
+        let compiler = NoisemakerCompiler(registry: registry)
+
+        // Inline starter fills first unset surface input in definition order (firstTex).
+        let bound = try compiler.compile(source: "search synth, user\nnoise(seed: 1).seededStarter().write(o0)\nrender(o0)\n")
+        let starterPass = try #require(bound.passes.first { $0.raw.field("effectKey")?.stringValue == "user.seededStarter" })
+        let noiseOut = try #require(bound.passes.first { $0.raw.field("effectKey")?.stringValue == "synth.noise" }?.raw.field("outputs")?.objectFields?.first?.value.stringValue)
+        #expect(starterPass.raw.field("inputs")?.field("a")?.stringValue == noiseOut)
+        #expect(starterPass.raw.field("inputs")?.field("b")?.stringValue == "none")
+
+        // When firstTex is explicitly authored, it is never replaced and upstream fills secondTex!
+        let preserved = try compiler.compile(source: "search synth, user\nsolid().write(o1)\nnoise(seed: 1).seededStarter(firstTex: read(o1)).write(o0)\nrender(o0)\n")
+        let starterPreserved = try #require(preserved.passes.first { $0.raw.field("effectKey")?.stringValue == "user.seededStarter" })
+        let noiseOut2 = try #require(preserved.passes.first { $0.raw.field("effectKey")?.stringValue == "synth.noise" }?.raw.field("outputs")?.objectFields?.first?.value.stringValue)
+        #expect(starterPreserved.raw.field("inputs")?.field("a")?.stringValue == "global_o1")
+        #expect(starterPreserved.raw.field("inputs")?.field("b")?.stringValue == noiseOut2)
+
+        // Inline starter with no surface input compiles on 2.x and replaces chain image.
+        let replaced = try compiler.compile(source: "search synth\nsolid().noise(seed: 1).write(o0)\nrender(o0)\n")
+        #expect(replaced.passes.compactMap { $0.raw.field("effectKey")?.stringValue }.last == "synth.noise")
+    }
+
+    // MARK: - Portable v2 format admission & definition fields
+
+    @Test func portableV2FormatAdmissionAndDefinitionFields() throws {
+        let shader = ["main": "@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }"]
+        let v2Def = #"{"format":"noisemaker-portable-effect","version":2,"name":"V2 Probe","namespace":"user","func":"v2Probe","starter":true,"tiling":"tileable","tilingReason":"periodic lattice","samplingRadius":2,"loopLevel":"exact","inheritsSeed":true,"cooperatingGroups":[],"globals":{"mode":{"type":"int","default":0,"displayOrder":["a","b"],"choices":{"a":0,"b":1}},"tex":{"type":"surface","category":"input","default":"none","unset":"black"}},"passes":{"main":{"program":"main","inputs":{},"outputs":{"color":"outputTex"}}}}"#
+        var registry = try EffectRegistry.bundled()
+        try registry.registerPortable(definitionJSON: Data(v2Def.utf8), shaderSources: shader)
+        #expect(registry.effect(key: "user.v2Probe") != nil)
+
+        // Unsupported format/version fail closed.
+        let rejectedDefs = [
+            #"{"format":"wrong-format","version":2,"name":"Bad","namespace":"user","func":"badFmt","passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":3,"name":"Bad","namespace":"user","func":"badV3","passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":0,"name":"Bad","namespace":"user","func":"badV0","passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":"2","name":"Bad","namespace":"user","func":"badVStr","passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2.5,"name":"Bad","namespace":"user","func":"badVFloat","passes":[{"program":"main"}]}"#,
+        ]
+        for bad in rejectedDefs {
+            var fresh = try EffectRegistry.bundled()
+            expectThrows(try fresh.registerPortable(definitionJSON: Data(bad.utf8), shaderSources: shader)) { error in
+                #expect(error is CatalogError, "expected CatalogError for \(bad)")
+            }
+        }
+    }
+}

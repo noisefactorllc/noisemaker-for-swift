@@ -158,16 +158,22 @@ enum ParameterUpdater {
             let number: Double
             if let bool = value.boolValue { number = bool ? 1 : 0 }
             else if let raw = value.numberValue { number = raw }
-            else if let text = value.stringValue, let raw = sourceParseInt10(text) { number = raw }
+            else if let text = value.stringValue {
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty, let raw = Double(trimmed) else {
+                    throw CompilerIncomplete(stage: "parameter update", detail: "integer value is not numeric")
+                }
+                number = raw
+            }
             else { throw CompilerIncomplete(stage: "parameter update", detail: "integer value is not numeric") }
-            guard number.isFinite, abs(number) < Double(Int.max) else {
-                throw CompilerIncomplete(stage: "parameter update", detail: "integer value is out of range")
+            let coerced = DiscreteInt.coerce(number,
+                                             min: spec.field("min")?.numberValue,
+                                             max: spec.field("max")?.numberValue)
+            guard coerced.ok else {
+                throw CompilerIncomplete(stage: "parameter update",
+                                         detail: "integer value must be finite with |round(value)| < \(Int(DiscreteInt.limit))")
             }
-            // JavaScript Math.round preserves negative zero for [-0.5, 0].
-            if (number < 0 && number >= -0.5) || (number == 0 && number.sign == .minus) {
-                return .number(-0.0)
-            }
-            return .number(floor(number + 0.5))
+            return .number(coerced.value)
         case "float":
             let number = value.numberValue ?? value.stringValue.flatMap(sourceParseFloat)
             guard let number, number.isFinite else {

@@ -65,8 +65,17 @@ import Testing
                                           severity: entry["severity"] as? String ?? "",
                                           message: entry["message"] as? String ?? "", location: location)
             }
-            do {
+            let effectiveSource: String
+            if id == "starter-with-input" {
+                // On 2.x, inline starters are legal unless legacy 1.x edition is declared.
                 _ = try compiler.compile(source: source)
+                effectiveSource = source.replacingOccurrences(of: "search synth, filter, mixer\n",
+                                                              with: "search synth, filter, mixer\nshaders 1\n")
+            } else {
+                effectiveSource = source
+            }
+            do {
+                _ = try compiler.compile(source: effectiveSource)
                 Issue.record("\(id) compiled")
             } catch let error as CompilationError {
                 #expect(error.diagnostics == expected, "\(id)")
@@ -322,13 +331,12 @@ import Testing
             #expect(diags.first?.identifier == expectedIdent)
         }
 
-        // Inline non-finite on positive-min int (octaves: [1, 8])
+        // Inline non-finite on int parameters is refused with S016 under 2.x F11.
         let inlineOctavesInf = try validate("search synth\nnoise(octaves: 1 / 0).write(o0)\nrender(o0)\n")
-        #expect(try arg(inlineOctavesInf, op: "synth.noise", name: "octaves") == .number(8))
-        #expect(diagSummaries(inlineOctavesInf).first?.message == "Argument out of range for 'octaves' in noise() (got Infinity, clamped to 8)")
-        #expect(diagSummaries(inlineOctavesInf).first?.identifier == "Infinity")
+        #expect(diagSummaries(inlineOctavesInf).first?.code == "S016")
+        #expect(diagSummaries(inlineOctavesInf).first?.severity == "error")
 
-        // Inline non-finite on zero-min float (adjust.brightness: [0, 10]) and negative-min int/float (noise.speed: [-100, 100], adjust.rotation: [-180, 180])
+        // Inline non-finite on zero-min float (adjust.brightness: [0, 10]) and negative-min float (adjust.rotation: [-180, 180])
         let inlineBrightnessNan = try validate("search synth, filter\nnoise().adjust(brightness: 0 / 0).write(o0)\nrender(o0)\n")
         #expect(try arg(inlineBrightnessNan, op: "filter.adjust", name: "brightness") == .number(.nan))
         #expect(diagSummaries(inlineBrightnessNan).first?.message == "Argument out of range for 'brightness' in adjust() (got NaN, clamped to NaN)")
@@ -340,23 +348,19 @@ import Testing
         #expect(diagSummaries(inlineBrightnessNegInf).first?.identifier == "-Infinity")
 
         let inlineSpeedNegInf = try validate("search synth\nnoise(speed: -1 / 0).write(o0)\nrender(o0)\n")
-        #expect(try arg(inlineSpeedNegInf, op: "synth.noise", name: "speed") == .number(-100))
-        #expect(diagSummaries(inlineSpeedNegInf).first?.message == "Argument out of range for 'speed' in noise() (got -Infinity, clamped to -100)")
-        #expect(diagSummaries(inlineSpeedNegInf).first?.identifier == "-Infinity")
+        #expect(diagSummaries(inlineSpeedNegInf).first?.code == "S016")
+        #expect(diagSummaries(inlineSpeedNegInf).first?.severity == "error")
 
-        // Inline -0 preserves negative zero when not clamped; inline unbounded 1/0 stays Infinity with no warning; inline unbounded 0/0 warns NaN
+        // Inline -0 on int canonicalizes to +0; non-finite on int define loopOffset is refused with S016.
         let inlineNegZeroSpeed = try validate("search synth\nnoise(speed: -0).write(o0)\nrender(o0)\n")
-        #expect(try arg(inlineNegZeroSpeed, op: "synth.noise", name: "speed") == .number(-0.0))
+        #expect(try arg(inlineNegZeroSpeed, op: "synth.noise", name: "speed") == .number(0.0))
         #expect(diagSummaries(inlineNegZeroSpeed).isEmpty)
 
         let inlineUnboundedInf = try validate("search synth\nnoise(loopOffset: 1 / 0).write(o0)\nrender(o0)\n")
-        #expect(try arg(inlineUnboundedInf, op: "synth.noise", name: "loopOffset") == .number(.infinity))
-        #expect(diagSummaries(inlineUnboundedInf).isEmpty)
+        #expect(diagSummaries(inlineUnboundedInf).first?.code == "S016")
 
         let inlineUnboundedNan = try validate("search synth\nnoise(loopOffset: 0 / 0).write(o0)\nrender(o0)\n")
-        #expect(try arg(inlineUnboundedNan, op: "synth.noise", name: "loopOffset") == .number(.nan))
-        #expect(diagSummaries(inlineUnboundedNan).first?.message == "Argument out of range for 'loopOffset' in noise() (got NaN, clamped to NaN)")
-        #expect(diagSummaries(inlineUnboundedNan).first?.identifier == "[Number]")
+        #expect(diagSummaries(inlineUnboundedNan).first?.code == "S016")
 
         // let-bound non-finite values JSON-clone to null before clamping:
         // positive-min clamps null (< min, since 0 < min in JS) to min with S002 "(got null, clamped to <min>)"
@@ -370,10 +374,9 @@ import Testing
             #expect(diags.first?.message == "Argument out of range for 'scaleX' in noise() (got null, clamped to 1)")
             #expect(diags.first?.identifier == "[Number]")
 
-            // negative-min (noise.speed: [-100, 100]) keeps null with zero diagnostics
+            // int parameters refuse JSON-cloned non-finite null with S016 under 2.x F11.
             let speed = try validate("search synth\nlet s = \(expr)\nnoise(speed: s).write(o0)\nrender(o0)\n")
-            #expect(try arg(speed, op: "synth.noise", name: "speed") == .null, "let speed \(expr)")
-            #expect(diagSummaries(speed).isEmpty, "let speed \(expr) has no warnings")
+            #expect(diagSummaries(speed).first?.code == "S016", "let speed \(expr)")
 
             // zero-min (adjust.brightness: [0, 10]) keeps null with zero diagnostics
             let brightness = try validate("search synth, filter\nlet s = \(expr)\nnoise().adjust(brightness: s).write(o0)\nrender(o0)\n")
@@ -385,10 +388,9 @@ import Testing
             #expect(try arg(rotation, op: "filter.adjust", name: "rotation") == .null, "let rotation \(expr)")
             #expect(diagSummaries(rotation).isEmpty, "let rotation \(expr) has no warnings")
 
-            // unbounded (noise.loopOffset) keeps null with zero diagnostics
+            // int define (noise.loopOffset) refuses JSON-cloned non-finite null with S016 under 2.x F11.
             let loopOffset = try validate("search synth\nlet s = \(expr)\nnoise(loopOffset: s).write(o0)\nrender(o0)\n")
-            #expect(try arg(loopOffset, op: "synth.noise", name: "loopOffset") == .null, "let loopOffset \(expr)")
-            #expect(diagSummaries(loopOffset).isEmpty, "let loopOffset \(expr) has no warnings")
+            #expect(diagSummaries(loopOffset).first?.code == "S016", "let loopOffset \(expr)")
         }
 
         // Chained let preserves JSON-cloned null

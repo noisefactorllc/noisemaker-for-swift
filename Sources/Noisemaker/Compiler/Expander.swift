@@ -33,10 +33,15 @@ public enum NoisemakerExpander {
         var mediaStepIds: Set<String> = []
         var lastWrittenSurface: String? = nil
         var errors: [String] = []
+        var legacy1x: Bool = false
 
         mutating func expand(_ compilation: GraphValue) throws -> GraphValue {
             guard let plans = compilation.field("plans")?.arrayValue else {
                 throw CompilerIncomplete(stage: "expander", detail: "missing validated plans")
+            }
+            if let version = compilation.field("shaders")?.field("value")?.stringValue,
+               version.range(of: #"^1(?:\.(?:0|[1-9][0-9]*)){0,2}$"#, options: .regularExpression) != nil {
+                legacy1x = true
             }
             for (planIndex, plan) in plans.enumerated() {
                 try expandPlan(plan, index: planIndex)
@@ -72,6 +77,7 @@ public enum NoisemakerExpander {
             let writeName = write?.field("name")?.stringValue
             let writeKind = write?.field("kind")?.stringValue
             let volumeSizeParam = "volumeSize_chain_\(index)"
+            var currentVolumeSizeParam = volumeSizeParam
             var currentInput: String? = nil
             var currentInput3d: String? = nil
             var currentInputGeo: String? = nil
@@ -81,10 +87,14 @@ public enum NoisemakerExpander {
             var particleID: String? = nil
             var lastInlineWrite: String? = nil
             var pipelineUniforms = OrderedObject()
-            // Private-state scoping of the chain: a global_ texture that only one
-            // effect names and that effect writes is that effect's private state.
-            let globalTextureUsers = collectGlobalTextureUsers(steps: steps)
+            let chainScope = "chain_\(index)"
+            let chainCooperatingGroups = legacy1x ? [:] : collectChainCooperatingGroups(steps: steps, chainScope: chainScope)
+            // Private-state scoping of the chain: under legacy 1.x, a global_ texture
+            // that only one effect names is private; under 2.x, sharing requires declared
+            // cooperatingGroups or a particle pipeline.
+            let globalTextureUsers = legacy1x ? collectGlobalTextureUsers(steps: steps) : [:]
             var seenEffects: Set<String> = []
+            var seenPrivateGlobals: [String: String] = [:]
             var sizeParamOwners: [String: String] = [:]
             for (stepIndex, step) in steps.enumerated() {
                 guard let op = step.field("op")?.stringValue,
@@ -213,16 +223,20 @@ public enum NoisemakerExpander {
                     throw CompilerIncomplete(stage: "expander", detail: "missing effect \(op)")
                 }
                 let definition = effect.definition
-                let scope = "chain_\(index)"
-                if let particle = definition.field("textures")?.field("global_xyz"), !particle.isUndefined {
-                    particleID = nodeID
+                let scope = chainScope
+                let stateKey = elementStateKey(step: step, op: op)
+                let isInlineStarter = !legacy1x && step.field("inlineStarter")?.boolValue == true
+                let createsParticleTextures = definition.field("textures")?.field("global_xyz")
+                    .map { !$0.isUndefined } ?? false
+                if createsParticleTextures {
+                    particleID = stateKey ?? nodeID
                     currentInputXyz = nil
                     currentInputVel = nil
                     currentInputRgba = nil
                 }
                 // Preserve legacy IDs for the first instance. Repeated private state
-                // gets a node suffix; cooperating effects retain the shared chain scope.
-                let instanceScope = seenEffects.contains(effect.key) ? "\(scope)_\(nodeID)" : scope
+                // gets a node suffix; cooperating effects retain the shared group scope.
+                let instanceScope = stateKey ?? (seenEffects.contains(effect.key) ? "\(scope)_\(nodeID)" : scope)
                 seenEffects.insert(effect.key)
                 var ownedTextures = Set((definition.field("textures")?.objectFields ?? []).map(\.name))
                 ownedTextures.formUnion((definition.field("textures3d")?.objectFields ?? []).map(\.name))
@@ -231,11 +245,70 @@ public enum NoisemakerExpander {
                         if let value = output.value.stringValue { ownedTextures.insert(value) }
                     }
                 }
-                // Read-only globals can be external uploads, whose bindings retain chain IDs.
+                var privateGlobalScopes: [String: String] = [:]
+                if !legacy1x {
+                    for texName in ownedTextures where texName.hasPrefix("global_") {
+                        if isParticleTexture(texName) { continue }
+                        if cooperatingGroupResource(effect: effect, texName: texName) != nil { continue }
+                        if let stateKey {
+                            privateGlobalScopes[texName] = stateKey
+                        } else if let owner = seenPrivateGlobals[texName], owner != nodeID {
+                            privateGlobalScopes[texName] = "\(scope)_\(nodeID)"
+                        } else {
+                            seenPrivateGlobals[texName] = nodeID
+                            privateGlobalScopes[texName] = scope
+                        }
+                    }
+                }
+                var inlineBoundInputs: [String: String] = [:]
+                var inlineBoundVolume = false
+                var inlineBoundGeo = false
+                if isInlineStarter, let from = step.field("from")?.numberValue,
+                   let fromInt = Int(exactly: from), fromInt >= 0 {
+                    let prevNodeId = "node_\(fromInt)"
+                    let upstream2d = textureMap["\(prevNodeId)_out"] ?? currentInput
+                    let upstream3d = textureMap["\(prevNodeId)_out3d"] ?? currentInput3d
+                    let upstreamGeo = textureMap["\(prevNodeId)_outGeo"] ?? currentInputGeo
+                    let authoredSet = Set((step.field("authoredInputs")?.arrayValue ?? []).compactMap(\.stringValue))
+                    var bound2d = false
+                    for global in definition.field("globals")?.objectFields ?? [] {
+                        if authoredSet.contains(global.name) { continue }
+                        let globalType = global.value.field("type")?.stringValue
+                        if globalType == "surface", !bound2d, let upstream2d {
+                            inlineBoundInputs[global.name] = upstream2d
+                            bound2d = true
+                        } else if globalType == "volume", !inlineBoundVolume, let upstream3d {
+                            inlineBoundInputs[global.name] = upstream3d
+                            inlineBoundVolume = true
+                        } else if globalType == "geometry", !inlineBoundGeo, let upstreamGeo {
+                            inlineBoundInputs[global.name] = upstreamGeo
+                            inlineBoundGeo = true
+                        }
+                    }
+                }
+                let declaresVolumeSize = definition.field("globals")?.field("volumeSize") != nil
+                let inheritsVolumeSize = currentInput3d != nil && !isInlineStarter && pipelineUniforms["volumeSize"] != nil
+                let ownsVolumeSize = declaresVolumeSize && !inheritsVolumeSize
+                var stepVolumeSizeParam = currentVolumeSizeParam
+                if ownsVolumeSize {
+                    if let stateKey {
+                        stepVolumeSizeParam = "volumeSize_\(stateKey)"
+                    } else {
+                        stepVolumeSizeParam = claimSizeParam(volumeSizeParam, isPrivate: true,
+                                                             nodeID: nodeID, sizeParamOwners: &sizeParamOwners)
+                    }
+                    currentVolumeSizeParam = stepVolumeSizeParam
+                }
                 let context = ScopeContext(chainScope: scope, instanceScope: instanceScope,
                                            ownedTextures: ownedTextures,
                                            globalTextureUsers: globalTextureUsers,
-                                           particleID: particleID, nodeID: nodeID)
+                                           particleID: particleID, nodeID: nodeID,
+                                           stateKey: stateKey,
+                                           legacy1x: legacy1x,
+                                           effect: effect,
+                                           chainCooperatingGroups: chainCooperatingGroups,
+                                           privateGlobalScopes: privateGlobalScopes,
+                                           volumeSizeParam: stepVolumeSizeParam)
                 let defines = try compileDefines(definition: definition, arguments: arguments)
                 let suffix = try defineSuffix(defines)
                 try collectPrograms(definition: definition, nodeID: nodeID, suffix: suffix, defines: defines)
@@ -248,8 +321,8 @@ public enum NoisemakerExpander {
                     }
                     currentInput = textureMap["node_\(index)_out"]
                 }
-                let inheritsVolumeSize = currentInput3d != nil && pipelineUniforms["volumeSize"] != nil
                 try updatePipelineUniforms(definition: definition, arguments: arguments,
+                                           inlineBoundInputs: inlineBoundInputs,
                                            inheritsVolumeSize: inheritsVolumeSize,
                                            pipelineUniforms: &pipelineUniforms)
                 guard let effectPasses = definition.field("passes")?.arrayValue else {
@@ -260,6 +333,7 @@ public enum NoisemakerExpander {
                                               temp: temp, passIndex: passIndex,
                                               currentInput: currentInput,
                                               arguments: arguments,
+                                              inlineBoundInputs: inlineBoundInputs,
                                               currentInput3d: currentInput3d,
                                               currentInputGeo: currentInputGeo,
                                               currentInputXyz: currentInputXyz,
@@ -275,6 +349,21 @@ public enum NoisemakerExpander {
                                               writeName: writeName, writeKind: writeKind,
                                               effectName: op)
                     passes.append(pass)
+                }
+                if isInlineStarter {
+                    if !inlineBoundVolume && definition.field("outputTex3d") == nil && textureMap["\(nodeID)_out3d"] == nil {
+                        currentInput3d = nil
+                    }
+                    if !inlineBoundGeo && definition.field("outputGeo") == nil {
+                        currentInputGeo = nil
+                    }
+                    if !createsParticleTextures && definition.field("outputXyz") == nil && textureMap["\(nodeID)_outXyz"] == nil &&
+                       cooperatingGroupResource(effect: effect, texName: "global_xyz") == nil {
+                        currentInputXyz = nil
+                        currentInputVel = nil
+                        currentInputRgba = nil
+                        particleID = nil
+                    }
                 }
                 currentInput = textureMap["\(nodeID)_out"]
                 if currentInput == nil, let outputName = definition.field("outputTex")?.stringValue {
@@ -488,10 +577,86 @@ public enum NoisemakerExpander {
             let globalTextureUsers: [String: Int]
             let particleID: String?
             let nodeID: String
+            let stateKey: String?
+            let legacy1x: Bool
+            let effect: CatalogEffect
+            let chainCooperatingGroups: [String: String]
+            let privateGlobalScopes: [String: String]
+            let volumeSizeParam: String
 
             func isPrivateGlobal(_ texName: String) -> Bool {
-                ownedTextures.contains(texName) && globalTextureUsers[texName] == 1
+                if legacy1x {
+                    return ownedTextures.contains(texName) && globalTextureUsers[texName] == 1
+                }
+                return privateGlobalScopes[texName] != nil
             }
+        }
+
+        private func elementStateKey(step: GraphValue, op: String) -> String? {
+            guard let id = step.field("args")?.field("_id")?.stringValue,
+                  !id.isEmpty,
+                  step.field("idDuplicate")?.boolValue != true else { return nil }
+            return "id_\(id)@\(op)"
+        }
+
+        private func cooperatingGroupResource(effect: CatalogEffect, texName: String) -> (group: String, role: String)? {
+            if let groups = effect.definition.field("cooperatingGroups")?.arrayValue {
+                for entry in groups {
+                    guard let group = entry.field("group")?.stringValue,
+                          let role = entry.field("role")?.stringValue,
+                          entry.field("resources")?.field(texName) != nil else { continue }
+                    return (group, role)
+                }
+                return nil
+            }
+            // Fallback for bundled 1.x catalog definitions predating cooperatingGroups metadata.
+            if texName == "global_accum" {
+                if effect.key == "render/loopBegin" { return ("feedbackLoop", "owner") }
+                if effect.key == "render/loopEnd" { return ("feedbackLoop", "reader") }
+            }
+            if texName == "global_mesh0_positions" || texName == "global_mesh0_normals" {
+                if effect.key == "render/meshLoader" { return ("mesh0", "owner") }
+                if effect.key == "render/meshRender" { return ("mesh0", "reader") }
+            }
+            return nil
+        }
+
+        private func collectChainCooperatingGroups(steps: [GraphValue], chainScope: String) -> [String: String] {
+            let ownerRoles: Set<String> = ["owner", "writer", "host-filled"]
+            var scopes: [String: String] = [:]
+            var hasOwner: Set<String> = []
+            for step in steps {
+                guard step.field("builtin")?.boolValue != true,
+                      step.field("args")?.field("_skip")?.boolValue != true,
+                      let op = step.field("op")?.stringValue,
+                      let effect = registry.effect(key: op) else { continue }
+                let stateKey = elementStateKey(step: step, op: op)
+                var entries: [(group: String, role: String)] = []
+                if let groups = effect.definition.field("cooperatingGroups")?.arrayValue {
+                    for entry in groups {
+                        guard let group = entry.field("group")?.stringValue,
+                              group != "particles",
+                              let role = entry.field("role")?.stringValue else { continue }
+                        entries.append((group, role))
+                    }
+                } else {
+                    if effect.key == "render/loopBegin" { entries.append(("feedbackLoop", "owner")) }
+                    else if effect.key == "render/loopEnd" { entries.append(("feedbackLoop", "reader")) }
+                    else if effect.key == "render/meshLoader" { entries.append(("mesh0", "owner")) }
+                    else if effect.key == "render/meshRender" { entries.append(("mesh0", "reader")) }
+                }
+                for entry in entries {
+                    let isOwner = ownerRoles.contains(entry.role)
+                    if scopes[entry.group] == nil {
+                        scopes[entry.group] = (isOwner && stateKey != nil) ? stateKey! : chainScope
+                        if isOwner { hasOwner.insert(entry.group) }
+                    } else if isOwner && !hasOwner.contains(entry.group) {
+                        if let stateKey { scopes[entry.group] = stateKey }
+                        hasOwner.insert(entry.group)
+                    }
+                }
+            }
+            return scopes
         }
 
         /// Count the distinct chain effects that reference each global_ texture.
@@ -563,11 +728,13 @@ public enum NoisemakerExpander {
                             || context.isPrivateGlobal(texture.name)
                         let scopedName: String
                         if param == "volumeSize" {
-                            scopedName = "volumeSize_\(chainScope)"
+                            scopedName = context.volumeSizeParam
                         } else if particleParam {
                             scopedName = "\(param)_\(particleID!)"
                         } else if particleTexture || truthyInherit(dimension.field("inherit")) {
                             scopedName = "\(param)_\(suffix)"
+                        } else if isPrivateTex, let stateKey = context.stateKey {
+                            scopedName = "\(param)_\(stateKey)"
                         } else {
                             scopedName = claimSizeParam("\(param)_\(suffix)", isPrivate: isPrivateTex,
                                                         nodeID: nodeID, sizeParamOwners: &sizeParamOwners)
@@ -586,8 +753,12 @@ public enum NoisemakerExpander {
                         } else {
                             let isPrivateTex = !texture.name.hasPrefix("global_")
                                 || context.isPrivateGlobal(texture.name)
-                            scopedName = claimSizeParam("\(param)_\(chainScope)", isPrivate: isPrivateTex,
-                                                        nodeID: nodeID, sizeParamOwners: &sizeParamOwners)
+                            if isPrivateTex, let stateKey = context.stateKey {
+                                scopedName = "\(param)_\(stateKey)"
+                            } else {
+                                scopedName = claimSizeParam("\(param)_\(chainScope)", isPrivate: isPrivateTex,
+                                                            nodeID: nodeID, sizeParamOwners: &sizeParamOwners)
+                            }
                         }
                         scoped["screenDivide"] = .string(scopedName)
                         spec[axis] = scoped.value
@@ -632,12 +803,26 @@ public enum NoisemakerExpander {
                 if isParticleTexture(name), let particleID = context.particleID {
                     return "\(name)_\(particleID)"
                 }
+                if !context.legacy1x {
+                    if let groupInfo = cooperatingGroupResource(effect: context.effect, texName: name) {
+                        let scopeId = context.chainCooperatingGroups[groupInfo.group] ?? context.chainScope
+                        return "\(name)_\(scopeId)"
+                    }
+                    if let privateScope = context.privateGlobalScopes[name] {
+                        return "\(name)_\(privateScope)"
+                    }
+                    if let stateKey = context.stateKey, context.ownedTextures.contains(name) {
+                        return "\(name)_\(stateKey)"
+                    }
+                    return "\(name)_\(context.chainScope)"
+                }
                 return "\(name)_\(context.isPrivateGlobal(name) ? context.instanceScope : context.chainScope)"
             }
             return "\(context.nodeID)_\(name)"
         }
 
         private mutating func updatePipelineUniforms(definition: GraphValue, arguments: [GraphField],
+                                                      inlineBoundInputs: [String: String],
                                                       inheritsVolumeSize: Bool,
                                                       pipelineUniforms: inout OrderedObject) throws {
             let globals = definition.field("globals")?.objectFields ?? []
@@ -659,11 +844,19 @@ public enum NoisemakerExpander {
                 guard argument.value.field("kind")?.stringValue != nil,
                       let spec = globals.first(where: { $0.name == argument.name })?.value,
                       let mode = spec.field("colorModeUniform")?.stringValue else { continue }
-                pipelineUniforms[mode] = .number(argument.value.field("name")?.stringValue == "none" ? 0 : 1)
+                let isInline = inlineBoundInputs[argument.name] != nil
+                pipelineUniforms[mode] = .number((isInline || argument.value.field("name")?.stringValue != "none") ? 1 : 0)
+                controlled.insert(mode)
+            }
+            for (inputName, _) in inlineBoundInputs {
+                guard let spec = globals.first(where: { $0.name == inputName })?.value,
+                      let mode = spec.field("colorModeUniform")?.stringValue else { continue }
+                pipelineUniforms[mode] = .number(1)
                 controlled.insert(mode)
             }
             for argument in arguments {
                 if argument.value.field("kind")?.stringValue != nil { continue }
+                if argument.name == "_id" { continue }
                 let spec = globals.first(where: { $0.name == argument.name })?.value
                 let uniform = spec?.field("uniform")?.stringValue ?? argument.name
                 if controlled.contains(uniform) { continue }
@@ -689,6 +882,7 @@ public enum NoisemakerExpander {
         private mutating func expandPass(_ passDefinition: GraphValue, effect: CatalogEffect,
                                          nodeID: String, temp: Int, passIndex: Int,
                                          currentInput: String?, arguments: [GraphField],
+                                         inlineBoundInputs: [String: String],
                                          currentInput3d: String?, currentInputGeo: String?,
                                          currentInputXyz: String?, currentInputVel: String?,
                                          currentInputRgba: String?, particleID: String?,
@@ -798,7 +992,8 @@ public enum NoisemakerExpander {
                                        currentInputXyz: currentInputXyz,
                                        currentInputVel: currentInputVel,
                                        currentInputRgba: currentInputRgba,
-                                       arguments: arguments, effect: effect, nodeID: nodeID,
+                                       arguments: arguments, inlineBoundInputs: inlineBoundInputs,
+                                       effect: effect, nodeID: nodeID,
                                        context: context, writeName: writeName,
                                        writeKind: writeKind, stepIndex: temp,
                                        effectName: effectName)
@@ -840,7 +1035,8 @@ public enum NoisemakerExpander {
                                currentInput3d: String?, currentInputGeo: String?,
                                currentInputXyz: String?, currentInputVel: String?,
                                currentInputRgba: String?,
-                               arguments: [GraphField], effect: CatalogEffect, nodeID: String,
+                               arguments: [GraphField], inlineBoundInputs: [String: String],
+                               effect: CatalogEffect, nodeID: String,
                                context: ScopeContext, writeName: String?, writeKind: String?,
                                stepIndex: Int, effectName: String) throws -> GraphValue {
             var inputs = OrderedObject()
@@ -849,7 +1045,9 @@ public enum NoisemakerExpander {
                     throw CompilerIncomplete(stage: "expander", detail: "non-string input reference")
                 }
                 let value: String
-                if reference == "inputTex" || (reference.hasPrefix("o") && Int(reference.dropFirst()) != nil) {
+                if let inlineBound = inlineBoundInputs[reference] {
+                    value = inlineBound
+                } else if reference == "inputTex" || (reference.hasPrefix("o") && Int(reference.dropFirst()) != nil) {
                     value = currentInput ?? reference
                 } else if reference == "inputTex3d" { value = currentInput3d ?? reference }
                 else if reference == "inputGeo" { value = currentInputGeo ?? reference }

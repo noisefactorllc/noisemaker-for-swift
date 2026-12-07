@@ -215,7 +215,7 @@ public struct NoisemakerCompiler {
                 throw CompilerIncomplete(stage: "graph", detail: "non-scalar program define \(field.name)")
             }
         }
-        return prefix + source
+        return prefix + (try ShaderPreprocessor.preprocessWGSL(source))
     }
 
     private func entryPoints(in source: String) -> [[String: String]] {
