@@ -441,5 +441,13 @@ import Testing
         let mediaIds = Set(mGraph.mediaSteps.map(\.textureId))
         #expect(mediaIds.contains("id_photo@synth.media_imageTex"))
         #expect(mediaIds.contains("id_title@filter.text_textTex"))
+
+        let meshGraph = try compiler.compile(source: """
+        search render
+        meshLoader(_id: hero).meshRender().write(o0)
+        render(o0)
+        """)
+        #expect(meshGraph.externalTextureNames.contains("global_mesh0_positions_id_hero@render.meshLoader"))
+        #expect(!meshGraph.globalSurfaceNames.contains("mesh0_positions_id_hero@render.meshLoader"))
     }
 }

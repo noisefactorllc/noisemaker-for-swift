@@ -20,7 +20,7 @@ public enum MeshInput {
         var result: [String:MTLTexture] = [:]
         var uploaded: [String:[String:MTLTexture]] = [:]
         for id in graph.externalTextureNames {
-            guard id.range(of:#"^global_mesh[0-7]_(positions|normals|uvs)(?:_chain_[0-9]+)?$"#,
+            guard id.range(of:#"^global_mesh[0-7]_(positions|normals|uvs)(?:_chain_[0-9]+|_id_[^@]+@[^@]+)?$"#,
                            options:.regularExpression) != nil else { continue }
             let parts = id.split(separator:"_")
             let surface = String(parts[1]), component = String(parts[2])

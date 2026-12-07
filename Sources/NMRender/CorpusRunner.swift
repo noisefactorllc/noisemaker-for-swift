@@ -517,7 +517,7 @@ private func prepareMeshes(graph: RenderGraph, assets: [[String: Any]],
                            device: MTLDevice) throws -> [String: MTLTexture] {
     let objAssets = assets.filter { ($0["path"] as? String)?.hasSuffix(".obj") == true }
     let meshNames = graph.externalTextureNames.filter {
-        $0.range(of: #"^global_mesh[0-7]_(positions|normals|uvs)(?:_chain_[0-9]+)?$"#,
+        $0.range(of: #"^global_mesh[0-7]_(positions|normals|uvs)(?:_chain_[0-9]+|_id_[^@]+@[^@]+)?$"#,
             options: .regularExpression) != nil
     }
     guard !meshNames.isEmpty else {

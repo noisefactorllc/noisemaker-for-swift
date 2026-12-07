@@ -13,7 +13,7 @@ public enum NativeInputs {
             textures[id] = try TextureInput.rgba8(device: device, pixels: overlay.rgba, size: overlay.size)
         }
         let meshNames = graph.externalTextureNames.filter {
-            $0.range(of: #"^global_mesh[0-7]_(positions|normals|uvs)(?:_chain_[0-9]+)?$"#,
+            $0.range(of: #"^global_mesh[0-7]_(positions|normals|uvs)(?:_chain_[0-9]+|_id_[^@]+@[^@]+)?$"#,
                      options: .regularExpression) != nil
         }
         guard !meshNames.isEmpty, meshNames.allSatisfy({ $0.hasPrefix("global_mesh0_") }) else {

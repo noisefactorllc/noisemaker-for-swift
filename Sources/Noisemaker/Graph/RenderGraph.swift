@@ -713,7 +713,7 @@ public struct RenderGraph {
     }
 
     private static func isExternalMeshTexture(_ name: String) -> Bool {
-        name.range(of: #"^global_mesh\d+_(positions|normals|uvs)(?:_chain_\d+)?$"#,
+        name.range(of: #"^global_mesh\d+_(positions|normals|uvs)(?:_chain_\d+|_id_[^@]+@[^@]+)?$"#,
             options: .regularExpression) != nil
     }
 
