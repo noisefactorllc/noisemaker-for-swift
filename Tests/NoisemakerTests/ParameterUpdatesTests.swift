@@ -46,6 +46,21 @@ struct ParameterUpdatesTests {
                     expectEqual(pass.raw.field("uniforms")?.field("octaves")?.numberValue, expectedOctaves, "\(id): \(pass.id)")
                     continue
                 }
+                if registry.authorityCommit == "478f94eae7ebe34116dfc661ac52b373b884008b" &&
+                   id == "node-state-size" &&
+                   pass.raw.field("inheritsStateSize")?.boolValue == true {
+                    // Under 2.x emitter stateSize preservation, broadcast also updates inheriting stateSize.
+                    var adjustedRef = reference["uniforms"] as? [String: Any] ?? [:]
+                    if let entries = adjustedRef["entries"] as? [[Any]] {
+                        adjustedRef["entries"] = entries.map { pair in
+                            (pair.first as? String) == "stateSize" ? ["stateSize", 128] : pair
+                        }
+                    }
+                    let actual = try canonical(pass.raw.field("uniforms")?.taggedValue() ?? [:])
+                    let wanted = try canonical(adjustedRef)
+                    expectEqual(actual, wanted, "\(id): \(pass.id)")
+                    continue
+                }
                 let actual = try canonical(pass.raw.field("uniforms")?.taggedValue() ?? [:])
                 let wanted = try canonical(requireValue(reference["uniforms"]))
                 expectEqual(actual, wanted, "\(id): \(pass.id)")

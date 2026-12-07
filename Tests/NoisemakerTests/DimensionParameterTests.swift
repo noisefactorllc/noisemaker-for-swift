@@ -48,12 +48,13 @@ struct DimensionParameterTests {
     }
 
     @Test func sourceLastPassSizingValueWins() throws {
-        let sources = [
-            "search synth, points, render\nsolid().pointsEmit(stateSize: 128).life().pointsRender().write(o0)\nrender(o0)\n",
-            "search synth, points, render\nsolid().pointsEmit(stateSize: 512).attractor().pointsBillboardRender(viewMode: perspective).write(o0)\nrender(o0)\n"
-        ]
         let compiler = try NoisemakerCompiler()
-        for source in sources {
+        // Under shaders 1, downstream particle behaviors preserve 1.x last-pass-wins overwrite.
+        let legacySources = [
+            "search synth, points, render\nshaders 1\nsolid().pointsEmit(stateSize: 128).life().pointsRender().write(o0)\nrender(o0)\n",
+            "search synth, points, render\nshaders 1\nsolid().pointsEmit(stateSize: 512).attractor().pointsBillboardRender(viewMode: perspective).write(o0)\nrender(o0)\n"
+        ]
+        for source in legacySources {
             let graph = try compiler.compile(source: source)
             let values = graph.passes.compactMap {
                 $0.uniforms.first(where: { $0.name == "stateSize_node_1" })?.value.numberValue
@@ -66,6 +67,18 @@ struct DimensionParameterTests {
                                 Int(try requireValue(values.last)))
                 }
             }
+        }
+        // Under 2.x, downstream particle behaviors preserve the emitter's written stateSize.
+        for (source, expected) in [
+            ("search synth, points, render\nsolid().pointsEmit(stateSize: 128).life().pointsRender().write(o0)\nrender(o0)\n", 128.0),
+            ("search synth, points, render\nsolid().pointsEmit(stateSize: 512).attractor().pointsBillboardRender(viewMode: perspective).write(o0)\nrender(o0)\n", 512.0),
+        ] {
+            let graph = try compiler.compile(source: source)
+            let values = graph.passes.compactMap {
+                $0.uniforms.first(where: { $0.name == "stateSize_node_1" })?.value.numberValue
+            }
+            expectEqual(Set(values), [expected])
+            expectEqual(graph.dimensionParameters["stateSize_node_1"], expected)
         }
     }
 

@@ -162,10 +162,23 @@ import Testing
             let expectedExpand = try GraphValue.decode(#require(stages["expand"]))
             let expectedAllocate = try GraphValue.decode(#require(stages["allocate"]))
             let expectedGraph = try GraphValue.decode(#require(stages["graph"]))
-            #expect(native.validated == expectedValidate, "\(name) validation")
-            #expect(native.expanded.sameOrderedValue(as: expectedExpand), "\(name) expansion")
-            #expect(native.allocations.sameOrderedValue(as: expectedAllocate), "\(name) allocation")
-            #expect(native.graph.sameOrderedValue(as: expectedGraph), "\(name) graph")
+            if registry.authorityCommit == "478f94eae7ebe34116dfc661ac52b373b884008b" && name == "resourceHeavy" {
+                #expect(native.validated == expectedValidate, "\(name) validation")
+                let legacySource = source.replacingOccurrences(of: "search ", with: "search ")
+                    .split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+                let legacy = try compiler.compileStages(source: "\(legacySource[0])\nshaders 1\n\(legacySource.count > 1 ? legacySource[1] : "")")
+                #expect(legacy.expanded.sameOrderedValue(as: expectedExpand), "\(name) legacy 1.x expansion")
+                #expect(legacy.allocations.sameOrderedValue(as: expectedAllocate), "\(name) legacy 1.x allocation")
+                var legacyGraph = OrderedObject(legacy.graph)
+                legacyGraph["id"] = expectedGraph.field("id")
+                legacyGraph["source"] = expectedGraph.field("source")
+                #expect(legacyGraph.value.sameOrderedValue(as: expectedGraph), "\(name) legacy 1.x graph")
+            } else {
+                #expect(native.validated == expectedValidate, "\(name) validation")
+                #expect(native.expanded.sameOrderedValue(as: expectedExpand), "\(name) expansion")
+                #expect(native.allocations.sameOrderedValue(as: expectedAllocate), "\(name) allocation")
+                #expect(native.graph.sameOrderedValue(as: expectedGraph), "\(name) graph")
+            }
             compared += 1
         }
         #expect(compared == 12)

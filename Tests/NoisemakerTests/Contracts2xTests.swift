@@ -348,4 +348,55 @@ import Testing
             }
         }
     }
+
+    // MARK: - 2.x Emitter stateSize Preservation
+
+    @Test func emitterStateSizePreservedAcrossParticleChainOn2xAndLegacyUnderShaders1() throws {
+        let registry = try EffectRegistry.bundled()
+        let compiler = NoisemakerCompiler(registry: registry)
+        let graph2 = try compiler.compile(source: """
+        search synth, points, render
+        solid().pointsEmit(stateSize: x64).attractor().pointsRender().pointsEmit().life().pointsBillboardRender().write(o0)
+        render(o0)
+        """)
+        var emitNodes: [String] = []
+        for pass in graph2.passes where pass.raw.field("effectFunc")?.stringValue == "pointsEmit" {
+            let nid = try #require(pass.raw.field("nodeId")?.stringValue)
+            if !emitNodes.contains(nid) { emitNodes.append(nid) }
+            #expect(pass.raw.field("inheritsStateSize")?.boolValue != true)
+        }
+        #expect(emitNodes.count == 2)
+        let firstAttr = try #require(graph2.passes.first { $0.raw.field("effectFunc")?.stringValue == "attractor" })
+        let secondLife = try #require(graph2.passes.first { $0.raw.field("effectFunc")?.stringValue == "life" })
+        let secondBb = try #require(graph2.passes.first { $0.raw.field("effectFunc")?.stringValue == "pointsBillboardRender" })
+        #expect(firstAttr.raw.field("inheritsStateSize")?.boolValue == true)
+        #expect(firstAttr.raw.field("uniforms")?.field("stateSize")?.numberValue == 64)
+        #expect(firstAttr.raw.field("uniforms")?.field("stateSize_\(emitNodes[0])")?.numberValue == 64)
+        #expect(secondLife.raw.field("inheritsStateSize")?.boolValue == true)
+        #expect(secondLife.raw.field("uniforms")?.field("stateSize")?.numberValue == 256)
+        #expect(secondLife.raw.field("uniforms")?.field("stateSize_\(emitNodes[1])")?.numberValue == 256)
+        #expect(secondBb.raw.field("inheritsStateSize")?.boolValue == true)
+        #expect(secondBb.raw.field("uniforms")?.field("stateSize_\(emitNodes[1])")?.numberValue == 256)
+
+        // Runtime parameter update on emitter broadcasts to inheriting downstream passes; update on downstream is ignored.
+        let emitStep = try #require(graph2.passes.first { $0.raw.field("effectFunc")?.stringValue == "pointsEmit" }?.raw.field("stepIndex")?.numberValue.flatMap(Int.init))
+        let attrStep = try #require(firstAttr.raw.field("stepIndex")?.numberValue.flatMap(Int.init))
+        let afterDownstream = try graph2.updatedParameter(stepIndex: attrStep, name: "stateSize", value: .number(512), registry: registry)
+        let attrAfterDown = try #require(afterDownstream.passes.first { $0.raw.field("effectFunc")?.stringValue == "attractor" })
+        #expect(attrAfterDown.raw.field("uniforms")?.field("stateSize")?.numberValue == 64)
+        let afterEmitter = try graph2.updatedParameter(stepIndex: emitStep, name: "stateSize", value: .number(128), registry: registry)
+        let attrAfterEmit = try #require(afterEmitter.passes.first { $0.raw.field("effectFunc")?.stringValue == "attractor" })
+        #expect(attrAfterEmit.raw.field("uniforms")?.field("stateSize")?.numberValue == 128)
+        #expect(attrAfterEmit.raw.field("uniforms")?.field("stateSize_\(emitNodes[0])")?.numberValue == 128)
+
+        let graph1 = try compiler.compile(source: """
+        search synth, points, render
+        shaders 1
+        solid().pointsEmit(stateSize: x64).life().pointsRender().write(o0)
+        render(o0)
+        """)
+        let legacyLife = try #require(graph1.passes.first { $0.raw.field("effectFunc")?.stringValue == "life" })
+        #expect(legacyLife.raw.field("inheritsStateSize")?.boolValue != true)
+        #expect(legacyLife.raw.field("uniforms")?.field("stateSize")?.numberValue == 256)
+    }
 }

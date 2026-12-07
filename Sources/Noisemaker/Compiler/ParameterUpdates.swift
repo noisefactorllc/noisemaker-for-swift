@@ -75,8 +75,10 @@ public extension RenderGraph {
             var uniforms = OrderedObject(pass.field("uniforms"))
             let aliases = pass.field("uniformAliases")?.objectFields ?? []
             let ownsUniform = uniforms[uniformName] != nil
-            let inheritedVolume = uniformName == "volumeSize"
-                && pass.field("inheritsVolumeSize")?.boolValue == true
+            let inheritedSize = (uniformName == "volumeSize"
+                && pass.field("inheritsVolumeSize")?.boolValue == true)
+                || (uniformName == "stateSize"
+                && pass.field("inheritsStateSize")?.boolValue == true)
             for alias in aliases where alias.value.stringValue == parameterName
                 || alias.value.stringValue == uniformName {
                 if uniforms[alias.name] != nil {
@@ -84,7 +86,7 @@ public extension RenderGraph {
                     wrote = true
                 }
             }
-            if ownsUniform && !inheritedVolume {
+            if ownsUniform && !inheritedSize {
                 uniforms[uniformName] = converted
                 wrote = true
                 if let scoped = pass.field("scopedParams")?.field(uniformName)?.stringValue {
@@ -108,10 +110,10 @@ public extension RenderGraph {
                 var uniforms = OrderedObject(pass["uniforms"])
                 guard uniforms[broadcast.scoped] != nil else { continue }
                 uniforms[broadcast.scoped] = broadcast.value
-                if broadcast.uniform == "volumeSize",
-                   pass["inheritsVolumeSize"]?.boolValue == true,
-                   uniforms["volumeSize"] != nil {
-                    uniforms["volumeSize"] = broadcast.value
+                if ((broadcast.uniform == "volumeSize" && pass["inheritsVolumeSize"]?.boolValue == true) ||
+                    (broadcast.uniform == "stateSize" && pass["inheritsStateSize"]?.boolValue == true)),
+                   uniforms[broadcast.uniform] != nil {
+                    uniforms[broadcast.uniform] = broadcast.value
                 }
                 pass["uniforms"] = uniforms.value
                 passValues[index] = pass.value

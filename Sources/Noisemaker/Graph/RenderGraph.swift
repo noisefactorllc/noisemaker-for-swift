@@ -231,7 +231,7 @@ public struct RenderGraph {
                 "repeat", "blend", "conditions", "workgroups", "storageBuffers", "storageTextures",
                 "name", "type", "clear", "viewport", "samplerTypes", "inputs", "outputs", "uniforms",
                 "effectKey", "effectFunc", "effectNamespace", "nodeId", "stepIndex", "uniformSpecs",
-                "uniformAliases", "scopedParams", "inheritsVolumeSize"
+                "uniformAliases", "scopedParams", "inheritsVolumeSize", "inheritsStateSize"
             ], context: "pass \(index)")
             if let buffers = value.field("storageBuffers"), !buffers.isUndefined {
                 throw GraphDiagnostic.unsupported("pass \(index) uses storageBuffers")
@@ -404,6 +404,12 @@ public struct RenderGraph {
                 guard case .bool(true) = inherited,
                       uniforms.contains(where: { $0.name == "volumeSize" }) else {
                     throw GraphDiagnostic.unsupported("pass \(id) invalid volumeSize inheritance")
+                }
+            }
+            if let inherited = value.field("inheritsStateSize"), !inherited.isUndefined {
+                guard case .bool(true) = inherited,
+                      uniforms.contains(where: { $0.name == "stateSize" }) else {
+                    throw GraphDiagnostic.unsupported("pass \(id) invalid stateSize inheritance")
                 }
             }
             let repeatCount: Int

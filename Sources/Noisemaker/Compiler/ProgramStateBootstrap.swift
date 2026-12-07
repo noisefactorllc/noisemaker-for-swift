@@ -65,8 +65,8 @@ private enum InitialProgramState {
                         }
                     }
                     guard let previous = uniforms[index][uniformName] else { continue }
-                    if uniformName == "volumeSize",
-                       pass.field("inheritsVolumeSize")?.boolValue == true { continue }
+                    if (uniformName == "volumeSize" && pass.field("inheritsVolumeSize")?.boolValue == true) ||
+                       (uniformName == "stateSize" && pass.field("inheritsStateSize")?.boolValue == true) { continue }
                     if !previous.sameOrderedValue(as: converted) {
                         uniforms[index][uniformName] = converted
                         changed = true
@@ -78,8 +78,8 @@ private enum InitialProgramState {
                                 uniforms[other][scoped] = converted
                                 changed = true
                             }
-                            if uniformName == "volumeSize",
-                               original[other].field("inheritsVolumeSize")?.boolValue == true,
+                            if ((uniformName == "volumeSize" && original[other].field("inheritsVolumeSize")?.boolValue == true) ||
+                                (uniformName == "stateSize" && original[other].field("inheritsStateSize")?.boolValue == true)),
                                let inherited = uniforms[other][uniformName],
                                !inherited.sameOrderedValue(as: converted) {
                                 uniforms[other][uniformName] = converted
@@ -138,8 +138,8 @@ private enum InitialProgramState {
                 let uniformName = spec.field("uniform")?.stringValue ?? parameter.name
                 guard !controlled.contains(uniformName) else { continue }
                 if uniforms[index][uniformName] != nil,
-                   uniformName == "volumeSize",
-                   pass.field("inheritsVolumeSize")?.boolValue == true { continue }
+                   ((uniformName == "volumeSize" && pass.field("inheritsVolumeSize")?.boolValue == true) ||
+                    (uniformName == "stateSize" && pass.field("inheritsStateSize")?.boolValue == true)) { continue }
                 let converted = try convert(parameter.value, spec: spec, registry: registry)
                 for alias in pass.field("uniformAliases")?.objectFields ?? [] where
                     alias.value.stringValue == parameter.name ||
@@ -168,8 +168,8 @@ private enum InitialProgramState {
                             uniforms[other][scoped] = converted
                             changed = true
                         }
-                        if uniformName == "volumeSize",
-                           original[other].field("inheritsVolumeSize")?.boolValue == true,
+                        if ((uniformName == "volumeSize" && original[other].field("inheritsVolumeSize")?.boolValue == true) ||
+                            (uniformName == "stateSize" && original[other].field("inheritsStateSize")?.boolValue == true)),
                            let inherited = uniforms[other][uniformName],
                            !inherited.sameOrderedValue(as: converted) {
                             uniforms[other][uniformName] = converted

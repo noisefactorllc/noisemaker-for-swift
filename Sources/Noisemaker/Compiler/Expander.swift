@@ -289,6 +289,7 @@ public enum NoisemakerExpander {
                 let declaresVolumeSize = definition.field("globals")?.field("volumeSize") != nil
                 let inheritsVolumeSize = currentInput3d != nil && !isInlineStarter && pipelineUniforms["volumeSize"] != nil
                 let ownsVolumeSize = declaresVolumeSize && !inheritsVolumeSize
+                let inheritsStateSize = !legacy1x && particleID != nil && !createsParticleTextures && pipelineUniforms["stateSize"] != nil
                 var stepVolumeSizeParam = currentVolumeSizeParam
                 if ownsVolumeSize {
                     if let stateKey {
@@ -305,6 +306,7 @@ public enum NoisemakerExpander {
                                            particleID: particleID, nodeID: nodeID,
                                            stateKey: stateKey,
                                            legacy1x: legacy1x,
+                                           createsParticleTextures: createsParticleTextures,
                                            effect: effect,
                                            chainCooperatingGroups: chainCooperatingGroups,
                                            privateGlobalScopes: privateGlobalScopes,
@@ -323,7 +325,11 @@ public enum NoisemakerExpander {
                 }
                 try updatePipelineUniforms(definition: definition, arguments: arguments,
                                            inlineBoundInputs: inlineBoundInputs,
+                                           ownsVolumeSize: ownsVolumeSize,
                                            inheritsVolumeSize: inheritsVolumeSize,
+                                           createsParticleTextures: createsParticleTextures,
+                                           inheritsStateSize: inheritsStateSize,
+                                           legacy1x: legacy1x,
                                            pipelineUniforms: &pipelineUniforms)
                 guard let effectPasses = definition.field("passes")?.arrayValue else {
                     throw CompilerIncomplete(stage: "expander", detail: "effect \(op) has no passes")
@@ -341,6 +347,7 @@ public enum NoisemakerExpander {
                                               currentInputRgba: currentInputRgba,
                                               particleID: particleID,
                                               inheritsVolumeSize: inheritsVolumeSize,
+                                              inheritsStateSize: inheritsStateSize,
                                               pipelineUniforms: &pipelineUniforms,
                                               context: context, defineSuffix: suffix,
                                               scopedParams: scopedParams,
@@ -579,6 +586,7 @@ public enum NoisemakerExpander {
             let nodeID: String
             let stateKey: String?
             let legacy1x: Bool
+            let createsParticleTextures: Bool
             let effect: CatalogEffect
             let chainCooperatingGroups: [String: String]
             let privateGlobalScopes: [String: String]
@@ -719,8 +727,9 @@ public enum NoisemakerExpander {
                 for axis in ["width", "height"] {
                     if let dimension = spec[axis], let param = dimension.field("param")?.stringValue {
                         var scoped = OrderedObject(dimension)
-                        let particleParam = param == "stateSize" && particleID != nil
-                            && !texture.name.hasPrefix("global_")
+                        let inheritsEmitterStateSize = param == "stateSize" && particleID != nil
+                            && !context.createsParticleTextures
+                            && (context.legacy1x ? !texture.name.hasPrefix("global_") : true)
                         let particleTexture = texture.name.hasPrefix("global_") && isParticleTexture(texture.name)
                             && particleID != nil
                         let suffix = particleTexture ? particleID! : chainScope
@@ -729,7 +738,7 @@ public enum NoisemakerExpander {
                         let scopedName: String
                         if param == "volumeSize" {
                             scopedName = context.volumeSizeParam
-                        } else if particleParam {
+                        } else if inheritsEmitterStateSize {
                             scopedName = "\(param)_\(particleID!)"
                         } else if particleTexture || truthyInherit(dimension.field("inherit")) {
                             scopedName = "\(param)_\(suffix)"
@@ -743,7 +752,9 @@ public enum NoisemakerExpander {
                         spec[axis] = scoped.value
                         // An inherited dimension reads the scope's value and never
                         // writes this effect's own value over it.
-                        if !truthyInherit(dimension.field("inherit")) { scopedParams[param] = .string(scopedName) }
+                        if !truthyInherit(dimension.field("inherit")) && (context.legacy1x || !inheritsEmitterStateSize) {
+                            scopedParams[param] = .string(scopedName)
+                        }
                     }
                     if let dimension = spec[axis], let param = dimension.field("screenDivide")?.stringValue {
                         var scoped = OrderedObject(dimension)
@@ -823,15 +834,22 @@ public enum NoisemakerExpander {
 
         private mutating func updatePipelineUniforms(definition: GraphValue, arguments: [GraphField],
                                                       inlineBoundInputs: [String: String],
+                                                      ownsVolumeSize: Bool,
                                                       inheritsVolumeSize: Bool,
+                                                      createsParticleTextures: Bool,
+                                                      inheritsStateSize: Bool,
+                                                      legacy1x: Bool,
                                                       pipelineUniforms: inout OrderedObject) throws {
             let globals = definition.field("globals")?.objectFields ?? []
             for global in globals {
                 let spec = global.value
                 if let uniform = spec.field("uniform")?.stringValue,
-                   let fallback = spec.field("default"), !fallback.isUndefined,
-                   pipelineUniforms[uniform] == nil {
-                    pipelineUniforms[uniform] = try resolveDefault(fallback, spec: spec)
+                   let fallback = spec.field("default"), !fallback.isUndefined {
+                    let resetOwnVolume = uniform == "volumeSize" && ownsVolumeSize
+                    let resetOwnState = !legacy1x && uniform == "stateSize" && createsParticleTextures
+                    if resetOwnVolume || resetOwnState || pipelineUniforms[uniform] == nil {
+                        pipelineUniforms[uniform] = try resolveDefault(fallback, spec: spec)
+                    }
                 }
                 if spec.field("type")?.stringValue == "surface",
                    let mode = spec.field("colorModeUniform")?.stringValue,
@@ -861,6 +879,7 @@ public enum NoisemakerExpander {
                 let uniform = spec?.field("uniform")?.stringValue ?? argument.name
                 if controlled.contains(uniform) { continue }
                 if uniform == "volumeSize" && inheritsVolumeSize { continue }
+                if uniform == "stateSize" && inheritsStateSize { continue }
                 let value = argument.value.field("value") ?? argument.value
                 pipelineUniforms[uniform] = value
             }
@@ -887,6 +906,7 @@ public enum NoisemakerExpander {
                                          currentInputXyz: String?, currentInputVel: String?,
                                          currentInputRgba: String?, particleID: String?,
                                          inheritsVolumeSize: Bool,
+                                         inheritsStateSize: Bool,
                                          pipelineUniforms: inout OrderedObject,
                                          context: ScopeContext, defineSuffix: String,
                                          scopedParams: OrderedObject,
@@ -1018,6 +1038,9 @@ public enum NoisemakerExpander {
                        GraphField(name: "stepIndex", value: .number(Double(temp)))]
             if inheritsVolumeSize {
                 fields.append(GraphField(name: "inheritsVolumeSize", value: .bool(true)))
+            }
+            if inheritsStateSize {
+                fields.append(GraphField(name: "inheritsStateSize", value: .bool(true)))
             }
             if effect.definition.field("globals")?.objectFields != nil {
                 fields.append(GraphField(name: "uniformSpecs", value: specs.value))
