@@ -514,7 +514,7 @@ public enum NoisemakerValidator {
                 keywordFields.removeAll { $0.name == alias.name }
                 diagnostics.append(.object([
                     ("code", .string("S007")),
-                    ("message", .string("param '\(alias.name)' is deprecated, use '\(newName)' instead. Aliases will be removed on 2027-06-01.")),
+                    ("message", .string("param '\(alias.name)' is deprecated, use '\(newName)' instead. Aliases will be removed on 2028-06-01.")),
                     ("severity", .string("warning")),
                     ("nodeId", original.field("id") ?? .undefined),
                     ("identifier", .string(name))
