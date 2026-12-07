@@ -137,6 +137,7 @@ public enum NoisemakerExpander {
                         }
                         if let currentInput3d {
                             let volume = writtenVolumes[currentInput3d]
+                            currentVolumeSizeParam = volumeSizeParam
                             if readVolumes[volumeSizeParam] == nil {
                                 readVolumeOrder.append(volumeSizeParam)
                             }
@@ -179,7 +180,7 @@ public enum NoisemakerExpander {
                                 textureSpecs[targetVol] = spec
                             }
                             if let volSize = pipelineUniforms["volumeSize"], !volSize.isUndefined {
-                                writtenVolumes[targetVol] = VolumeWriter(param: volumeSizeParam, value: volSize)
+                                writtenVolumes[targetVol] = VolumeWriter(param: currentVolumeSizeParam, value: volSize)
                             }
                             if source3d != targetVol {
                                 passes.append(blitPass(id: "\(nodeID)_write3d_vol_blit", source: source3d,

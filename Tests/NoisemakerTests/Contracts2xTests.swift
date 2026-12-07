@@ -296,6 +296,17 @@ import Testing
         #expect(volUniformKey == "volumeSize_id_volA@synth3d.noise3d")
         let clamped = try volGraph.clampingVolumeSizes(maximumTextureDimension2D: 256, registry: registry)
         #expect(clamped.dimensionParameters["volumeSize_id_volA@synth3d.noise3d"] == 16)
+
+        // write3d/read3d handoff preserves the _id_-keyed volumeSize param across chains.
+        let volHandoff = try compiler.compile(source: """
+        search synth3d, render
+        noise3d(_id: volA, volumeSize: 32, octaves: 1, speed: 0).write3d(vol0, geo0)
+        read3d(vol0, geo0).render3d().write(o0)
+        render(o0)
+        """)
+        let render3dPass = try #require(volHandoff.passes.first { $0.raw.field("effectFunc")?.stringValue == "render3d" })
+        #expect(render3dPass.raw.field("uniforms")?.field("volumeSize_id_volA@synth3d.noise3d")?.numberValue == 32)
+        #expect(volHandoff.dimensionParameters["volumeSize_id_volA@synth3d.noise3d"] == 32)
     }
 
     @Test func f12InlineStarterBindsFirstUnsetInputAndPreservesAuthored() throws {
