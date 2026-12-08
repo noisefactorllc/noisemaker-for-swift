@@ -221,11 +221,6 @@ enum UniformPlan {
         throw GraphDiagnostic.unsupported("program \(program) uniform type \(raw)")
     }
 
-    private static func shouldTruncateLegacyInt(name: String, pass: GraphPass, legacy1x: Bool) -> Bool {
-        guard legacy1x else { return false }
-        return pass.raw.field("uniformSpecs")?.field(name)?.field("legacyRound")?.boolValue != true
-    }
-
     func encode(name: String, pass: GraphPass, frame: FrameState, size: RenderSize,
                 colorUniforms: Set<String> = [], legacy1x: Bool? = nil) throws -> Data {
         let legacy1x = legacy1x ?? pass.isLegacy1x
@@ -266,9 +261,8 @@ enum UniformPlan {
                         expectedCount: Self.scalarCount(type), legacy1x: legacy1x)
                     : Self.directDefault(type)
             }
-            let truncate = Self.shouldTruncateLegacyInt(name: name, pass: pass, legacy1x: legacy1x)
             let layout = try UniformLayout(fields: [UniformField(name: name, type: writerType)])
-            return try UniformWriter.encodeSource(values: [name: Self.convert(values, to: writerType, truncate: truncate)], layout: layout)
+            return try UniformWriter.encodeSource(values: [name: Self.convert(values, to: writerType)], layout: layout)
         case .structure(let fields):
             let layout = try UniformLayout(fields: fields)
             var values: [String: [Double]] = [:]
@@ -276,11 +270,10 @@ enum UniformPlan {
                 if field.name.hasPrefix("_") || field.name.lowercased().hasPrefix("pad") {
                     values[field.name] = [Double](repeating: 0, count: Self.scalarCount(field.type))
                 } else {
-                    let truncate = Self.shouldTruncateLegacyInt(name: field.name, pass: pass, legacy1x: legacy1x)
                     values[field.name] = Self.convert(try Self.components(name: field.name, pass: pass,
                         frame: frame, size: size, colorUniforms: colorUniforms,
                         expectedCount: Self.scalarCount(field.type), aliases: true, sourceStruct: true,
-                        legacy1x: legacy1x), to: field.type, truncate: truncate)
+                        legacy1x: legacy1x), to: field.type)
                 }
             }
             var bytes = try UniformWriter.encodeSource(values: values, layout: layout)
@@ -350,10 +343,10 @@ enum UniformPlan {
         }
     }
 
-    // JavaScript Math.round (2.x) or WebIDL truncation toward zero (legacy 1.x)
-    // followed by DataView's modulo-2^32 integer conversion.
+    // JavaScript Math.round followed by DataView's modulo-2^32 integer conversion.
+    // The WebGPU/WGSL integer uniform upload path retains Math.round on both 2.x and legacy 1.x.
     // The public ABI writer remains strict; the source runtime performs this coercion.
-    private static func convert(_ values: [Double], to type: UniformType, truncate: Bool = false) -> [Double] {
+    private static func convert(_ values: [Double], to type: UniformType) -> [Double] {
         let scalar: UniformType
         switch type {
         case .vector(let element, _): scalar = element
@@ -362,7 +355,7 @@ enum UniformPlan {
         guard scalar == .i32 || scalar == .u32 else { return values }
         return values.map { value in
             guard value.isFinite else { return 0 }
-            let rounded = truncate ? value.rounded(.towardZero) : DiscreteInt.jsMathRound(value)
+            let rounded = DiscreteInt.jsMathRound(value)
             let remainder = rounded.truncatingRemainder(dividingBy: 4_294_967_296)
             let unsigned = remainder < 0 ? remainder + 4_294_967_296 : remainder
             return scalar == .i32 && unsigned >= 2_147_483_648 ? unsigned - 4_294_967_296 : unsigned

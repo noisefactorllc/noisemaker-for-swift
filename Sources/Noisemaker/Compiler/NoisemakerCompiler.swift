@@ -50,7 +50,7 @@ public struct NoisemakerCompiler {
                 )
             }
             let canonical = try store.resolveEdition(requested)
-            let legacyRegistry = try store.registry(for: canonical)
+            let legacyRegistry = try store.registry(for: canonical).overlayingUserEffects(from: registry)
             return (legacyRegistry, requested, canonical)
         }
         return (registry, nil, nil)
@@ -165,13 +165,18 @@ public struct NoisemakerCompiler {
         }
         let isLegacy1x = graph.field("shaders")?.stringValue != nil
             || graph.field("shadersEdition")?.stringValue != nil
+        let userPrograms = Set((graph.field("passes")?.arrayValue ?? []).compactMap { pass -> String? in
+            guard pass.field("effectNamespace")?.stringValue == "user" else { return nil }
+            return pass.field("program")?.stringValue
+        })
         var records: [String: Any] = [:]
         for program in programs {
             guard let original = program.value.field("wgsl")?.stringValue else {
                 throw CompilerIncomplete(stage: "graph", detail: "program \(program.name) lacks WGSL")
             }
+            let restrictIncludes = isLegacy1x && !userPrograms.contains(program.name)
             let resolved = try injectDefines(into: original, definitions: program.value.field("defines"),
-                                             isLegacy1x: isLegacy1x)
+                                             isLegacy1x: restrictIncludes)
             let entries = entryPoints(in: resolved)
             records[program.name] = ["originalWGSL": original, "resolvedWGSL": resolved,
                                      "entryPoints": entries]

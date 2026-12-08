@@ -531,6 +531,30 @@ import Testing
         #expect(updatedLegacy.shadersEdition == "1.0.359")
         #expect(updatedLegacy.isLegacy1x)
 
+        // Caller-registered user.* Portable effects survive isolated legacy edition selection
+        // across every supported pragma precision (both compile and compileForHost) without
+        // mutating the cached archive or default registry.
+        var userRegistry = try EffectRegistry.bundled()
+        let tintDef = #"{"format":"noisemaker-portable-effect","version":2,"name":"My Tint","namespace":"user","func":"myTint","globals":{"gain":{"type":"float","default":0.5,"min":0,"max":1,"uniform":"gain"}},"passes":[{"program":"main","inputs":{"inputTex":"inputTex"},"outputs":{"color":"outputTex"}}]}"#
+        let tintWGSL = "@group(0) @binding(0) var<uniform> gain: f32;\n@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(gain, 0.0, 0.0, 1.0); }\n"
+        try userRegistry.registerPortable(definitionJSON: Data(tintDef.utf8), shaderSources: ["main": tintWGSL])
+        let userCompiler = NoisemakerCompiler(registry: userRegistry)
+        for (precision, expectedEdition) in [("1", "1.5.48"), ("1.0", "1.0.359"), ("1.0.353", "1.0.353")] {
+            let dsl = "search synth, user\nshaders \(precision)\nnoise(seed: 1).myTint(gain: 0.75).write(o0)\nrender(o0)\n"
+            for graph in [try userCompiler.compile(source: dsl), try userCompiler.compileForHost(source: dsl)] {
+                #expect(graph.shaders == precision)
+                #expect(graph.shadersEdition == expectedEdition)
+                let tintPass = try #require(graph.passes.first { $0.raw.field("effectKey")?.stringValue == "user.myTint" })
+                #expect(tintPass.raw.field("uniforms")?.field("gain")?.numberValue == 0.75)
+            }
+        }
+        // Verify zero leak into cached legacy store or fresh compilers.
+        #expect(try store.registry(for: "1").effect(key: "user/myTint") == nil)
+        #expect(try store.registry(for: "1.0").effect(key: "user/myTint") == nil)
+        #expect(try store.registry(for: "1.0.353").effect(key: "user/myTint") == nil)
+        #expect(try EffectRegistry.bundled().effect(key: "user/myTint") == nil)
+        expectThrows(try compiler.compile(source: "search synth, user\nshaders 1\nnoise(seed: 1).myTint(gain: 0.5).write(o0)\nrender(o0)\n"))
+
         // Unbundled edition or absent store fails closed with ERR_UNSUPPORTED_SHADERS_EDITION.
         expectThrows(try compiler.compile(source: "search synth\nshaders 1.9.9\nnoise().write(o0)\nrender(o0)\n")) { error in
             #expect("\(error)".contains("ERR_UNSUPPORTED_SHADERS_EDITION"))
@@ -559,8 +583,9 @@ import Testing
             #expect(hasTypedSpecs)
         }
 
-        // UniformPlan.encode truncates toward zero for non-legacyRound ints under legacy 1.x,
-        // and rounds half-toward-+infinity on 2.x.
+        // WebGPU/WGSL integer uniform uploads retain JS Math.round on both 2.x and legacy 1.x
+        // across direct and structured ABI routes (only legacy WebGL2 truncates non-choice ints),
+        // while legacy 1.x automation evaluation preserves unrounded non-legacyRound floats.
         let saw = GraphValue.object([
             GraphField(name: "type", value: .string("Oscillator")),
             GraphField(name: "oscType", value: .number(2)),
@@ -569,16 +594,17 @@ import Testing
             GraphField(name: "speed", value: .number(1)),
             GraphField(name: "offset", value: .number(0)),
         ])
+        let countSpec = GraphValue.object([
+            GraphField(name: "type", value: .string("int")),
+            GraphField(name: "min", value: .number(-5)),
+            GraphField(name: "max", value: .number(5)),
+        ])
         let passRaw = GraphValue.object([
             GraphField(name: "uniforms", value: .object([
                 GraphField(name: "count", value: saw),
             ])),
             GraphField(name: "uniformSpecs", value: .object([
-                GraphField(name: "count", value: .object([
-                    GraphField(name: "type", value: .string("int")),
-                    GraphField(name: "min", value: .number(-5)),
-                    GraphField(name: "max", value: .number(5)),
-                ])),
+                GraphField(name: "count", value: countSpec),
             ])),
         ])
         let pass = GraphPass(
@@ -591,24 +617,27 @@ import Testing
             entryPoint: "main",
             repeatCount: 1
         )
-        let plan = UniformPlan.direct(.i32)
+        let directPlan = UniformPlan.direct(.i32)
+        let structPlan = UniformPlan.structure([UniformField(name: "count", type: .i32)])
         let size = try RenderSize(width: 16, height: 16)
-        // t = 0.23 -> -5 + 0.23 * 10 = -2.7: 2.x rounds to -3; legacy 1.x truncates to -2.
-        let frameNeg = FrameState(time: 0.23, delta: 0, frameIndex: 0)
-        let bytes2Neg = try plan.encode(name: "count", pass: pass, frame: frameNeg, size: size, legacy1x: false)
-        let bytes1Neg = try plan.encode(name: "count", pass: pass, frame: frameNeg, size: size, legacy1x: true)
-        let val2Neg = bytes2Neg.withUnsafeBytes { $0.load(as: Int32.self) }
-        let val1Neg = bytes1Neg.withUnsafeBytes { $0.load(as: Int32.self) }
-        #expect(val2Neg == -3)
-        #expect(val1Neg == -2)
-        // t = 0.77 -> -5 + 0.77 * 10 = 2.7: 2.x rounds to 3; legacy 1.x truncates to 2.
-        let framePos = FrameState(time: 0.77, delta: 0, frameIndex: 0)
-        let bytes2Pos = try plan.encode(name: "count", pass: pass, frame: framePos, size: size, legacy1x: false)
-        let bytes1Pos = try plan.encode(name: "count", pass: pass, frame: framePos, size: size, legacy1x: true)
-        let val2Pos = bytes2Pos.withUnsafeBytes { $0.load(as: Int32.self) }
-        let val1Pos = bytes1Pos.withUnsafeBytes { $0.load(as: Int32.self) }
-        #expect(val2Pos == 3)
-        #expect(val1Pos == 2)
+        // Legacy 1.x automation evaluation keeps unrounded -2.7 and 2.7 for non-legacyRound ints.
+        let negAuto = try #require(AutomationEvaluator.resolve(saw, time: 0.23, parameterSpec: countSpec, legacy1x: true).numberValue)
+        let posAuto = try #require(AutomationEvaluator.resolve(saw, time: 0.77, parameterSpec: countSpec, legacy1x: true).numberValue)
+        #expect(abs(negAuto - (-2.7)) < 1e-12)
+        #expect(abs(posAuto - 2.7) < 1e-12)
+        // Both direct and structured WGSL uniform uploads round via Math.round on 2.x and legacy 1.x:
+        // t = 0.23 (-2.7 -> -3), t = 0.25 (-2.5 -> -2), t = 0.75 (2.5 -> 3), t = 0.77 (2.7 -> 3).
+        let vectors: [(Double, Int32)] = [(0.23, -3), (0.25, -2), (0.75, 3), (0.77, 3)]
+        for (time, expected) in vectors {
+            let frame = FrameState(time: time, delta: 0, frameIndex: 0)
+            for plan in [directPlan, structPlan] {
+                for isLegacy in [false, true] {
+                    let bytes = try plan.encode(name: "count", pass: pass, frame: frame, size: size, legacy1x: isLegacy)
+                    let actual = bytes.withUnsafeBytes { $0.load(as: Int32.self) }
+                    #expect(actual == expected, "time=\(time) legacy1x=\(isLegacy) expected \(expected), got \(actual)")
+                }
+            }
+        }
     }
 
     @Test func multiInstanceParticleBehaviorsIsolatePrivateGlobalsWhileSharingXyzVelRgba() throws {

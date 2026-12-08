@@ -179,6 +179,61 @@ public struct EffectRegistry: Sendable {
     public func validatorOp(_ key: String) -> ParserValue? { validatorOps.field(key) }
     public func isStarter(_ key: String) -> Bool { starters.contains(key) }
 
+    /// Returns a copy of this registry overlaid with caller-registered `user.*`
+    /// effects (definitions, validator ops, starters, and user enums) without
+    /// mutating either `self` or `caller`.
+    internal func overlayingUserEffects(from caller: EffectRegistry) -> EffectRegistry {
+        let userEffects = caller.effects.filter { $0.namespace == "user" }
+        guard !userEffects.isEmpty else { return self }
+        var copy = self
+        var ops = copy.validatorOps.fields?.map { ($0.name, $0.value) } ?? []
+        var opIndex: [String: Int] = [:]
+        for (idx, pair) in ops.enumerated() { opIndex[pair.0] = idx }
+
+        for effect in userEffects {
+            if let existing = copy.effectsByKey[effect.key] {
+                copy.effects[existing] = effect
+                for alias in effect.registrationKeys {
+                    copy.effectsByRegistrationKey[alias] = existing
+                }
+            } else {
+                let index = copy.effects.count
+                copy.effects.append(effect)
+                copy.effectsByKey[effect.key] = index
+                for alias in effect.registrationKeys {
+                    copy.effectsByRegistrationKey[alias] = index
+                }
+            }
+            let opKey = "user.\(effect.function)"
+            if let opSpec = caller.validatorOps.field(opKey) {
+                if let idx = opIndex[opKey] {
+                    ops[idx] = (opKey, opSpec)
+                } else {
+                    opIndex[opKey] = ops.count
+                    ops.append((opKey, opSpec))
+                }
+            }
+            if effect.starter {
+                if copy.starters.insert(opKey).inserted {
+                    copy.starterOps.append(opKey)
+                }
+            } else if copy.starters.remove(opKey) != nil {
+                copy.starterOps.removeAll { $0 == opKey }
+            }
+        }
+        copy.validatorOps = .object(ops)
+        if let userEnums = caller.mergedEnums.field("user") {
+            var enumFields = copy.mergedEnums.fields?.map { ($0.name, $0.value) } ?? []
+            if let idx = enumFields.firstIndex(where: { $0.0 == "user" }) {
+                enumFields[idx] = ("user", userEnums)
+            } else {
+                enumFields.append(("user", userEnums))
+            }
+            copy.mergedEnums = .object(enumFields)
+        }
+        return copy
+    }
+
     /// Registers sources supplied without an order. Use `orderedShaderSources`
     /// when importing sidecars whose order must match the source registry.
     public mutating func registerPortable(definitionJSON: Data,
