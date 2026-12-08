@@ -221,15 +221,22 @@ enum UniformPlan {
         throw GraphDiagnostic.unsupported("program \(program) uniform type \(raw)")
     }
 
+    private static func shouldTruncateLegacyInt(name: String, pass: GraphPass, legacy1x: Bool) -> Bool {
+        guard legacy1x else { return false }
+        return pass.raw.field("uniformSpecs")?.field(name)?.field("legacyRound")?.boolValue != true
+    }
+
     func encode(name: String, pass: GraphPass, frame: FrameState, size: RenderSize,
-                colorUniforms: Set<String> = []) throws -> Data {
+                colorUniforms: Set<String> = [], legacy1x: Bool? = nil) throws -> Data {
+        let legacy1x = legacy1x ?? pass.isLegacy1x
         switch self {
         case .direct(let type):
             let values: [Double]
             var writerType = type
             if let authored = pass.runtimeUniformValue(named: name, frame: frame) {
                 let sourceValue = AutomationEvaluator.resolve(authored, time: frame.time,
-                    parameterSpec: pass.raw.field("uniformSpecs")?.field(name), inputs: frame.inputs)
+                    parameterSpec: pass.raw.field("uniformSpecs")?.field(name), inputs: frame.inputs,
+                    legacy1x: legacy1x)
                 switch sourceValue {
                 case .array:
                     // createSingleUniformBuffer writes JavaScript arrays through
@@ -240,15 +247,15 @@ enum UniformPlan {
                     }
                     values = try Self.components(name: name, pass: pass, frame: frame,
                         size: size, colorUniforms: colorUniforms,
-                        expectedCount: Self.scalarCount(type))
+                        expectedCount: Self.scalarCount(type), legacy1x: legacy1x)
                 case .number, .bool:
                     values = try Self.components(name: name, pass: pass, frame: frame,
                         size: size, colorUniforms: colorUniforms,
-                        expectedCount: Self.scalarCount(type))
+                        expectedCount: Self.scalarCount(type), legacy1x: legacy1x)
                 case .string where colorUniforms.contains(name):
                     values = try Self.components(name: name, pass: pass, frame: frame,
                         size: size, colorUniforms: colorUniforms,
-                        expectedCount: Self.scalarCount(type))
+                        expectedCount: Self.scalarCount(type), legacy1x: legacy1x)
                 default:
                     values = Self.directDefault(type)
                 }
@@ -256,11 +263,12 @@ enum UniformPlan {
                 values = Self.isGlobal(name)
                     ? try Self.components(name: name, pass: pass, frame: frame,
                         size: size, colorUniforms: colorUniforms,
-                        expectedCount: Self.scalarCount(type))
+                        expectedCount: Self.scalarCount(type), legacy1x: legacy1x)
                     : Self.directDefault(type)
             }
+            let truncate = Self.shouldTruncateLegacyInt(name: name, pass: pass, legacy1x: legacy1x)
             let layout = try UniformLayout(fields: [UniformField(name: name, type: writerType)])
-            return try UniformWriter.encodeSource(values: [name: Self.convert(values, to: writerType)], layout: layout)
+            return try UniformWriter.encodeSource(values: [name: Self.convert(values, to: writerType, truncate: truncate)], layout: layout)
         case .structure(let fields):
             let layout = try UniformLayout(fields: fields)
             var values: [String: [Double]] = [:]
@@ -268,9 +276,11 @@ enum UniformPlan {
                 if field.name.hasPrefix("_") || field.name.lowercased().hasPrefix("pad") {
                     values[field.name] = [Double](repeating: 0, count: Self.scalarCount(field.type))
                 } else {
+                    let truncate = Self.shouldTruncateLegacyInt(name: field.name, pass: pass, legacy1x: legacy1x)
                     values[field.name] = Self.convert(try Self.components(name: field.name, pass: pass,
                         frame: frame, size: size, colorUniforms: colorUniforms,
-                        expectedCount: Self.scalarCount(field.type), aliases: true, sourceStruct: true), to: field.type)
+                        expectedCount: Self.scalarCount(field.type), aliases: true, sourceStruct: true,
+                        legacy1x: legacy1x), to: field.type, truncate: truncate)
                 }
             }
             var bytes = try UniformWriter.encodeSource(values: values, layout: layout)
@@ -282,7 +292,7 @@ enum UniformPlan {
             var slots = [Double](repeating: 0, count: count * 4)
             for entry in mappings {
                 let values = try Self.packedComponents(name: entry.name, componentCount: entry.components.count,
-                    pass: pass, frame: frame, size: size, colorUniforms: colorUniforms)
+                    pass: pass, frame: frame, size: size, colorUniforms: colorUniforms, legacy1x: legacy1x)
                 guard let start = entry.components.first else { continue }
                 for (offset, value) in values.enumerated() {
                     slots[entry.slot * 4 + start + offset] = value
@@ -304,14 +314,16 @@ enum UniformPlan {
     private static func packedComponents(name: String, componentCount: Int,
                                          pass: GraphPass, frame: FrameState,
                                          size: RenderSize,
-                                         colorUniforms: Set<String>) throws -> [Double] {
+                                         colorUniforms: Set<String>,
+                                         legacy1x: Bool = false) throws -> [Double] {
         let value: GraphValue
         if let explicit = pass.runtimeUniformValue(named: name, frame: frame), !explicit.isUndefined {
             value = AutomationEvaluator.resolve(explicit, time: frame.time,
-                parameterSpec: pass.raw.field("uniformSpecs")?.field(name), inputs: frame.inputs)
+                parameterSpec: pass.raw.field("uniformSpecs")?.field(name), inputs: frame.inputs,
+                legacy1x: legacy1x)
         } else {
             let global = try components(name: name, pass: pass, frame: frame,
-                size: size, colorUniforms: colorUniforms, aliases: true)
+                size: size, colorUniforms: colorUniforms, aliases: true, legacy1x: legacy1x)
             value = global.count == 1 ? .number(global[0]) : .array(global.map(GraphValue.number))
         }
         if componentCount == 1 {
@@ -338,9 +350,10 @@ enum UniformPlan {
         }
     }
 
-    // JavaScript Math.round followed by DataView's modulo-2^32 integer conversion.
+    // JavaScript Math.round (2.x) or WebIDL truncation toward zero (legacy 1.x)
+    // followed by DataView's modulo-2^32 integer conversion.
     // The public ABI writer remains strict; the source runtime performs this coercion.
-    private static func convert(_ values: [Double], to type: UniformType) -> [Double] {
+    private static func convert(_ values: [Double], to type: UniformType, truncate: Bool = false) -> [Double] {
         let scalar: UniformType
         switch type {
         case .vector(let element, _): scalar = element
@@ -349,7 +362,7 @@ enum UniformPlan {
         guard scalar == .i32 || scalar == .u32 else { return values }
         return values.map { value in
             guard value.isFinite else { return 0 }
-            let rounded = DiscreteInt.jsMathRound(value)
+            let rounded = truncate ? value.rounded(.towardZero) : DiscreteInt.jsMathRound(value)
             let remainder = rounded.truncatingRemainder(dividingBy: 4_294_967_296)
             let unsigned = remainder < 0 ? remainder + 4_294_967_296 : remainder
             return scalar == .i32 && unsigned >= 2_147_483_648 ? unsigned - 4_294_967_296 : unsigned
@@ -368,10 +381,12 @@ enum UniformPlan {
 
     private static func components(name: String, pass: GraphPass, frame: FrameState,
                                    size: RenderSize, colorUniforms: Set<String>,
-                                   expectedCount: Int? = nil, aliases: Bool = false, sourceStruct: Bool = false) throws -> [Double] {
+                                   expectedCount: Int? = nil, aliases: Bool = false,
+                                   sourceStruct: Bool = false, legacy1x: Bool = false) throws -> [Double] {
         if let raw = pass.runtimeUniformValue(named: name, frame: frame), !raw.isUndefined {
             let value = AutomationEvaluator.resolve(raw, time: frame.time,
-                parameterSpec: pass.raw.field("uniformSpecs")?.field(name), inputs: frame.inputs)
+                parameterSpec: pass.raw.field("uniformSpecs")?.field(name), inputs: frame.inputs,
+                legacy1x: legacy1x)
             if sourceStruct {
                 let count = expectedCount ?? 1
                 switch value {
@@ -403,7 +418,7 @@ enum UniformPlan {
         if aliases {
             if name == "width" || name == "height" {
                 let resolution = try components(name: "resolution", pass: pass, frame: frame, size: size,
-                    colorUniforms: colorUniforms)
+                    colorUniforms: colorUniforms, legacy1x: legacy1x)
                 return [resolution.indices.contains(name == "width" ? 0 : 1) ? resolution[name == "width" ? 0 : 1] : 0]
             }
             if name == "channels" || (sourceStruct && name == "channelCount") { return [4] }

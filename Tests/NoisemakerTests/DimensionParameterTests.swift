@@ -109,6 +109,15 @@ struct DimensionParameterTests {
         let compiler = try NoisemakerCompiler()
         for graph in [try compiler.compile(source: source), try compiler.compileForHost(source: source)] {
             for name in ["global_xyz_node_1", "global_vel_node_1", "global_rgba_node_1",
+                         "global_physarum_base_color_chain_0"] {
+                let texture = try requireValue(graph.textures.first { $0.key == name })
+                expectEqual(try texture.width.resolve(screen: 256, parameters: graph.dimensionParameters), 256, name)
+                expectEqual(try texture.height.resolve(screen: 256, parameters: graph.dimensionParameters), 256, name)
+            }
+        }
+        let legacySource = "search points, synth, render\nshaders 1\nsolid().pointsEmit(stateSize: () => 128).physarum().pointsRender().write(o0)\n\nrender(o0)\n"
+        for graph in [try compiler.compile(source: legacySource), try compiler.compileForHost(source: legacySource)] {
+            for name in ["global_xyz_node_1", "global_vel_node_1", "global_rgba_node_1",
                          "global_physarum_base_color_node_1"] {
                 let texture = try requireValue(graph.textures.first { $0.key == name })
                 expectEqual(try texture.width.resolve(screen: 256, parameters: graph.dimensionParameters), 256, name)

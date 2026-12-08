@@ -16,8 +16,15 @@ public extension NoisemakerCompiler {
     /// `compileStages` continues to expose the exact, unmodified compiler stages.
     func compileForHost(source: String) throws -> RenderGraph {
         let stages = try compileStages(source: source)
+        let activeRegistry: EffectRegistry
+        if let edition = stages.graph.field("shadersEdition")?.stringValue,
+           let store = legacy1xStore {
+            activeRegistry = try store.registry(for: edition)
+        } else {
+            activeRegistry = registry
+        }
         let prepared = try InitialProgramState.apply(to: stages.graph, source: source,
-                                                     validated: stages.validated, registry: registry)
+                                                     validated: stages.validated, registry: activeRegistry)
         return try RenderGraph(exportedCaseData: makeRenderGraphInput(prepared))
     }
 }

@@ -38,6 +38,7 @@ public struct GraphPass {
     public let uniforms: [GraphField]
     public let entryPoint: String
     public let repeatCount: Int
+    public let isLegacy1x: Bool
     let repeatSpec: GraphRepeatSpec
     let conditions: GraphConditions?
 
@@ -48,7 +49,8 @@ public struct GraphPass {
 
     init(id: String, program: String, raw: GraphValue, inputs: [GraphNamedValue],
          outputs: [GraphNamedValue], uniforms: [GraphField], entryPoint: String,
-         repeatCount: Int, repeatSpec: GraphRepeatSpec? = nil, conditions: GraphConditions? = nil) {
+         repeatCount: Int, repeatSpec: GraphRepeatSpec? = nil, conditions: GraphConditions? = nil,
+         isLegacy1x: Bool = false) {
         self.id = id
         self.program = program
         self.raw = raw
@@ -57,11 +59,12 @@ public struct GraphPass {
         self.uniforms = uniforms
         self.entryPoint = entryPoint
         self.repeatCount = repeatCount
+        self.isLegacy1x = isLegacy1x
         self.repeatSpec = repeatSpec ?? .fixed(repeatCount)
         self.conditions = conditions
     }
 
-    func resolvedRepeatCount(frame: FrameState) throws -> Int {
+    func resolvedRepeatCount(frame: FrameState, legacy1x: Bool? = nil) throws -> Int {
         switch repeatSpec {
         case .fixed(let count):
             return count
@@ -70,7 +73,8 @@ public struct GraphPass {
                 return 1
             }
             let resolved = AutomationEvaluator.resolve(authored, time: frame.time,
-                parameterSpec: raw.field("uniformSpecs")?.field(name), inputs: frame.inputs)
+                parameterSpec: raw.field("uniformSpecs")?.field(name), inputs: frame.inputs,
+                legacy1x: legacy1x ?? isLegacy1x)
             guard case .number(let number) = resolved else {
                 return 1
             }
@@ -91,14 +95,15 @@ struct GraphConditions {
     let skipIf: [GraphPredicate]
     let runIf: [GraphPredicate]
 
-    func shouldSkip(pass: GraphPass, frame: FrameState) -> Bool {
+    func shouldSkip(pass: GraphPass, frame: FrameState, legacy1x: Bool? = nil) -> Bool {
+        let useLegacy1x = legacy1x ?? pass.isLegacy1x
         func matches(_ condition: GraphPredicate) -> Bool {
             let raw = pass.runtimeUniformValue(named: condition.uniform, frame: frame)
             let resolved: GraphValue
             if let raw, !raw.isNullish {
                 resolved = AutomationEvaluator.resolve(raw, time: frame.time,
                     parameterSpec: pass.raw.field("uniformSpecs")?.field(condition.uniform),
-                    inputs: frame.inputs)
+                    inputs: frame.inputs, legacy1x: useLegacy1x)
             } else {
                 switch condition.uniform {
                 case "frame": resolved = .number(Double(frame.frameIndex))
@@ -135,6 +140,9 @@ public struct RenderGraph {
     public let raw: GraphValue
     public let id: String
     public let source: String
+    public let shaders: String?
+    public let shadersEdition: String?
+    public var isLegacy1x: Bool { shaders != nil || shadersEdition != nil }
     public let passes: [GraphPass]
     public let programs: [String: GraphProgram]
     public let allocations: [GraphNamedValue]
@@ -164,7 +172,7 @@ public struct RenderGraph {
             throw GraphDiagnostic.invalid("graph must be a tagged object")
         }
         try Self.validateFields(graphFields, allowed: [
-            "id", "source", "passes", "programs", "allocations", "textures", "renderSurface", "mediaSteps", "compiledAt"
+            "id", "source", "shaders", "shadersEdition", "passes", "programs", "allocations", "textures", "renderSurface", "mediaSteps", "compiledAt"
         ], context: "graph")
         guard let id = graph.field("id")?.stringValue,
               let source = graph.field("source")?.stringValue,
@@ -222,6 +230,8 @@ public struct RenderGraph {
                 vertexEntryPoint: vertexEntry,
                 stage: stage, defaultEntryPoint: defaultEntryPoint)
         }
+        let graphIsLegacy1x = graph.field("shaders")?.stringValue != nil
+            || graph.field("shadersEdition")?.stringValue != nil
         let passes = try passValues.enumerated().map { index, value -> GraphPass in
             guard let fields = value.objectFields else {
                 throw GraphDiagnostic.invalid("pass \(index) is not an object")
@@ -449,7 +459,8 @@ public struct RenderGraph {
             let entryPoint = requestedEntry ?? programs[program]!.defaultEntryPoint
             return GraphPass(id: id, program: program, raw: value, inputs: inputs,
                 outputs: outputs, uniforms: uniforms, entryPoint: entryPoint,
-                repeatCount: repeatCount, repeatSpec: repeatSpec, conditions: conditions)
+                repeatCount: repeatCount, repeatSpec: repeatSpec, conditions: conditions,
+                isLegacy1x: graphIsLegacy1x)
         }
         let textures = try textureValues.map { item -> GraphTexture in
             guard let fields = item.value.objectFields else {
@@ -662,6 +673,8 @@ public struct RenderGraph {
         self.raw = graph
         self.id = id
         self.source = source
+        self.shaders = graph.field("shaders")?.stringValue
+        self.shadersEdition = graph.field("shadersEdition")?.stringValue
         self.passes = passes
         self.programs = programs
         self.allocations = allocations

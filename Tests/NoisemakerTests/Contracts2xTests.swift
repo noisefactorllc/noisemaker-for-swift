@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import Noisemaker
@@ -79,6 +80,18 @@ import Testing
         // Forbidden enable/requires inside included file fails closed.
         let forbidden = ["shared/bad.wgsl": "enable f16;\n"]
         expectThrows(try ShaderPreprocessor.preprocessWGSL("#include \"shared/bad.wgsl\"\n", includes: forbidden))
+        // Duplicate include fails closed with duplicateInclude.
+        expectThrows(try ShaderPreprocessor.preprocessWGSL("#include \"shared/hash.wgsl\"\n#include \"shared/hash.wgsl\"\n")) { error in
+            if case ShaderPreprocessError.duplicateInclude = error { return }
+            Issue.record("expected duplicateInclude, got \(error)")
+        }
+        // Bundled shared/hash.wgsl matches canonical digest and nm-include-v1 framing.
+        let bundledHash = try #require(ShaderPreprocessor.builtInWGSLIncludes["shared/hash.wgsl"])
+        let bundledSha = SHA256.hash(data: Data(bundledHash.utf8)).map { String(format: "%02x", $0) }.joined()
+        #expect(bundledSha == "6563b6655600eaed848d415b7f5820079b113885f8fdb822ef0ae4cb159d8749")
+        let digestSrc = "#include \"shared/hash.wgsl\"\n@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }\n"
+        let digest = try ShaderPreprocessor.digestWGSLIncludes(stagePath: "stage.wgsl", source: digestSrc)
+        #expect(digest == "83953c53d95136741f84a146e0d8e1455303fdbed00f3a2a641c98e6e47193be")
 
         // Compiler expands #include on registered portable WGSL effect into resolvedWGSL.
         var registry = try EffectRegistry.bundled()
@@ -358,18 +371,26 @@ import Testing
 
     @Test func portableV2FormatAdmissionAndDefinitionFields() throws {
         let shader = ["main": "@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }"]
-        let v2Def = #"{"format":"noisemaker-portable-effect","version":2,"name":"V2 Probe","namespace":"user","func":"v2Probe","starter":true,"tiling":"tileable","tilingReason":"periodic lattice","samplingRadius":2,"loopLevel":"exact","inheritsSeed":true,"cooperatingGroups":[],"globals":{"mode":{"type":"int","default":0,"displayOrder":["a","b"],"choices":{"a":0,"b":1}},"tex":{"type":"surface","category":"input","default":"none","unset":"black"}},"passes":{"main":{"program":"main","inputs":{},"outputs":{"color":"outputTex"}}}}"#
+        let v2Def = #"{"format":"noisemaker-portable-effect","version":2,"name":"V2 Probe","namespace":"user","func":"v2Probe","starter":true,"tiling":"exact","tilingReason":"periodic lattice","samplingRadius":2,"loopLevel":"exact","inheritsSeed":true,"cooperatingGroups":[],"globals":{"mode":{"type":"int","default":0,"displayOrder":["a","b"],"choices":{"a":0,"b":1}},"tex":{"type":"surface","category":"input","default":"none","unset":"black"}},"passes":{"main":{"program":"main","inputs":{},"outputs":{"color":"outputTex"}}}}"#
         var registry = try EffectRegistry.bundled()
         try registry.registerPortable(definitionJSON: Data(v2Def.utf8), shaderSources: shader)
         #expect(registry.effect(key: "user.v2Probe") != nil)
 
-        // Unsupported format/version fail closed.
+        // Legacy definition without format is admitted even with version: 1.
+        let legacyDef = #"{"version":1,"name":"Legacy Probe","namespace":"user","func":"legacyProbe","starter":true,"passes":[{"program":"main","outputs":{"color":"outputTex"}}]}"#
+        try registry.registerPortable(definitionJSON: Data(legacyDef.utf8), shaderSources: shader)
+        #expect(registry.effect(key: "user.legacyProbe") != nil)
+
+        // Unsupported format/version/tiling/loopLevel fail closed.
         let rejectedDefs = [
             #"{"format":"wrong-format","version":2,"name":"Bad","namespace":"user","func":"badFmt","passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":1,"name":"Bad","namespace":"user","func":"badV1","passes":[{"program":"main"}]}"#,
             #"{"format":"noisemaker-portable-effect","version":3,"name":"Bad","namespace":"user","func":"badV3","passes":[{"program":"main"}]}"#,
             #"{"format":"noisemaker-portable-effect","version":0,"name":"Bad","namespace":"user","func":"badV0","passes":[{"program":"main"}]}"#,
             #"{"format":"noisemaker-portable-effect","version":"2","name":"Bad","namespace":"user","func":"badVStr","passes":[{"program":"main"}]}"#,
             #"{"format":"noisemaker-portable-effect","version":2.5,"name":"Bad","namespace":"user","func":"badVFloat","passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"badTiling","tiling":"tileable","passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"badLoop","loopLevel":"seamless","passes":[{"program":"main"}]}"#,
         ]
         for bad in rejectedDefs {
             var fresh = try EffectRegistry.bundled()
@@ -479,5 +500,155 @@ import Testing
         """)
         #expect(meshGraph.externalTextureNames.contains("global_mesh0_positions_id_hero@render.meshLoader"))
         #expect(!meshGraph.globalSurfaceNames.contains("mesh0_positions_id_hero@render.meshLoader"))
+    }
+
+    @Test func legacy1xEditionRoutingIsolationAndFailClosed() throws {
+        let store = try Legacy1xStore.bundled()
+        #expect(try store.resolveEdition("1") == "1.5.48")
+        #expect(try store.resolveEdition("1.0") == "1.0.359")
+        #expect(try store.resolveEdition("1.0.353") == "1.0.353")
+
+        let compiler = try NoisemakerCompiler()
+        var landscapeShaders: [String: String] = [:]
+        for (precision, expectedEdition) in [("1", "1.5.48"), ("1.0", "1.0.359"), ("1.0.353", "1.0.353")] {
+            let source = "search synth3d, render\nshaders \(precision)\nheightmap3d().renderLandscape3d().write(o0)\nrender(o0)\n"
+            let graph = try compiler.compile(source: source)
+            #expect(graph.shaders == precision)
+            #expect(graph.shadersEdition == expectedEdition)
+            #expect(graph.isLegacy1x)
+            let prog = try #require(graph.programs.values.first { $0.id.contains("landscape") })
+            landscapeShaders[precision] = prog.resolvedWGSL
+            #expect(prog.resolvedWGSL.contains(try store.wgslSource(for: precision, effectKey: "render/renderLandscape3d", program: "landscape")))
+        }
+        // All three bundled 1.x editions carry distinct landscape WGSL.
+        #expect(Set(landscapeShaders.values).count == 3)
+
+        // Parameter updates preserve shaders / shadersEdition on legacy graphs.
+        let legacyNoise = try compiler.compile(source: "search synth\nshaders 1.0\nnoise(seed: 1).write(o0)\nrender(o0)\n")
+        let legacyReg = try store.registry(for: "1.0")
+        let updatedLegacy = try legacyNoise.updatedParameter(stepIndex: 0, name: "seed", value: .number(7), registry: legacyReg)
+        #expect(updatedLegacy.shaders == "1.0")
+        #expect(updatedLegacy.shadersEdition == "1.0.359")
+        #expect(updatedLegacy.isLegacy1x)
+
+        // Unbundled edition or absent store fails closed with ERR_UNSUPPORTED_SHADERS_EDITION.
+        expectThrows(try compiler.compile(source: "search synth\nshaders 1.9.9\nnoise().write(o0)\nrender(o0)\n")) { error in
+            #expect("\(error)".contains("ERR_UNSUPPORTED_SHADERS_EDITION"))
+        }
+        let noStoreCompiler = NoisemakerCompiler(registry: try EffectRegistry.bundled(), legacy1xStore: nil)
+        expectThrows(try noStoreCompiler.compile(source: "search synth\nshaders 1\nnoise().write(o0)\nrender(o0)\n")) { error in
+            #expect("\(error)".contains("ERR_UNSUPPORTED_SHADERS_EDITION"))
+        }
+    }
+
+    @Test func uniformSpecsAndIntegerCoercionParityAcross2xAndLegacy1x() throws {
+        let compiler = try NoisemakerCompiler()
+        let g2 = try compiler.compile(source: "search synth\nnoise(seed: 1).write(o0)\nrender(o0)\n")
+        let g1 = try compiler.compile(source: "search synth\nshaders 1\nnoise(seed: 1).write(o0)\nrender(o0)\n")
+
+        // Both 2.x and legacy 1.x emit uniformSpecs[u].type for int/float globals.
+        #expect(g2.passes.first?.raw.field("uniformSpecs")?.field("seed")?.field("type")?.stringValue == "int")
+        #expect(g1.passes.first?.raw.field("uniformSpecs")?.field("seed")?.field("type")?.stringValue == "int")
+        #expect(g1.passes.first?.raw.field("uniformSpecs")?.field("scaleX")?.field("type")?.stringValue == "float")
+
+        // Conditional choice int uniforms carry legacyRound: true in both editions.
+        let cond2 = try compiler.compile(source: "search synth, filter\nnoise(seed: 1).blur().write(o0)\nrender(o0)\n")
+        let cond1 = try compiler.compile(source: "search synth, filter\nshaders 1\nnoise(seed: 1).blur().write(o0)\nrender(o0)\n")
+        for g in [cond2, cond1] {
+            let hasTypedSpecs = g.passes.contains { $0.raw.field("uniformSpecs")?.objectFields?.isEmpty == false }
+            #expect(hasTypedSpecs)
+        }
+
+        // UniformPlan.encode truncates toward zero for non-legacyRound ints under legacy 1.x,
+        // and rounds half-toward-+infinity on 2.x.
+        let saw = GraphValue.object([
+            GraphField(name: "type", value: .string("Oscillator")),
+            GraphField(name: "oscType", value: .number(2)),
+            GraphField(name: "min", value: .number(0)),
+            GraphField(name: "max", value: .number(1)),
+            GraphField(name: "speed", value: .number(1)),
+            GraphField(name: "offset", value: .number(0)),
+        ])
+        let passRaw = GraphValue.object([
+            GraphField(name: "uniforms", value: .object([
+                GraphField(name: "count", value: saw),
+            ])),
+            GraphField(name: "uniformSpecs", value: .object([
+                GraphField(name: "count", value: .object([
+                    GraphField(name: "type", value: .string("int")),
+                    GraphField(name: "min", value: .number(-5)),
+                    GraphField(name: "max", value: .number(5)),
+                ])),
+            ])),
+        ])
+        let pass = GraphPass(
+            id: "p0",
+            program: "prog",
+            raw: passRaw,
+            inputs: [],
+            outputs: [],
+            uniforms: [GraphField(name: "count", value: saw)],
+            entryPoint: "main",
+            repeatCount: 1
+        )
+        let plan = UniformPlan.direct(.i32)
+        let size = try RenderSize(width: 16, height: 16)
+        // t = 0.23 -> -5 + 0.23 * 10 = -2.7: 2.x rounds to -3; legacy 1.x truncates to -2.
+        let frameNeg = FrameState(time: 0.23, delta: 0, frameIndex: 0)
+        let bytes2Neg = try plan.encode(name: "count", pass: pass, frame: frameNeg, size: size, legacy1x: false)
+        let bytes1Neg = try plan.encode(name: "count", pass: pass, frame: frameNeg, size: size, legacy1x: true)
+        let val2Neg = bytes2Neg.withUnsafeBytes { $0.load(as: Int32.self) }
+        let val1Neg = bytes1Neg.withUnsafeBytes { $0.load(as: Int32.self) }
+        #expect(val2Neg == -3)
+        #expect(val1Neg == -2)
+        // t = 0.77 -> -5 + 0.77 * 10 = 2.7: 2.x rounds to 3; legacy 1.x truncates to 2.
+        let framePos = FrameState(time: 0.77, delta: 0, frameIndex: 0)
+        let bytes2Pos = try plan.encode(name: "count", pass: pass, frame: framePos, size: size, legacy1x: false)
+        let bytes1Pos = try plan.encode(name: "count", pass: pass, frame: framePos, size: size, legacy1x: true)
+        let val2Pos = bytes2Pos.withUnsafeBytes { $0.load(as: Int32.self) }
+        let val1Pos = bytes1Pos.withUnsafeBytes { $0.load(as: Int32.self) }
+        #expect(val2Pos == 3)
+        #expect(val1Pos == 2)
+    }
+
+    @Test func multiInstanceParticleBehaviorsIsolatePrivateGlobalsWhileSharingXyzVelRgba() throws {
+        let compiler = try NoisemakerCompiler()
+        let graph = try compiler.compile(source: """
+        search synth, points, render
+        noise(seed: 1).write(o1)
+        noise(seed: 2).pointsEmit(stateSize: x64).flow(heightTex: read(o1)).flow(heightTex: read(o1)).pointsRender().pointsRender().write(o0)
+        render(o0)
+        """)
+        let flowPasses = graph.passes.filter { $0.raw.field("effectFunc")?.stringValue == "flow" }
+        let flowBaseColorOutputs = Set(flowPasses.compactMap { pass -> String? in
+            for out in pass.outputs {
+                if let name = out.value.stringValue, name.hasPrefix("global_flow_base_color") {
+                    return name
+                }
+            }
+            return nil
+        })
+        #expect(flowBaseColorOutputs.count == 2, "two flow() instances must isolate global_flow_base_color, got \(flowBaseColorOutputs)")
+
+        let renderPasses = graph.passes.filter { $0.raw.field("effectFunc")?.stringValue == "pointsRender" }
+        let trailOutputs = Set(renderPasses.compactMap { pass -> String? in
+            for out in pass.outputs {
+                if let name = out.value.stringValue, name.hasPrefix("global_points_trail") {
+                    return name
+                }
+            }
+            return nil
+        })
+        #expect(trailOutputs.count == 2, "two pointsRender() instances must isolate global_points_trail, got \(trailOutputs)")
+
+        let xyzRefs = Set(flowPasses.compactMap { pass -> String? in
+            for inp in pass.inputs {
+                if let name = inp.value.stringValue, name.hasPrefix("global_xyz") {
+                    return name
+                }
+            }
+            return nil
+        })
+        #expect(xyzRefs.count == 1, "cooperating particle behaviors must still share global_xyz on particleID, got \(xyzRefs)")
     }
 }

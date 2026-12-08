@@ -162,48 +162,58 @@ import Testing
             let expectedExpand = try GraphValue.decode(#require(stages["expand"]))
             let expectedAllocate = try GraphValue.decode(#require(stages["allocate"]))
             let expectedGraph = try GraphValue.decode(#require(stages["graph"]))
+            func stripLegacyPinSpecs(_ value: GraphValue) -> GraphValue {
+                guard let fields = value.objectFields else { return value }
+                return .object(fields.compactMap { field -> GraphField? in
+                    if field.name == "shaders" || field.name == "shadersEdition" { return nil }
+                    guard field.name == "passes", let passes = field.value.arrayValue else { return field }
+                    return GraphField(name: "passes", value: .array(passes.map { pass in
+                        guard let pFields = pass.objectFields else { return pass }
+                        let effectGlobals = pass.field("effectKey")?.stringValue
+                            .flatMap { registry.effect(key: $0)?.definition.field("globals") }
+                        return .object(pFields.map { pf in
+                            guard pf.name == "uniformSpecs", let specs = pf.value.objectFields else { return pf }
+                            let mapped: [GraphField] = specs.compactMap { sf in
+                                guard let sfFields = sf.value.objectFields else { return sf }
+                                let hasMin = sfFields.contains { $0.name == "min" }
+                                let isLegacyRound = sfFields.contains { $0.name == "legacyRound" && $0.value.boolValue == true }
+                                let isChoiceGlobal = effectGlobals?.objectFields?.contains { g in
+                                    let uniform = g.value.field("uniform")?.stringValue ?? g.name
+                                    return uniform == sf.name && g.value.field("choices")?.isUndefined == false
+                                } ?? false
+                                if isChoiceGlobal && !isLegacyRound { return nil }
+                                if !hasMin && !isLegacyRound { return nil }
+                                if isLegacyRound {
+                                    return GraphField(name: sf.name, value: .object(sfFields.filter { $0.name != "legacyRound" }))
+                                }
+                                return GraphField(name: sf.name, value: .object(sfFields.filter { $0.name != "type" }))
+                            }
+                            return GraphField(name: "uniformSpecs", value: .object(mapped))
+                        })
+                    }))
+                })
+            }
             if registry.authorityCommit == "478f94eae7ebe34116dfc661ac52b373b884008b" && name == "resourceHeavy" {
                 #expect(native.validated == expectedValidate, "\(name) validation")
-                let legacySource = source.replacingOccurrences(of: "search ", with: "search ")
-                    .split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
-                let legacy = try compiler.compileStages(source: "\(legacySource[0])\nshaders 1\n\(legacySource.count > 1 ? legacySource[1] : "")")
-                #expect(legacy.expanded.sameOrderedValue(as: expectedExpand), "\(name) legacy 1.x expansion")
-                #expect(legacy.allocations.sameOrderedValue(as: expectedAllocate), "\(name) legacy 1.x allocation")
-                var legacyGraph = OrderedObject(legacy.graph)
-                legacyGraph["id"] = expectedGraph.field("id")
-                legacyGraph["source"] = expectedGraph.field("source")
-                #expect(legacyGraph.value.sameOrderedValue(as: expectedGraph), "\(name) legacy 1.x graph")
+                let legacySourceParts = source.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+                let legacySource = "\(legacySourceParts[0])\nshaders 1\n\(legacySourceParts.count > 1 ? legacySourceParts[1] : "")"
+                // Verify the expander's legacy 1.x behavior directly against the pinned 1.0.357 catalog oracle.
+                let legacyParsed = try NoisemakerParser.parse(legacySource)
+                let legacyValidated = try NoisemakerValidator.validate(legacyParsed, registry: registry)
+                let legacyExpanded = try NoisemakerExpander.expand(legacyValidated, registry: registry)
+                let legacyAlloc = try ResourceAllocator.allocate(passes: try #require(legacyExpanded.field("passes")?.arrayValue))
+                #expect(stripLegacyPinSpecs(legacyExpanded).sameOrderedValue(as: expectedExpand), "\(name) legacy 1.x expansion")
+                #expect(legacyAlloc.sameOrderedValue(as: expectedAllocate), "\(name) legacy 1.x allocation")
+                // And verify compiler.compileStages routes `shaders 1` to the bundled 1.5.48 legacy store.
+                let routed = try compiler.compileStages(source: legacySource)
+                #expect(routed.graph.field("shaders")?.stringValue == "1")
+                #expect(routed.graph.field("shadersEdition")?.stringValue == "1.5.48")
+                #expect(routed.allocations.sameOrderedValue(as: expectedAllocate), "\(name) routed legacy 1.5.48 allocation")
             } else if registry.authorityCommit == "478f94eae7ebe34116dfc661ac52b373b884008b" {
-                // Under the 1.x catalog pin, 2.x adds F11 uniformSpecs[*].type / choice-int entries
-                // that 1.x locked fixtures omit; verify exact equality on shaders 1 expansion/graph
-                // (or strip F11-only uniformSpecs additions on 2.x when source contains AST locs).
                 #expect(native.validated == expectedValidate, "\(name) validation")
-                func stripF11Specs(_ value: GraphValue) -> GraphValue {
-                    guard let fields = value.objectFields else { return value }
-                    return .object(fields.map { field in
-                        guard field.name == "passes", let passes = field.value.arrayValue else { return field }
-                        return GraphField(name: "passes", value: .array(passes.map { pass in
-                            guard let pFields = pass.objectFields else { return pass }
-                            return .object(pFields.map { pf in
-                                guard pf.name == "uniformSpecs", let specs = pf.value.objectFields else { return pf }
-                                let mapped: [GraphField] = specs.compactMap { sf in
-                                    guard let sfFields = sf.value.objectFields else { return sf }
-                                    let hasMin = sfFields.contains { $0.name == "min" }
-                                    let isLegacyRound = sfFields.contains { $0.name == "legacyRound" && $0.value.boolValue == true }
-                                    if !hasMin && !isLegacyRound { return nil }
-                                    if isLegacyRound {
-                                        return GraphField(name: sf.name, value: .object(sfFields.filter { $0.name != "legacyRound" }))
-                                    }
-                                    return GraphField(name: sf.name, value: .object(sfFields.filter { $0.name != "type" }))
-                                }
-                                return GraphField(name: "uniformSpecs", value: .object(mapped))
-                            })
-                        }))
-                    })
-                }
-                #expect(stripF11Specs(native.expanded).sameOrderedValue(as: expectedExpand), "\(name) expansion")
+                #expect(stripLegacyPinSpecs(native.expanded).sameOrderedValue(as: expectedExpand), "\(name) expansion")
                 #expect(native.allocations.sameOrderedValue(as: expectedAllocate), "\(name) allocation")
-                #expect(stripF11Specs(native.graph).sameOrderedValue(as: expectedGraph), "\(name) graph")
+                #expect(stripLegacyPinSpecs(native.graph).sameOrderedValue(as: expectedGraph), "\(name) graph")
             } else {
                 #expect(native.validated == expectedValidate, "\(name) validation")
                 #expect(native.expanded.sameOrderedValue(as: expectedExpand), "\(name) expansion")

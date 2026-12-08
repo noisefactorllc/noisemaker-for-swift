@@ -129,7 +129,14 @@ public final class NoisemakerRenderer {
         guard (256...deviceLimit).contains(limit), size.width <= limit, size.height <= limit else {
             throw GraphDiagnostic.invalid("texture capability profile exceeds device or render dimensions")
         }
-        let effectRegistry = try registry ?? EffectRegistry.bundled()
+        let effectRegistry: EffectRegistry
+        if let registry {
+            effectRegistry = registry
+        } else if let edition = graph.shadersEdition {
+            effectRegistry = try Legacy1xStore.bundled().registry(for: edition)
+        } else {
+            effectRegistry = try EffectRegistry.bundled()
+        }
         var graph = try graph.clampingVolumeSizes(maximumTextureDimension2D: limit, registry: effectRegistry)
         let bundledVertex = try? EffectRegistry.bundled().defaultVertex
         let sourceHash = SHA256.hash(data: Data(defaultVertexWGSL.utf8))
@@ -360,8 +367,8 @@ public final class NoisemakerRenderer {
         }
         for prepared in passes {
             let pass = prepared.graphPass
-            if pass.conditions?.shouldSkip(pass: pass, frame: frame) == true { continue }
-            let iterations = try pass.resolvedRepeatCount(frame: frame)
+            if pass.conditions?.shouldSkip(pass: pass, frame: frame, legacy1x: graph.isLegacy1x) == true { continue }
+            let iterations = try pass.resolvedRepeatCount(frame: frame, legacy1x: graph.isLegacy1x)
             for _ in 0..<iterations {
                 let resolved = try passTargets(pass, targets: targets, surfaces: surfaceFrame)
                 switch prepared.pipeline {
@@ -596,7 +603,7 @@ public final class NoisemakerRenderer {
             throw GraphDiagnostic.missing("pass \(pass.id) uniform plan \(resource.name)")
         }
         let data = try plan.encode(name: resource.name, pass: pass, frame: frame,
-            size: size, colorUniforms: colorUniforms)
+            size: size, colorUniforms: colorUniforms, legacy1x: graph.isLegacy1x)
         if resource.name == "audioWaveform" || resource.name == "audioSpectrum" {
             guard data.count == 512 else {
                 throw GraphDiagnostic.invalid("audio uniform binding must be 512 bytes")

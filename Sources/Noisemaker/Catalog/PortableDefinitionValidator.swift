@@ -24,16 +24,31 @@ enum PortableDefinitionValidator {
         return nil
     }
 
+    private static let validTilingModes: Set<String> = ["exact", "approximate", "none"]
+    private static let validLoopLevels: Set<String> = ["exact", "approximate", "none", "fixed", "non-looping"]
+
     static func validateMetadata(_ definition: GraphValue) -> String? {
         guard definition.objectFields != nil else { return "expected a definition object" }
+        // Only definitions declaring `format` enter Portable Effect v2 envelope admission;
+        // legacy definitions without `format` pass regardless of any `version` field.
         if let format = definition.field("format") {
             guard format.stringValue == "noisemaker-portable-effect" else {
                 return "unsupported Portable format"
             }
+            guard let version = definition.field("version"),
+                  case .number(let num) = version,
+                  num.isFinite, num.rounded() == num, num == 2 else {
+                return "unsupported Portable version (supported: 2)"
+            }
         }
-        if let version = definition.field("version") {
-            guard case .number(let num) = version, num == 1 || num == 2 else {
-                return "unsupported Portable version (supported: 1, 2)"
+        if let tiling = definition.field("tiling") {
+            guard let mode = tiling.stringValue, validTilingModes.contains(mode) else {
+                return "tiling must be one of exact, approximate, none"
+            }
+        }
+        if let loopLevel = definition.field("loopLevel") {
+            guard let level = loopLevel.stringValue, validLoopLevels.contains(level) else {
+                return "loopLevel must be a valid loop level"
             }
         }
         if let starter = definition.field("starter"), bool(starter) == nil {

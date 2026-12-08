@@ -111,6 +111,47 @@ public struct EffectRegistry: Sendable {
         }
     }
 
+    internal init(authorityCommit: String,
+                  sourceManifestSha256: String,
+                  effects: [CatalogEffect],
+                  validatorOps: ParserValue,
+                  mergedEnums: ParserValue,
+                  stdEnums: ParserValue,
+                  stdEnumsGraph: GraphValue,
+                  paramAliases: GraphValue,
+                  effectAliases: GraphValue,
+                  defaultVertex: GraphValue,
+                  blitProgram: GraphValue,
+                  paletteTable: [GraphValue],
+                  starterOps: [String]) throws {
+        self.authorityCommit = authorityCommit
+        self.sourceManifestSha256 = sourceManifestSha256
+        self.effects = effects
+        self.validatorOps = validatorOps
+        self.mergedEnums = mergedEnums
+        self.stdEnums = stdEnums
+        self.stdEnumsGraph = stdEnumsGraph
+        self.paramAliases = paramAliases
+        self.effectAliases = effectAliases
+        self.defaultVertex = defaultVertex
+        self.blitProgram = blitProgram
+        self.paletteTable = paletteTable
+        self.starterOps = starterOps
+        self.starters = Set(starterOps)
+        var byKey: [String: Int] = [:]
+        var byRegistration: [String: Int] = [:]
+        for (index, eff) in effects.enumerated() {
+            byKey[eff.key] = index
+            for regKey in eff.registrationKeys { byRegistration[regKey] = index }
+        }
+        self.effectsByKey = byKey
+        self.effectsByRegistrationKey = byRegistration
+        guard validatorOps.fields?.count == effects.count,
+              starters.count == starterOps.count else {
+            throw CatalogError.malformed("validator op or starter inventory is inconsistent")
+        }
+    }
+
     private static let bundledBaseline: Result<EffectRegistry, CatalogError> = {
         #if SWIFT_PACKAGE
         guard let url = Bundle.module.url(forResource: "catalog", withExtension: "json") else {

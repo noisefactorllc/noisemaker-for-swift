@@ -1,9 +1,11 @@
+import CryptoKit
 import Foundation
 
 public enum ShaderPreprocessError: Error, Equatable, CustomStringConvertible, LocalizedError, Sendable {
     case invalidInclude(String)
     case missingInclude(String)
     case cyclicInclude(String)
+    case duplicateInclude(String)
     case forbiddenDirective(String)
 
     public var description: String {
@@ -11,6 +13,7 @@ public enum ShaderPreprocessError: Error, Equatable, CustomStringConvertible, Lo
         case .invalidInclude(let detail): return "Invalid shader #include: \(detail)"
         case .missingInclude(let detail): return "Missing shader #include: \(detail)"
         case .cyclicInclude(let detail): return "Cyclic shader #include: \(detail)"
+        case .duplicateInclude(let detail): return "Duplicate shader #include: \(detail)"
         case .forbiddenDirective(let detail): return "Forbidden directive in included shader: \(detail)"
         }
     }
@@ -92,9 +95,26 @@ public enum ShaderPreprocessor {
     }
     """
 
-    public static let builtInWGSLIncludes: [String: String] = [
-        "shared/hash.wgsl": sharedHashWGSL
-    ]
+    public static let builtInWGSLIncludes: [String: String] = loadBuiltInWGSLIncludes()
+
+    private static let maxIncludeDepth = 8
+
+    private static func loadBuiltInWGSLIncludes() -> [String: String] {
+        var result: [String: String] = [
+            "shared/hash.wgsl": sharedHashWGSL
+        ]
+        if let sharedDir = Bundle.module.url(forResource: "shared", withExtension: nil),
+           let items = try? FileManager.default.contentsOfDirectory(
+               at: sharedDir, includingPropertiesForKeys: nil
+           ) {
+            for url in items where url.pathExtension == "wgsl" {
+                if let text = try? String(contentsOf: url, encoding: .utf8) {
+                    result["shared/\(url.lastPathComponent)"] = text
+                }
+            }
+        }
+        return result
+    }
 
     private static let includeLineRegex = try! NSRegularExpression(
         pattern: #"^[ \t]*#include[ \t]+"(shared/[^"]+)"[ \t]*$"#
@@ -117,14 +137,55 @@ public enum ShaderPreprocessor {
     ) throws -> String {
         guard source.contains("#include") else { return source }
         var included = Set<String>()
+        var deps: [String: String] = [:]
         return try expand(
             currentPath: stagePath,
             source: source,
             includes: includes,
             stack: [stagePath],
             included: &included,
+            deps: &deps,
             isIncluded: false
         )
+    }
+
+    /// Computes the canonical `nm-include-v1` SHA-256 digest over `stagePath`,
+    /// raw `source`, and all transitively included `shared/*` sources sorted by
+    /// raw UTF-8 byte order.
+    public static func digestWGSLIncludes(
+        stagePath: String,
+        source: String,
+        includes: [String: String] = builtInWGSLIncludes
+    ) throws -> String {
+        var included = Set<String>()
+        var deps: [String: String] = [:]
+        if source.contains("#include") {
+            _ = try expand(
+                currentPath: stagePath,
+                source: source,
+                includes: includes,
+                stack: [stagePath],
+                included: &included,
+                deps: &deps,
+                isIncluded: false
+            )
+        }
+        var hasher = SHA256()
+        hasher.update(data: Data("nm-include-v1\0".utf8))
+        func feedFrame(_ text: String) {
+            let bytes = Data(text.utf8)
+            var length = UInt64(bytes.count).bigEndian
+            withUnsafeBytes(of: &length) { hasher.update(bufferPointer: $0) }
+            hasher.update(data: bytes)
+        }
+        feedFrame(stagePath)
+        feedFrame(source)
+        let sortedPaths = deps.keys.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+        for path in sortedPaths {
+            feedFrame(path)
+            feedFrame(deps[path] ?? "")
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
     private struct PhysicalLine {
@@ -235,6 +296,7 @@ public enum ShaderPreprocessor {
         includes: [String: String],
         stack: [String],
         included: inout Set<String>,
+        deps: inout [String: String],
         isIncluded: Bool
     ) throws -> String {
         let lines = scanPhysicalLines(source)
@@ -273,7 +335,14 @@ public enum ShaderPreprocessor {
                 )
             }
             if included.contains(normalized) {
-                continue
+                throw ShaderPreprocessError.duplicateInclude(
+                    "\(currentPath):\(line.number): duplicate include \(normalized)"
+                )
+            }
+            if stack.count > maxIncludeDepth {
+                throw ShaderPreprocessError.invalidInclude(
+                    "\(currentPath):\(line.number): include depth exceeds \(maxIncludeDepth)"
+                )
             }
             guard let content = includes[normalized] else {
                 throw ShaderPreprocessError.missingInclude(
@@ -281,12 +350,14 @@ public enum ShaderPreprocessor {
                 )
             }
             included.insert(normalized)
+            deps[normalized] = content
             let expanded = try expand(
                 currentPath: normalized,
                 source: content,
                 includes: includes,
                 stack: stack + [normalized],
                 included: &included,
+                deps: &deps,
                 isIncluded: true
             )
             output += expanded

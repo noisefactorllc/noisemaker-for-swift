@@ -253,7 +253,6 @@ public enum NoisemakerExpander {
                 var privateGlobalScopes: [String: String] = [:]
                 if !legacy1x {
                     for texName in ownedTextures where texName.hasPrefix("global_") {
-                        if isParticleTexture(texName) { continue }
                         if cooperatingGroupResource(effect: effect, texName: texName) != nil { continue }
                         if let stateKey {
                             privateGlobalScopes[texName] = stateKey
@@ -644,24 +643,94 @@ public enum NoisemakerExpander {
             return "id_\(id)@\(op)"
         }
 
-        private func cooperatingGroupResource(effect: CatalogEffect, texName: String) -> (group: String, role: String)? {
+        private struct CooperatingGroupEntry {
+            let group: String
+            let role: String
+            let resources: Set<String>
+        }
+
+        private func effectiveCooperatingGroups(for effect: CatalogEffect) -> [CooperatingGroupEntry] {
             if let groups = effect.definition.field("cooperatingGroups")?.arrayValue {
-                for entry in groups {
+                return groups.compactMap { entry -> CooperatingGroupEntry? in
                     guard let group = entry.field("group")?.stringValue,
-                          let role = entry.field("role")?.stringValue,
-                          entry.field("resources")?.field(texName) != nil else { continue }
-                    return (group, role)
+                          let role = entry.field("role")?.stringValue else { return nil }
+                    let names = Set((entry.field("resources")?.objectFields ?? []).map(\.name))
+                    return CooperatingGroupEntry(group: group, role: role, resources: names)
                 }
-                return nil
             }
-            // Fallback for bundled 1.x catalog definitions predating cooperatingGroups metadata.
-            if texName == "global_accum" {
-                if effect.key == "render/loopBegin" { return ("feedbackLoop", "owner") }
-                if effect.key == "render/loopEnd" { return ("feedbackLoop", "reader") }
+            // Legacy 1.x fallback only for definitions predating v2 metadata in points/render.
+            let def = effect.definition
+            guard def.field("tiling") == nil,
+                  def.field("loopLevel") == nil,
+                  def.field("format") == nil,
+                  effect.namespace == "points" || effect.namespace == "render" else {
+                return []
             }
-            if texName == "global_mesh0_positions" || texName == "global_mesh0_normals" {
-                if effect.key == "render/meshLoader" { return ("mesh0", "owner") }
-                if effect.key == "render/meshRender" { return ("mesh0", "reader") }
+            var refs: Set<String> = []
+            var written: Set<String> = []
+            for tex in def.field("textures")?.objectFields ?? [] where tex.name.hasPrefix("global_") {
+                refs.insert(tex.name)
+                written.insert(tex.name)
+            }
+            for tex in def.field("textures3d")?.objectFields ?? [] where tex.name.hasPrefix("global_") {
+                refs.insert(tex.name)
+                written.insert(tex.name)
+            }
+            for key in ["outputTex", "outputTex3d", "outputGeo", "outputXyz", "outputVel", "outputRgba"] {
+                if let name = def.field(key)?.stringValue, name.hasPrefix("global_") {
+                    refs.insert(name)
+                }
+            }
+            for pass in def.field("passes")?.arrayValue ?? [] {
+                for mapping in pass.field("inputs")?.objectFields ?? [] {
+                    if let name = mapping.value.stringValue, name.hasPrefix("global_") {
+                        refs.insert(name)
+                    }
+                }
+                for mapping in pass.field("outputs")?.objectFields ?? [] {
+                    if let name = mapping.value.stringValue, name.hasPrefix("global_") {
+                        refs.insert(name)
+                        written.insert(name)
+                    }
+                }
+            }
+            var entries: [CooperatingGroupEntry] = []
+            let particleNames: Set<String> = ["global_xyz", "global_vel", "global_rgba"]
+            let matchedParticles = refs.intersection(particleNames)
+            if !matchedParticles.isEmpty {
+                let ownsXyz = def.field("textures")?.field("global_xyz").map { !$0.isUndefined } ?? false
+                let role: String
+                if ownsXyz { role = "owner" }
+                else if !written.isDisjoint(with: particleNames) { role = "writer" }
+                else { role = "reader" }
+                entries.append(CooperatingGroupEntry(group: "particles", role: role, resources: matchedParticles))
+            }
+            if refs.contains("global_accum") {
+                let role = written.contains("global_accum") ? "owner" : "reader"
+                entries.append(CooperatingGroupEntry(group: "loop", role: role, resources: ["global_accum"]))
+            }
+            var meshResources: Set<String> = []
+            for name in refs {
+                guard let match = name.range(of: #"^global_mesh([0-7])_(positions|normals)$"#, options: .regularExpression),
+                      match == name.startIndex..<name.endIndex else { continue }
+                meshResources.insert(name)
+            }
+            if !meshResources.isEmpty {
+                let isHostFilled = truthyInherit(def.field("externalMesh"))
+                entries.append(CooperatingGroupEntry(
+                    group: "mesh",
+                    role: isHostFilled ? "host-filled" : "reader",
+                    resources: meshResources
+                ))
+            }
+            return entries
+        }
+
+        private func cooperatingGroupResource(effect: CatalogEffect, texName: String) -> (group: String, role: String)? {
+            for entry in effectiveCooperatingGroups(for: effect) {
+                if entry.resources.contains(texName) {
+                    return (entry.group, entry.role)
+                }
             }
             return nil
         }
@@ -676,20 +745,7 @@ public enum NoisemakerExpander {
                       let op = step.field("op")?.stringValue,
                       let effect = registry.effect(key: op) else { continue }
                 let stateKey = elementStateKey(step: step, op: op)
-                var entries: [(group: String, role: String)] = []
-                if let groups = effect.definition.field("cooperatingGroups")?.arrayValue {
-                    for entry in groups {
-                        guard let group = entry.field("group")?.stringValue,
-                              group != "particles",
-                              let role = entry.field("role")?.stringValue else { continue }
-                        entries.append((group, role))
-                    }
-                } else {
-                    if effect.key == "render/loopBegin" { entries.append(("feedbackLoop", "owner")) }
-                    else if effect.key == "render/loopEnd" { entries.append(("feedbackLoop", "reader")) }
-                    else if effect.key == "render/meshLoader" { entries.append(("mesh0", "owner")) }
-                    else if effect.key == "render/meshRender" { entries.append(("mesh0", "reader")) }
-                }
+                let entries = effectiveCooperatingGroups(for: effect).filter { $0.group != "particles" }
                 for entry in entries {
                     let isOwner = ownerRoles.contains(entry.role)
                     if scopes[entry.group] == nil {
@@ -767,7 +823,8 @@ public enum NoisemakerExpander {
                         let inheritsEmitterStateSize = param == "stateSize" && particleID != nil
                             && !context.createsParticleTextures
                             && (context.legacy1x ? !texture.name.hasPrefix("global_") : true)
-                        let particleTexture = texture.name.hasPrefix("global_") && isParticleTexture(texture.name)
+                        let particleTexture = texture.name.hasPrefix("global_")
+                            && isSharedParticleTexture(texture.name, effect: context.effect, legacy1x: context.legacy1x)
                             && particleID != nil
                         let suffix = particleTexture ? particleID! : chainScope
                         let isPrivateTex = !texture.name.hasPrefix("global_")
@@ -796,7 +853,7 @@ public enum NoisemakerExpander {
                     if let dimension = spec[axis], let param = dimension.field("screenDivide")?.stringValue {
                         var scoped = OrderedObject(dimension)
                         let scopedName: String
-                        if isParticleTexture(texture.name), let particleID {
+                        if isSharedParticleTexture(texture.name, effect: context.effect, legacy1x: context.legacy1x), let particleID {
                             scopedName = "\(param)_\(particleID)"
                         } else {
                             let isPrivateTex = !texture.name.hasPrefix("global_")
@@ -829,11 +886,18 @@ public enum NoisemakerExpander {
             return scopedParams
         }
 
-        /// Particle textures, including each behavior's global_<behavior>_base_color,
-        /// are scoped to the current particle pipeline and sized by its stateSize.
-        private func isParticleTexture(_ name: String) -> Bool {
+        /// Legacy 1.x particle textures, including each behavior's global_<behavior>_base_color.
+        private func isLegacyParticleTexture(_ name: String) -> Bool {
             name.range(of: #"^global_(xyz|vel|rgba|points_trail|life_data|[a-z]+_base_color)$"#,
                        options: .regularExpression) != nil
+        }
+
+        /// Under 2.x, only resources belonging to the effect's `particles` cooperating group
+        /// share the emitter's particleID scope; private globals such as `global_flow_base_color`
+        /// and `global_points_trail` stay isolated per instance.
+        private func isSharedParticleTexture(_ name: String, effect: CatalogEffect, legacy1x: Bool) -> Bool {
+            if legacy1x { return isLegacyParticleTexture(name) }
+            return cooperatingGroupResource(effect: effect, texName: name)?.group == "particles"
         }
 
         private func truthyInherit(_ value: GraphValue?) -> Bool {
@@ -848,7 +912,8 @@ public enum NoisemakerExpander {
 
         private func scopeTexture(_ name: String, context: ScopeContext) -> String {
             if name.hasPrefix("global_") {
-                if isParticleTexture(name), let particleID = context.particleID {
+                if isSharedParticleTexture(name, effect: context.effect, legacy1x: context.legacy1x),
+                   let particleID = context.particleID {
                     return "\(name)_\(particleID)"
                 }
                 if !context.legacy1x {
@@ -1108,17 +1173,14 @@ public enum NoisemakerExpander {
                 let type = spec.field("type")?.stringValue
                 if let type, (type == "float" || type == "int") && spec.field("choices")?.isUndefined != false {
                     var range = OrderedObject()
-                    if !legacy1x {
-                        range["type"] = .string(type)
-                    }
+                    range["type"] = .string(type)
                     range["min"] = spec.field("min")?.numberValue.map { .number($0) } ?? .number(0)
                     range["max"] = spec.field("max")?.numberValue.map { .number($0) } ?? .number(100)
                     specs[uniform] = range.value
-                } else if type == "int", let choices = spec.field("choices"),
-                          !choices.isUndefined, (!legacy1x || conditionalUniforms.contains(uniform)) {
+                } else if type == "int", let choices = spec.field("choices"), !choices.isUndefined {
                     var selector = OrderedObject()
                     selector["type"] = .string("int")
-                    if !legacy1x && conditionalUniforms.contains(uniform) {
+                    if conditionalUniforms.contains(uniform) {
                         selector["legacyRound"] = .bool(true)
                     }
                     if let minimum = spec.field("min")?.numberValue,

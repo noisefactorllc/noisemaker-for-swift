@@ -30,9 +30,31 @@ public struct NativeCompilationStages {
 /// this path does not invoke Node.js or the upstream JavaScript compiler.
 public struct NoisemakerCompiler {
     public let registry: EffectRegistry
+    public let legacy1xStore: Legacy1xStore?
 
-    public init(registry: EffectRegistry) { self.registry = registry }
-    public init() throws { registry = try EffectRegistry.bundled() }
+    public init(registry: EffectRegistry,
+                legacy1xStore: Legacy1xStore? = try? Legacy1xStore.bundled()) {
+        self.registry = registry
+        self.legacy1xStore = legacy1xStore
+    }
+    public init() throws {
+        registry = try EffectRegistry.bundled()
+        legacy1xStore = try Legacy1xStore.bundled()
+    }
+
+    func activeRegistry(for parsed: ParserValue) throws -> (registry: EffectRegistry, shaders: String?, shadersEdition: String?) {
+        if let requested = parsed.field("shaders")?.field("value")?.string {
+            guard let store = legacy1xStore else {
+                throw Legacy1xError.unsupportedShadersEdition(
+                    "no bundled 1.x legacy shader catalog is available for 'shaders \(requested)'"
+                )
+            }
+            let canonical = try store.resolveEdition(requested)
+            let legacyRegistry = try store.registry(for: canonical)
+            return (legacyRegistry, requested, canonical)
+        }
+        return (registry, nil, nil)
+    }
 
     /// Returns the compiler's graph without the demo host's initial control
     /// values. Hosts that render a program use `compileForHost(source:)`.
@@ -44,9 +66,10 @@ public struct NoisemakerCompiler {
 
     public func compileStages(source: String) throws -> NativeCompilationStages {
         let parsed = try NoisemakerParser.parse(source)
-        let validated = try NoisemakerValidator.validate(parsed, registry: registry)
+        let resolved = try activeRegistry(for: parsed)
+        let validated = try NoisemakerValidator.validate(parsed, registry: resolved.registry)
         try CompilationError.check(validated)
-        let expanded = try NoisemakerExpander.expand(validated, registry: registry)
+        let expanded = try NoisemakerExpander.expand(validated, registry: resolved.registry)
         try ExpansionError.check(expanded)
         guard let passes = expanded.field("passes")?.arrayValue,
               let programs = expanded.field("programs"),
@@ -56,9 +79,17 @@ public struct NoisemakerCompiler {
         }
         let allocations = try ResourceAllocator.allocate(passes: passes)
         let textures = try extractTextureSpecs(passes: passes, effectSpecs: textureSpecs)
-        let graph: GraphValue = .object([
+        var graphFields: [GraphField] = [
             GraphField(name: "id", value: .string(NoisemakerLexer.hashSource(source))),
             GraphField(name: "source", value: .string(source)),
+        ]
+        if let shaders = resolved.shaders {
+            graphFields.append(GraphField(name: "shaders", value: .string(shaders)))
+        }
+        if let shadersEdition = resolved.shadersEdition {
+            graphFields.append(GraphField(name: "shadersEdition", value: .string(shadersEdition)))
+        }
+        graphFields.append(contentsOf: [
             GraphField(name: "passes", value: .array(passes)),
             GraphField(name: "programs", value: programs),
             GraphField(name: "allocations", value: allocations),
@@ -69,6 +100,7 @@ public struct NoisemakerCompiler {
                 GraphField(name: "$type", value: .string("volatile-timestamp"))
             ]))
         ])
+        let graph: GraphValue = .object(graphFields)
         return NativeCompilationStages(parsed: parsed, validated: validated,
                                        expanded: expanded, allocations: allocations, graph: graph)
     }
@@ -131,12 +163,15 @@ public struct NoisemakerCompiler {
         guard let programs = graph.field("programs")?.objectFields else {
             throw CompilerIncomplete(stage: "graph", detail: "missing programs")
         }
+        let isLegacy1x = graph.field("shaders")?.stringValue != nil
+            || graph.field("shadersEdition")?.stringValue != nil
         var records: [String: Any] = [:]
         for program in programs {
             guard let original = program.value.field("wgsl")?.stringValue else {
                 throw CompilerIncomplete(stage: "graph", detail: "program \(program.name) lacks WGSL")
             }
-            let resolved = try injectDefines(into: original, definitions: program.value.field("defines"))
+            let resolved = try injectDefines(into: original, definitions: program.value.field("defines"),
+                                             isLegacy1x: isLegacy1x)
             let entries = entryPoints(in: resolved)
             records[program.name] = ["originalWGSL": original, "resolvedWGSL": resolved,
                                      "entryPoints": entries]
@@ -199,7 +234,7 @@ public struct NoisemakerCompiler {
         return negative ? "-\(body)" : body
     }
 
-    private func injectDefines(into source: String, definitions: GraphValue?) throws -> String {
+    private func injectDefines(into source: String, definitions: GraphValue?, isLegacy1x: Bool = false) throws -> String {
         var prefix = ""
         for field in definitions?.objectFields ?? [] {
             let value = field.value
@@ -215,7 +250,8 @@ public struct NoisemakerCompiler {
                 throw CompilerIncomplete(stage: "graph", detail: "non-scalar program define \(field.name)")
             }
         }
-        return prefix + (try ShaderPreprocessor.preprocessWGSL(source))
+        let includes = isLegacy1x ? [:] : ShaderPreprocessor.builtInWGSLIncludes
+        return prefix + (try ShaderPreprocessor.preprocessWGSL(source, includes: includes))
     }
 
     private func entryPoints(in source: String) -> [[String: String]] {
