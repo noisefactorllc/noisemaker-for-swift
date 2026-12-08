@@ -24,8 +24,8 @@ enum PortableDefinitionValidator {
         return nil
     }
 
-    private static let validTilingModes: Set<String> = ["exact", "approximate", "none"]
-    private static let validLoopLevels: Set<String> = ["exact", "approximate", "none", "fixed", "non-looping"]
+    private static let validTilingModes: Set<String> = ["exact", "overlap", "none"]
+    private static let validLoopLevels: Set<String> = ["noise", "exact"]
 
     static func validateMetadata(_ definition: GraphValue) -> String? {
         guard definition.objectFields != nil else { return "expected a definition object" }
@@ -43,12 +43,12 @@ enum PortableDefinitionValidator {
         }
         if let tiling = definition.field("tiling") {
             guard let mode = tiling.stringValue, validTilingModes.contains(mode) else {
-                return "tiling must be one of exact, approximate, none"
+                return "tiling must be one of exact, overlap, none"
             }
         }
         if let loopLevel = definition.field("loopLevel") {
             guard let level = loopLevel.stringValue, validLoopLevels.contains(level) else {
-                return "loopLevel must be a valid loop level"
+                return "loopLevel must be one of noise, exact"
             }
         }
         if let starter = definition.field("starter"), bool(starter) == nil {
