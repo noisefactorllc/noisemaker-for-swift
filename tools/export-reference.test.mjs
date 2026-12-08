@@ -2,11 +2,11 @@ import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { encode, fullTokenView, countDefineVariants, captureProtocols, fetchVerifiedArchive, sourceIdentity } from './export-reference.mjs'
+import { encode, fullTokenView, countDefineVariants, captureProtocols, fetchVerifiedArchive, sourceIdentity, loadCatalogDefinition, expandWgslIncludes } from './export-reference.mjs'
 
 const lock = JSON.parse(readFileSync('parity/reference.json', 'utf8'))
 let sharedArchive
@@ -196,4 +196,106 @@ test('authority refuses an untracked shader helper or effect', () => {
     writeFileSync(join(root, 'shaders/src/runtime/ignored-probe.js'), 'export default 1\n')
     assert.throws(() => sourceIdentity(root, localLock), /untracked|ignored/)
   } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
+test('define counts accept object-keyed passes from Portable Effect v2 definitions', () => {
+  const counts = countDefineVariants({
+    globals: { mode: { define: 'MODE', default: 0, choices: { a: 0, b: 1 } } },
+    passes: { first: { defines: { VIEW: 0 } }, second: { defines: { VIEW: 1 } } }
+  })
+  assert.equal(counts.declaredSampleCombinations, 2)
+  assert.equal(counts.passVariants, 2)
+})
+
+test('loadCatalogDefinition normalizes Portable Effect v2 JSON, preserves paramAliases, and fails closed', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nm-swift-def-'))
+  try {
+    const defPath = join(dir, 'definition.json')
+    writeFileSync(defPath, JSON.stringify({
+      format: 'noisemaker-portable-effect',
+      version: 2,
+      name: 'probe',
+      namespace: 'synth',
+      func: 'probe',
+      includes: ['shared/hash.glsl', 'shared/hash.wgsl'],
+      paramAliases: { oldAmt: 'amount' },
+      capabilities: [{ id: 'noisemaker/program-camera', version: 1 }],
+      passes: { main: { program: 'main', inputs: {}, outputs: { fragColor: 'outputTex' } } }
+    }))
+    let attached = null
+    class FakeEffect { constructor(fields) { Object.assign(this, fields) } }
+    const fakeIdx = {
+      Effect: FakeEffect,
+      normalizePortableDefinition(raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, 'paramAliases')) {
+          return { definition: null, diagnostics: [{ message: "unknown field 'paramAliases'" }] }
+        }
+        if (raw.bad) return { definition: null, diagnostics: [{ message: 'bad field' }] }
+        const { format: _f, version: _v, ...rest } = raw
+        return {
+          definition: { ...rest, passes: Object.entries(rest.passes).map(([name, p]) => ({ name, ...p })) },
+          diagnostics: []
+        }
+      }
+    }
+    const composeCatalogCapabilities = normalized => ({
+      fields: { ...normalized, composedFlag: true },
+      hooks: { _configOnInit: true },
+      attach(effect) { attached = effect }
+    })
+    const { def, rawIncludes } = await loadCatalogDefinition(defPath, 'synth', 'probe', fakeIdx, composeCatalogCapabilities)
+    assert.ok(def instanceof FakeEffect)
+    assert.equal(attached, def)
+    assert.equal(def.composedFlag, true)
+    assert.equal(def._configOnInit, true)
+    assert.deepEqual(def.paramAliases, { oldAmt: 'amount' })
+    assert.deepEqual(rawIncludes, ['shared/hash.glsl', 'shared/hash.wgsl'])
+    assert.equal(def.passes.length, 1)
+    assert.equal(def.passes[0].name, 'main')
+
+    writeFileSync(defPath, JSON.stringify({ format: 'noisemaker-portable-effect', version: 2, bad: true, passes: {} }))
+    await assert.rejects(() => loadCatalogDefinition(defPath, 'synth', 'probe', fakeIdx, composeCatalogCapabilities), /bad field/)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('expandWgslIncludes resolves shared WGSL includes, skips GLSL entries, and fails closed', () => {
+  const ref = mkdtempSync(join(tmpdir(), 'nm-swift-inc-'))
+  try {
+    mkdirSync(join(ref, 'shaders/shared'), { recursive: true })
+    writeFileSync(join(ref, 'shaders/shared/hash.wgsl'), 'fn helper() -> f32 { return 1.0; }\n')
+    const seen = {}
+    const resolvePackageIncludes = ({ stageEntries, declaredIncludes, fileMap }) => {
+      seen.declaredIncludes = declaredIncludes
+      seen.keys = [...fileMap.keys()]
+      const shared = Buffer.from(fileMap.get('shared/hash.wgsl')).toString('utf8')
+      const map = new Map(stageEntries.map(e => [e.stagePath, e.source.replace('#include "shared/hash.wgsl"', shared.trim())]))
+      return { expandedByStagePath: map, diagnostics: [] }
+    }
+    const expanded = expandWgslIncludes({
+      ref, ns: 'synth', name: 'noise',
+      stageEntries: [{ stagePath: 'wgsl/noise.wgsl', language: 'wgsl', program: 'noise', key: 'wgsl', source: '#include "shared/hash.wgsl"\nfn main() {}' }],
+      rawIncludes: ['shared/hash.glsl', 'shared/hash.wgsl'],
+      manifestIncludes: null,
+      resolvePackageIncludes
+    })
+    assert.deepEqual(seen.declaredIncludes, ['shared/hash.wgsl'])
+    assert.deepEqual(seen.keys, ['shared/hash.wgsl'])
+    assert.equal(expanded.get('wgsl/noise.wgsl'), 'fn helper() -> f32 { return 1.0; }\nfn main() {}')
+
+    assert.throws(() => expandWgslIncludes({
+      ref, ns: 'synth', name: 'noise',
+      stageEntries: [],
+      rawIncludes: ['shared/missing.wgsl'],
+      manifestIncludes: null,
+      resolvePackageIncludes
+    }), /missing shared WGSL include/)
+
+    assert.throws(() => expandWgslIncludes({
+      ref, ns: 'synth', name: 'noise',
+      stageEntries: [],
+      rawIncludes: ['shared/hash.wgsl'],
+      manifestIncludes: null,
+      resolvePackageIncludes: () => ({ expandedByStagePath: new Map(), diagnostics: [{ message: 'unused include' }] })
+    }), /WGSL include resolution failed.*unused include/)
+  } finally { rmSync(ref, { recursive: true, force: true }) }
 })

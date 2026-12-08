@@ -69,6 +69,66 @@ export function fullTokenView(tokens) {
   return tokens.map(token => encode({ ...token, position: token.position }))
 }
 
+function normalizePasses(passes) {
+  if (Array.isArray(passes)) return passes
+  if (passes && typeof passes === 'object') {
+    return Object.entries(passes).map(([name, pass]) =>
+      pass && typeof pass === 'object' && pass.name === undefined ? { name, ...pass } : pass)
+  }
+  return []
+}
+
+export async function loadCatalogDefinition(path, ns, name, idx, composeCatalogCapabilities) {
+  if (path.endsWith('.json')) {
+    const raw = JSON.parse(readFileSync(path, 'utf8'))
+    const rawIncludes = Array.isArray(raw?.includes) ? raw.includes : null
+    let aliases
+    if (raw && typeof raw === 'object' && !Array.isArray(raw) && own(raw, 'paramAliases')) {
+      aliases = raw.paramAliases
+      delete raw.paramAliases
+    }
+    let normalized
+    if (typeof idx.normalizePortableDefinition === 'function') {
+      const res = idx.normalizePortableDefinition(raw)
+      if (res.diagnostics?.length) {
+        throw new Error(`invalid portable definition ${ns}/${name}: ${res.diagnostics.map(d => d.message).join('; ')}`)
+      }
+      normalized = res.definition
+    } else {
+      normalized = { ...raw, passes: normalizePasses(raw.passes) }
+    }
+    if (aliases !== undefined) normalized.paramAliases = aliases
+    let def
+    if (composeCatalogCapabilities) {
+      const composed = composeCatalogCapabilities(normalized)
+      def = new idx.Effect({ ...composed.fields, ...composed.hooks })
+      composed.attach(def)
+    } else {
+      def = typeof idx.Effect === 'function' ? new idx.Effect(normalized) : normalized
+    }
+    return { def, rawIncludes }
+  }
+  const exported = (await import(pathToFileURL(path).href)).default
+  return { def: typeof exported === 'function' ? new exported() : exported, rawIncludes: null }
+}
+
+export function expandWgslIncludes({ ref, ns, name, stageEntries, rawIncludes, manifestIncludes, resolvePackageIncludes }) {
+  const declared = Array.isArray(rawIncludes) ? rawIncludes : (Array.isArray(manifestIncludes) ? manifestIncludes : [])
+  const wgslIncludes = declared.filter(inc => typeof inc === 'string' && inc.endsWith('.wgsl'))
+  if (wgslIncludes.length === 0 || typeof resolvePackageIncludes !== 'function') return null
+  const sharedFileMap = new Map()
+  for (const inc of wgslIncludes) {
+    const incPath = join(ref, 'shaders', inc)
+    if (!existsSync(incPath)) throw new Error(`missing shared WGSL include ${ns}/${name}: shaders/${inc}`)
+    sharedFileMap.set(inc, new Uint8Array(readFileSync(incPath)))
+  }
+  const resolved = resolvePackageIncludes({ stageEntries, declaredIncludes: wgslIncludes, fileMap: sharedFileMap })
+  if (resolved.diagnostics?.length) {
+    throw new Error(`WGSL include resolution failed for ${ns}/${name}: ${resolved.diagnostics.map(d => d.message).join('; ')}`)
+  }
+  return resolved.expandedByStagePath
+}
+
 export function countDefineVariants(def) {
   const dimensions = []
   const openNumericDefines = []
@@ -93,7 +153,7 @@ export function countDefineVariants(def) {
   let declaredSampleCombinations = 1
   for (const d of dimensions) declaredSampleCombinations *= d.values.length
   if (!Number.isSafeInteger(declaredSampleCombinations)) throw new Error('define sample count exceeds safe integer range')
-  const passDefines = [...new Set((def.passes || []).filter(p => p.defines).map(p => JSON.stringify(p.defines)))]
+  const passDefines = [...new Set(normalizePasses(def.passes).filter(p => p.defines).map(p => JSON.stringify(p.defines)))]
   return { dimensions, declaredSampleCombinations, passVariants: passDefines.length,
     passDefines: passDefines.map(JSON.parse), openNumericDefines }
 }
@@ -133,6 +193,8 @@ function authorityInputs(ref) {
     ...filesUnder(join(ref, 'demo/shaders'), ''),
     ...filesUnder(join(ref, 'vendor/shade-mcp/harness'), '.js'),
     ...filesUnder(join(ref, 'shaders/src'), '.js'),
+    ...filesUnder(join(ref, 'shaders/shared'), '.wgsl'),
+    ...filesUnder(join(ref, 'shaders/effects'), 'definition.json'),
     ...filesUnder(join(ref, 'shaders/effects'), '.js'),
     ...filesUnder(join(ref, 'shaders/effects'), '.wgsl'),
     ...filesUnder(join(ref, 'shaders/effects'), 'parity-case.json'),
@@ -158,9 +220,11 @@ export function sourceIdentity(ref, lock, verifiedArchive = false) {
   }
   const head = execFileSync('git', ['-C', ref, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
   if (head !== lock.commit) throw new Error(`authority commit mismatch: expected ${lock.commit}, found ${head}`)
-  const dirty = execFileSync('git', ['-C', ref, 'status', '--porcelain', '--untracked-files=all', '--', 'package.json', 'share/palettes.json', 'share/meshes', 'shaders/src', 'shaders/effects', 'demo/shaders', 'vendor/shade-mcp/harness'], { encoding: 'utf8' }).trim()
+  const statusPaths = ['package.json', 'share/palettes.json', 'share/meshes', 'shaders/src', 'shaders/effects', 'demo/shaders', 'vendor/shade-mcp/harness']
+  if (existsSync(join(ref, 'shaders/shared'))) statusPaths.push('shaders/shared')
+  const dirty = execFileSync('git', ['-C', ref, 'status', '--porcelain', '--untracked-files=all', '--', ...statusPaths], { encoding: 'utf8' }).trim()
   if (dirty) throw new Error('authority shader source has local modifications or untracked files')
-  const tracked = new Set(execFileSync('git', ['-C', ref, 'ls-files', '-z', '--', 'package.json', 'share/palettes.json', 'share/meshes', 'shaders/src', 'shaders/effects', 'demo/shaders', 'vendor/shade-mcp/harness'])
+  const tracked = new Set(execFileSync('git', ['-C', ref, 'ls-files', '-z', '--', ...statusPaths])
     .toString('utf8').split('\0').filter(Boolean))
   for (const path of authorityInputs(ref)) {
     if (!tracked.has(relative(ref, path).replaceAll('\\', '/'))) throw new Error(`authority contains an untracked or ignored source: ${relative(ref, path)}`)
@@ -181,6 +245,8 @@ export function fetchVerifiedArchive(lock, fetchUrl = REPOSITORY) {
     execFileSync('git', ['--git-dir', bare, 'fetch', '--depth=1', fetchUrl, lock.commit], { stdio: 'pipe', maxBuffer: 1 << 20 })
     const fetched = execFileSync('git', ['--git-dir', bare, 'rev-parse', 'FETCH_HEAD'], { encoding: 'utf8' }).trim()
     if (fetched !== lock.commit) throw new Error(`fetched authority mismatch: expected ${lock.commit}, found ${fetched}`)
+    const hasShared = execFileSync('git', ['--git-dir', bare, 'ls-tree', '--name-only', fetched, 'shaders/shared'], { encoding: 'utf8' }).trim()
+    if (hasShared) paths.push('shaders/shared')
     const tree = execFileSync('git', ['--git-dir', bare, 'ls-tree', '-r', '-z', fetched, '--', ...paths], { maxBuffer: 1 << 24 })
     if (tree.toString('utf8').split('\0').some(line => line.startsWith('120000 '))) throw new Error('authority archive contains a symlink')
     const archive = execFileSync('git', ['--git-dir', bare, 'archive', '--format=tar', fetched, ...paths], { maxBuffer: 1 << 27 })
@@ -222,7 +288,16 @@ export async function exportAuthority(ref, out, lock, verifiedArchive = false) {
   await mergeIntoEnums(stdEnums)
   registerStarterOps()
   const effectDir = join(ref, 'shaders/effects')
-  const paths = filesUnder(effectDir, 'definition.js')
+  const byEffect = new Map()
+  for (const path of filesUnder(effectDir, 'definition.js')) {
+    const parts = relative(effectDir, path).split('/')
+    byEffect.set(`${parts[0]}/${parts[1]}`, path)
+  }
+  for (const path of filesUnder(effectDir, 'definition.json')) {
+    const parts = relative(effectDir, path).split('/')
+    byEffect.set(`${parts[0]}/${parts[1]}`, path)
+  }
+  const paths = [...byEffect.keys()].sort().map(key => byEffect.get(key))
   const manifestSource = sourceManifest(ref, lock)
   const sources = manifestSource.files
   if (lock.sourceManifestSha256 && manifestSource.contentSha256 !== lock.sourceManifestSha256) throw new Error('pinned authority source manifest hash mismatch')
@@ -235,22 +310,40 @@ export async function exportAuthority(ref, out, lock, verifiedArchive = false) {
   const starterNames = []
   const { registerParamAliases } = await import(pathToFileURL(join(ref, 'shaders/src/lang/paramAliases.js')).href)
   const { registerEffectAlias } = await import(pathToFileURL(join(ref, 'shaders/src/lang/effectAliases.js')).href)
+  const instantiatePath = join(ref, 'shaders/src/portable/instantiate.js')
+  const composeCatalogCapabilities = existsSync(instantiatePath)
+    ? (await import(pathToFileURL(instantiatePath).href)).composeCatalogCapabilities || null
+    : null
   const manifest = JSON.parse(readFileSync(join(effectDir, 'manifest.json'), 'utf8'))
   for (const path of paths) {
     const ns = relative(effectDir, path).split('/')[0]
     const name = relative(effectDir, path).split('/')[1]
-    const exported = (await import(pathToFileURL(path).href)).default
-    const def = typeof exported === 'function' ? new exported() : exported
+    const { def, rawIncludes } = await loadCatalogDefinition(path, ns, name, idx, composeCatalogCapabilities)
     if (!def) throw new Error(`empty definition: ${ns}/${name}`)
     if (!def.namespace) def.namespace = ns
     const func = def.func || name
     const shaderPaths = filesUnder(join(effectDir, ns, name, 'wgsl'), '.wgsl')
     def.shaders ||= {}
+    const stageEntries = []
     for (const shaderPath of shaderPaths) {
       const prog = shaderPath.slice(shaderPath.lastIndexOf('/') + 1, -'.wgsl'.length)
-      ;(def.shaders[prog] ||= {}).wgsl = readFileSync(shaderPath, 'utf8')
+      const source = readFileSync(shaderPath, 'utf8')
+      ;(def.shaders[prog] ||= {}).wgsl = source
+      stageEntries.push({ stagePath: `wgsl/${prog}.wgsl`, language: 'wgsl', program: prog, key: 'wgsl', source })
     }
-    const declared = new Set((def.passes || []).map(p => p.program).filter(Boolean))
+    const expanded = expandWgslIncludes({
+      ref, ns, name, stageEntries,
+      rawIncludes: rawIncludes || (Array.isArray(def.includes) ? def.includes : null),
+      manifestIncludes: manifest[`${ns}/${name}`]?.includes,
+      resolvePackageIncludes: idx.resolvePackageIncludes
+    })
+    if (expanded) {
+      for (const entry of stageEntries) {
+        def.shaders[entry.program].wgsl = expanded.get(entry.stagePath)
+      }
+    }
+    const passes = normalizePasses(def.passes)
+    const declared = new Set(passes.map(p => p.program).filter(Boolean))
     for (const prog of declared) if (manifest[`${ns}/${name}`]?.wgsl?.[prog] && !own(def.shaders, prog)) throw new Error(`missing WGSL ${ns}/${name}/${prog}`)
     registerEffect(func, def)
     registerEffect(`${ns}.${func}`, def)
@@ -286,7 +379,10 @@ export async function exportAuthority(ref, out, lock, verifiedArchive = false) {
       enumMerges.push({ source: `${ns}/${name}`, value: encode(def.enums) })
     }
     const inputs = new Set(['inputTex', 'inputTex3d', 'inputGeo', 'inputXyz', 'inputVel', 'inputRgba', 'src', 'o0', 'o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7'])
-    if (!(def.passes || []).some(p => Object.values(p.inputs || {}).some(v => inputs.has(v)))) starterNames.push(`${ns}.${func}`)
+    const isStarter = typeof def.starter === 'boolean'
+      ? def.starter
+      : !passes.some(p => Object.values(p.inputs || {}).some(v => inputs.has(v)))
+    if (isStarter) starterNames.push(`${ns}.${func}`)
     const lifecycle = {
       onInit: !!def._configOnInit || def.onInit !== idx.Effect.prototype.onInit,
       onUpdate: !!def._configOnUpdate || def.onUpdate !== idx.Effect.prototype.onUpdate,
@@ -356,7 +452,7 @@ export async function exportAuthority(ref, out, lock, verifiedArchive = false) {
       sourceSha256: sha256(defaultShaders.DEFAULT_VERTEX_SHADER_WGSL) }
   })
   const portable = {}
-  const portableRenderer = new idx.CanvasRenderer()
+  const portableRenderer = new idx.CanvasRenderer({ preferWebGPU: true })
   for (const [name, spec] of Object.entries(PORTABLE_CASES)) {
     const definitionBytes = readFileSync(join(ROOT, 'parity', spec.definition))
     const shaderBytes = Object.values(spec.shaders).map(file => readFileSync(join(ROOT, 'parity', file)))
