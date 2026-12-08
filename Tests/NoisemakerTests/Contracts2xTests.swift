@@ -371,21 +371,30 @@ import Testing
 
     @Test func portableV2FormatAdmissionAndDefinitionFields() throws {
         let shader = ["main": "@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }"]
-        let v2Def = #"{"format":"noisemaker-portable-effect","version":2,"name":"V2 Probe","namespace":"user","func":"v2Probe","starter":true,"tiling":"exact","tilingReason":"periodic lattice","samplingRadius":2,"loopLevel":"exact","inheritsSeed":true,"cooperatingGroups":[],"globals":{"mode":{"type":"int","default":0,"displayOrder":["a","b"],"choices":{"a":0,"b":1}},"tex":{"type":"surface","category":"input","default":"none","unset":"black"}},"passes":{"main":{"program":"main","inputs":{},"outputs":{"color":"outputTex"}}}}"#
+        let v2Def = #"{"format":"noisemaker-portable-effect","version":2,"name":"V2 Probe","namespace":"user","func":"v2Probe","starter":true,"tiling":"exact","samplingRadius":0,"loopLevel":"exact","inheritsSeed":true,"cooperatingGroups":[],"globals":{"mode":{"type":"int","default":0,"displayOrder":["a","b"],"choices":{"a":0,"b":1}},"tex":{"type":"surface","category":"input","default":"none","unset":"black"}},"passes":{"main":{"program":"main","inputs":{},"outputs":{"color":"outputTex"}}}}"#
         var registry = try EffectRegistry.bundled()
         try registry.registerPortable(definitionJSON: Data(v2Def.utf8), shaderSources: shader)
         #expect(registry.effect(key: "user.v2Probe") != nil)
 
-        let v2OverlapNoise = #"{"format":"noisemaker-portable-effect","version":2,"name":"V2 Overlap Noise","namespace":"user","func":"v2OverlapNoise","starter":true,"tiling":"overlap","loopLevel":"noise","passes":{"main":{"program":"main","inputs":{},"outputs":{"color":"outputTex"}}}}"#
-        try registry.registerPortable(definitionJSON: Data(v2OverlapNoise.utf8), shaderSources: shader)
-        #expect(registry.effect(key: "user.v2OverlapNoise") != nil)
+        // Authoritative tiling="overlap" with scalar and expression samplingRadius + tiling="none" with tilingReason + loopLevel="noise".
+        let v2OverlapScalar = #"{"format":"noisemaker-portable-effect","version":2,"name":"V2 Overlap Scalar","namespace":"user","func":"v2OverlapScalar","starter":true,"tiling":"overlap","samplingRadius":1,"loopLevel":"noise","passes":{"main":{"program":"main","inputs":{},"outputs":{"color":"outputTex"}}}}"#
+        try registry.registerPortable(definitionJSON: Data(v2OverlapScalar.utf8), shaderSources: shader)
+        #expect(registry.effect(key: "user.v2OverlapScalar") != nil)
+
+        let v2OverlapExpr = #"{"format":"noisemaker-portable-effect","version":2,"name":"V2 Overlap Expr","namespace":"user","func":"v2OverlapExpr","starter":true,"tiling":"overlap","samplingRadius":{"max":[{"px":4,"renderScale":true},{"param":"radius","scale":1.5,"add":1,"min":0,"max":16,"abs":true,"renderScale":true},{"sum":[{"px":1},{"prod":[{"param":"radius"},{"px":2}]}]}]},"loopLevel":"noise","globals":{"radius":{"type":"float","default":2}},"passes":{"main":{"program":"main","inputs":{},"outputs":{"color":"outputTex"}}}}"#
+        try registry.registerPortable(definitionJSON: Data(v2OverlapExpr.utf8), shaderSources: shader)
+        #expect(registry.effect(key: "user.v2OverlapExpr") != nil)
+
+        let v2TilingNone = #"{"format":"noisemaker-portable-effect","version":2,"name":"V2 Tiling None","namespace":"user","func":"v2TilingNone","starter":true,"tiling":"none","tilingReason":"reads frame history","passes":{"main":{"program":"main","inputs":{},"outputs":{"color":"outputTex"}}}}"#
+        try registry.registerPortable(definitionJSON: Data(v2TilingNone.utf8), shaderSources: shader)
+        #expect(registry.effect(key: "user.v2TilingNone") != nil)
 
         // Legacy definition without format is admitted even with version: 1.
         let legacyDef = #"{"version":1,"name":"Legacy Probe","namespace":"user","func":"legacyProbe","starter":true,"passes":[{"program":"main","outputs":{"color":"outputTex"}}]}"#
         try registry.registerPortable(definitionJSON: Data(legacyDef.utf8), shaderSources: shader)
         #expect(registry.effect(key: "user.legacyProbe") != nil)
 
-        // Unsupported format/version/tiling/loopLevel fail closed.
+        // Unsupported format/version/tiling/samplingRadius/loopLevel fail closed.
         let rejectedDefs = [
             #"{"format":"wrong-format","version":2,"name":"Bad","namespace":"user","func":"badFmt","passes":[{"program":"main"}]}"#,
             #"{"format":"noisemaker-portable-effect","version":1,"name":"Bad","namespace":"user","func":"badV1","passes":[{"program":"main"}]}"#,
@@ -395,6 +404,19 @@ import Testing
             #"{"format":"noisemaker-portable-effect","version":2.5,"name":"Bad","namespace":"user","func":"badVFloat","passes":[{"program":"main"}]}"#,
             #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"badTiling","tiling":"tileable","passes":[{"program":"main"}]}"#,
             #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"badTilingApprox","tiling":"approximate","passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"overlapMissingRadius","tiling":"overlap","loopLevel":"noise","passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"overlapWithReason","tiling":"overlap","samplingRadius":1,"tilingReason":"not allowed","passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"overlapNegRadius","tiling":"overlap","samplingRadius":-1,"passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"overlapEmptyObj","tiling":"overlap","samplingRadius":{},"passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"overlapMixedForm","tiling":"overlap","samplingRadius":{"px":2,"param":"r"},"globals":{"r":{"type":"float","default":1}},"passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"overlapUnknownParam","tiling":"overlap","samplingRadius":{"param":"missing"},"globals":{"r":{"type":"float","default":1}},"passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"overlapBadBounds","tiling":"overlap","samplingRadius":{"param":"r","min":5,"max":2},"globals":{"r":{"type":"float","default":1}},"passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"overlapEmptyMax","tiling":"overlap","samplingRadius":{"max":[]},"passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"exactNonZeroRadius","tiling":"exact","samplingRadius":2,"passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"exactWithReason","tiling":"exact","tilingReason":"nope","passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"noneMissingReason","tiling":"none","passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"noneWithRadius","tiling":"none","tilingReason":"stateful","samplingRadius":1,"passes":[{"program":"main"}]}"#,
+            #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"radiusWithoutTiling","samplingRadius":1,"passes":[{"program":"main"}]}"#,
             #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"badLoop","loopLevel":"seamless","passes":[{"program":"main"}]}"#,
             #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"badLoopApprox","loopLevel":"approximate","passes":[{"program":"main"}]}"#,
             #"{"format":"noisemaker-portable-effect","version":2,"name":"Bad","namespace":"user","func":"badLoopNone","loopLevel":"none","passes":[{"program":"main"}]}"#,
