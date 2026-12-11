@@ -654,18 +654,15 @@ import Testing
             return value
         }
 
-        // A let keeps the sign of negative zero through substitution.
         let zero = try stages("let s = -0\nnoise(speed: s).write(o0)")
         #expect(diagnostics(zero).isEmpty)
         let speed = try uniform(zero, "speed")
         #expect(speed == 0 && (1 / speed) < 0)
 
-        // An infinite let reaches the compiled graph as infinity, not null.
         let infinite = try stages("let s = 1 / 0\nnoise(loopOffset: s).write(o0)")
         #expect(diagnostics(infinite).isEmpty)
         #expect(try uniform(infinite, "loopOffset") == .infinity)
 
-        // A non-finite let reports the range clamp with the substituted value.
         let clamped: [(body: String, message: String, column: Double)] = [
             ("let s = -1 / 0\nnoise(speed: s).write(o0)",
              "Argument out of range for 'speed' in noise() (got -Infinity, clamped to -100)", 10),
