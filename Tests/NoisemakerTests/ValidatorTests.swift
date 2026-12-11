@@ -637,4 +637,50 @@ import Testing
         #expect(readDiagnostics[0].field("message")?.string ==
                 "Chain for argument 'tex' in blendMode() may contain only effect calls")
     }
+
+    @Test func letBoundSpecialNumbersKeepTheirValue() throws {
+        let compiler = try NoisemakerCompiler()
+        func stages(_ body: String) throws -> NativeCompilationStages {
+            try compiler.compileStages(source: "search synth, filter\n\(body)\nrender(o0)\n")
+        }
+        func diagnostics(_ stages: NativeCompilationStages) -> [ParserValue] {
+            (stages.validated.field("diagnostics")?.elements ?? nil) ?? []
+        }
+        func uniform(_ stages: NativeCompilationStages, _ name: String) throws -> Double {
+            let pass = try #require(stages.expanded.field("passes")?.arrayValue?.first)
+            guard case .number(let value)? = pass.field("uniforms")?.field(name) else {
+                throw CompilerIncomplete(stage: "test", detail: "uniform \\(name) is not a number")
+            }
+            return value
+        }
+
+        // A let keeps the sign of negative zero through substitution.
+        let zero = try stages("let s = -0\nnoise(speed: s).write(o0)")
+        #expect(diagnostics(zero).isEmpty)
+        let speed = try uniform(zero, "speed")
+        #expect(speed == 0 && (1 / speed) < 0)
+
+        // An infinite let reaches the compiled graph as infinity, not null.
+        let infinite = try stages("let s = 1 / 0\nnoise(loopOffset: s).write(o0)")
+        #expect(diagnostics(infinite).isEmpty)
+        #expect(try uniform(infinite, "loopOffset") == .infinity)
+
+        // A non-finite let reports the range clamp with the substituted value.
+        let clamped: [(body: String, message: String, column: Double)] = [
+            ("let s = -1 / 0\nnoise(speed: s).write(o0)",
+             "Argument out of range for 'speed' in noise() (got -Infinity, clamped to -100)", 10),
+            ("let s = 0 / 0\nnoise(speed: s).write(o0)",
+             "Argument out of range for 'speed' in noise() (got NaN, clamped to NaN)", 9)
+        ]
+        for item in clamped {
+            let reported = diagnostics(try stages(item.body))
+            #expect(reported.count == 1)
+            let diagnostic = try #require(reported.first)
+            #expect(diagnostic.field("code")?.string == "S002")
+            #expect(diagnostic.field("severity")?.string == "warning")
+            #expect(diagnostic.field("message")?.string == item.message)
+            #expect(diagnostic.field("location")?.field("line")?.number == 2)
+            #expect(diagnostic.field("location")?.field("column")?.number == item.column)
+        }
+    }
 }
