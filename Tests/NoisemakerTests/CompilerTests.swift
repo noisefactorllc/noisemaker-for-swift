@@ -162,63 +162,18 @@ import Testing
             let expectedExpand = try GraphValue.decode(#require(stages["expand"]))
             let expectedAllocate = try GraphValue.decode(#require(stages["allocate"]))
             let expectedGraph = try GraphValue.decode(#require(stages["graph"]))
-            func stripLegacyPinSpecs(_ value: GraphValue) -> GraphValue {
-                guard let fields = value.objectFields else { return value }
-                return .object(fields.compactMap { field -> GraphField? in
-                    if field.name == "shaders" || field.name == "shadersEdition" { return nil }
-                    guard field.name == "passes", let passes = field.value.arrayValue else { return field }
-                    return GraphField(name: "passes", value: .array(passes.map { pass in
-                        guard let pFields = pass.objectFields else { return pass }
-                        let effectGlobals = pass.field("effectKey")?.stringValue
-                            .flatMap { registry.effect(key: $0)?.definition.field("globals") }
-                        return .object(pFields.map { pf in
-                            guard pf.name == "uniformSpecs", let specs = pf.value.objectFields else { return pf }
-                            let mapped: [GraphField] = specs.compactMap { sf in
-                                guard let sfFields = sf.value.objectFields else { return sf }
-                                let hasMin = sfFields.contains { $0.name == "min" }
-                                let isLegacyRound = sfFields.contains { $0.name == "legacyRound" && $0.value.boolValue == true }
-                                let isChoiceGlobal = effectGlobals?.objectFields?.contains { g in
-                                    let uniform = g.value.field("uniform")?.stringValue ?? g.name
-                                    return uniform == sf.name && g.value.field("choices")?.isUndefined == false
-                                } ?? false
-                                if isChoiceGlobal && !isLegacyRound { return nil }
-                                if !hasMin && !isLegacyRound { return nil }
-                                if isLegacyRound {
-                                    return GraphField(name: sf.name, value: .object(sfFields.filter { $0.name != "legacyRound" }))
-                                }
-                                return GraphField(name: sf.name, value: .object(sfFields.filter { $0.name != "type" }))
-                            }
-                            return GraphField(name: "uniformSpecs", value: .object(mapped))
-                        })
-                    }))
-                })
-            }
-            if registry.authorityCommit == "478f94eae7ebe34116dfc661ac52b373b884008b" && name == "resourceHeavy" {
-                #expect(native.validated == expectedValidate, "\(name) validation")
-                let legacySourceParts = source.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
-                let legacySource = "\(legacySourceParts[0])\nshaders 1\n\(legacySourceParts.count > 1 ? legacySourceParts[1] : "")"
-                // Verify the expander's legacy 1.x behavior directly against the pinned 1.0.357 catalog oracle.
-                let legacyParsed = try NoisemakerParser.parse(legacySource)
-                let legacyValidated = try NoisemakerValidator.validate(legacyParsed, registry: registry)
-                let legacyExpanded = try NoisemakerExpander.expand(legacyValidated, registry: registry)
-                let legacyAlloc = try ResourceAllocator.allocate(passes: try #require(legacyExpanded.field("passes")?.arrayValue))
-                #expect(stripLegacyPinSpecs(legacyExpanded).sameOrderedValue(as: expectedExpand), "\(name) legacy 1.x expansion")
-                #expect(legacyAlloc.sameOrderedValue(as: expectedAllocate), "\(name) legacy 1.x allocation")
-                // And verify compiler.compileStages routes `shaders 1` to the bundled 1.5.48 legacy store.
-                let routed = try compiler.compileStages(source: legacySource)
-                #expect(routed.graph.field("shaders")?.stringValue == "1")
-                #expect(routed.graph.field("shadersEdition")?.stringValue == "1.5.48")
-                #expect(routed.allocations.sameOrderedValue(as: expectedAllocate), "\(name) routed legacy 1.5.48 allocation")
-            } else if registry.authorityCommit == "478f94eae7ebe34116dfc661ac52b373b884008b" {
-                #expect(native.validated == expectedValidate, "\(name) validation")
-                #expect(stripLegacyPinSpecs(native.expanded).sameOrderedValue(as: expectedExpand), "\(name) expansion")
-                #expect(native.allocations.sameOrderedValue(as: expectedAllocate), "\(name) allocation")
-                #expect(stripLegacyPinSpecs(native.graph).sameOrderedValue(as: expectedGraph), "\(name) graph")
-            } else {
-                #expect(native.validated == expectedValidate, "\(name) validation")
-                #expect(native.expanded.sameOrderedValue(as: expectedExpand), "\(name) expansion")
-                #expect(native.allocations.sameOrderedValue(as: expectedAllocate), "\(name) allocation")
-                #expect(native.graph.sameOrderedValue(as: expectedGraph), "\(name) graph")
+            #expect(native.validated == expectedValidate, "\(name) validation")
+            #expect(native.expanded.sameOrderedValue(as: expectedExpand), "\(name) expansion")
+            #expect(native.allocations.sameOrderedValue(as: expectedAllocate), "\(name) allocation")
+            #expect(native.graph.sameOrderedValue(as: expectedGraph), "\(name) graph")
+            if name == "resourceHeavy" {
+                let legacy = source.replacingOccurrences(of: "search synth, render\n",
+                                                         with: "search synth, render\nshaders 1\n")
+                let routed = try compiler.compile(source: legacy)
+                #expect(routed.shaders == "1")
+                #expect(routed.shadersEdition == "1.5.48")
+                let allocations = try #require(routed.raw.field("allocations"))
+                #expect(allocations.sameOrderedValue(as: expectedAllocate), "\(name) legacy allocation")
             }
             compared += 1
         }
@@ -230,14 +185,14 @@ import Testing
         _ = try compiler.compile(source: "search synth\nnoise(scaleX: 4).write(o0)\nrender(o0)\n")
         expectThrows(try compiler.compile(source: "search synth\nnoise(xScale: 4).write(o0)\nrender(o0)\n")) { error in
             #expect((error as? CompilationError)?.diagnostics == [CompilerDiagnostic(code: "S001",
-                severity: "error", message: "Unknown argument 'xScale' for noise()", location: nil)])
+                severity: "error", message: "Unknown argument 'xScale' for noise()", location: .init(line: 2, column: 15))])
         }
     }
 
     @Test func parameterAliasCompilesAsItsCanonicalName() throws {
         let compiler = try NoisemakerCompiler()
         func passes(_ argument: String) throws -> GraphValue {
-            let source = "search synth, points, render\nsolid().pointsEmit().flow(\(argument): o1).pointsRender().write(o0)\nrender(o0)\n"
+            let source = "search synth, points, render\nnoise(seed: 7).write(o1)\nnoise(seed: 1).pointsEmit().flow(\(argument): o1).pointsRender().write(o0)\nrender(o0)\n"
             return try #require(compiler.compileStages(source: source).graph.field("passes"))
         }
         #expect(try passes("fieldTex").sameOrderedValue(as: passes("heightTex")))
@@ -292,12 +247,12 @@ import Testing
 
         let read = try compiler.compileStages(source: #require(sources["coverage/synth_reactionDiffusion"]))
         let readSteps = try #require(read.validated.field("plans")?.elements?[1].field("chain")?.elements)
-        #expect(readSteps[0].field("args")?.field("tex")?.field("kind")?.string == "output")
-        #expect(readSteps[0].field("args")?.field("tex")?.field("name")?.string == "o1")
+        #expect(readSteps[0].field("args")?.field("seedTex")?.field("kind")?.string == "output")
+        #expect(readSteps[0].field("args")?.field("seedTex")?.field("name")?.string == "o1")
         #expect(read.expanded.field("passes")?.arrayValue?[2].field("inputs")?
             .field("inputTex")?.stringValue == "global_o1")
 
-        let subchain = try compiler.compileStages(source: #require(sources["curated/babylonjs_target_particles"]))
+        let subchain = try compiler.compileStages(source: #require(sources["curated/babylonjs_target_particles__defaultView"]))
         let nested = try #require(subchain.validated.field("plans")?.elements?[0].field("chain")?.elements)
         #expect(nested.map { $0.field("op")?.string } == [
             "synth.perlin", "_subchain_begin", "render.pointsEmit", "points.flow",
@@ -452,38 +407,38 @@ import Testing
             (
                 "loopOffset_neg0",
                 "search synth\nnoise(loopOffset: -0).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_0__NOISE_TYPE_10",
-                "const LOOP_OFFSET: i32 = 0;\nconst NOISE_TYPE: i32 = 10;\n"
+                "node_0_noise__COLOR_MODE_1__LOOP_OFFSET_0__NOISE_TYPE_10",
+                "const COLOR_MODE: i32 = 1;\nconst LOOP_OFFSET: i32 = 0;\nconst NOISE_TYPE: i32 = 10;\n"
             ),
             (
                 "loopOffset_frac_rounds",
                 "search synth\nnoise(loopOffset: 1.5).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_2__NOISE_TYPE_10",
-                "const LOOP_OFFSET: i32 = 2;\nconst NOISE_TYPE: i32 = 10;\n"
+                "node_0_noise__COLOR_MODE_1__LOOP_OFFSET_2__NOISE_TYPE_10",
+                "const COLOR_MODE: i32 = 1;\nconst LOOP_OFFSET: i32 = 2;\nconst NOISE_TYPE: i32 = 10;\n"
             ),
             (
                 "loopOffset_nfrac_rounds",
                 "search synth\nnoise(loopOffset: -1.5).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_-1__NOISE_TYPE_10",
-                "const LOOP_OFFSET: i32 = -1;\nconst NOISE_TYPE: i32 = 10;\n"
+                "node_0_noise__COLOR_MODE_1__LOOP_OFFSET_-1__NOISE_TYPE_10",
+                "const COLOR_MODE: i32 = 1;\nconst LOOP_OFFSET: i32 = -1;\nconst NOISE_TYPE: i32 = 10;\n"
             ),
             (
                 "loopOffset_int",
                 "search synth\nnoise(loopOffset: 42).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_42__NOISE_TYPE_10",
-                "const LOOP_OFFSET: i32 = 42;\nconst NOISE_TYPE: i32 = 10;\n"
+                "node_0_noise__COLOR_MODE_1__LOOP_OFFSET_42__NOISE_TYPE_10",
+                "const COLOR_MODE: i32 = 1;\nconst LOOP_OFFSET: i32 = 42;\nconst NOISE_TYPE: i32 = 10;\n"
             ),
             (
                 "type_int",
                 "search synth\nnoise(type: 12).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_12",
-                "const LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: i32 = 12;\n"
+                "node_0_noise__COLOR_MODE_1__LOOP_OFFSET_300__NOISE_TYPE_12",
+                "const COLOR_MODE: i32 = 1;\nconst LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: i32 = 12;\n"
             ),
             (
                 "type_frac_rounds",
                 "search synth\nnoise(type: 1.5).write(o0)\nrender(o0)\n",
-                "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_2",
-                "const LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: i32 = 2;\n"
+                "node_0_noise__COLOR_MODE_1__LOOP_OFFSET_300__NOISE_TYPE_2",
+                "const COLOR_MODE: i32 = 1;\nconst LOOP_OFFSET: i32 = 300;\nconst NOISE_TYPE: i32 = 2;\n"
             ),
             (
                 "curl_ridges_true",
@@ -585,7 +540,11 @@ import Testing
         #expect(passes[9].field("id")?.stringValue == "node_4_write3d_geo_blit")
         #expect(passes[9].field("outputs")?.field("color")?.stringValue == "global_geo1")
         #expect(passes[10].field("inputs")?.field("volumeCache")?.stringValue == "global_vol1")
-        #expect(passes[10].field("inputs")?.field("analyticalGeo")?.stringValue == "global_geo1")
+        #expect(passes[10].field("inputs")?.field("analyticalGeo") == nil)
+        let landscape = try compiler.compileStages(source: source.replacingOccurrences(
+            of: ".render3d()", with: ".renderLandscape3d()"))
+        let landscapePasses = try #require(landscape.expanded.field("passes")?.arrayValue)
+        #expect(landscapePasses[10].field("inputs")?.field("analyticalGeo")?.stringValue == "global_geo1")
         #expect(passes[10].field("uniforms")?.field("volumeSize")?.numberValue == 16)
         #expect(passes[10].field("uniforms")?.field("volumeSize_chain_0")?.numberValue == 16)
 
@@ -603,7 +562,7 @@ import Testing
 
         let filterSource = """
             search synth, filter
-            noise().lighting(heightMap: noise().invert()).write(o0)
+            noise().lighting(heightTex: noise().invert()).write(o0)
             render(o0)
             """
         let filterStages = try compiler.compileStages(source: filterSource)
@@ -614,7 +573,7 @@ import Testing
         ])
         #expect(filterChain.map { $0.field("from")?.number } == [nil, nil, 1, 0, 3])
         #expect(filterChain.map { $0.field("temp")?.number } == [0, 1, 2, 3, 4])
-        let heightMapRef = try #require(filterChain[3].field("args")?.field("heightMap"))
+        let heightMapRef = try #require(filterChain[3].field("args")?.field("heightTex"))
         #expect(heightMapRef.field("kind")?.string == "temp")
         #expect(heightMapRef.field("index")?.number == 2)
 
@@ -628,7 +587,7 @@ import Testing
 
         let mixerSource = """
             search synth, filter, mixer
-            solid().blendMode(tex: noise().invert()).write(o0)
+            solid().blendMode(blendTex: noise().invert()).write(o0)
             render(o0)
             """
         let mixerStages = try compiler.compileStages(source: mixerSource)
@@ -639,7 +598,7 @@ import Testing
         ])
         #expect(mixerChain.map { $0.field("from")?.number } == [nil, nil, 1, 0, 3])
         #expect(mixerChain.map { $0.field("temp")?.number } == [0, 1, 2, 3, 4])
-        let texRef = try #require(mixerChain[3].field("args")?.field("tex"))
+        let texRef = try #require(mixerChain[3].field("args")?.field("blendTex"))
         #expect(texRef.field("kind")?.string == "temp")
         #expect(texRef.field("index")?.number == 2)
 

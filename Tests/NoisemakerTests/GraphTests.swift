@@ -75,6 +75,7 @@ struct GraphTests {
     @Test func testSourceUniformAliasesRetainTheirResolvedPassValues() throws {
         let source = """
             search synth, classicNoisedeck
+            shaders 1
             noise(seed: 1, scaleX: 50, scaleY: 50).refract().write(o0)
             render(o0)
             """
@@ -131,13 +132,13 @@ struct GraphTests {
         let blendZeroPass = try requireValue(graph.passes.first(where: { pass in
             pass.conditions?.runIf.contains(where: { $0.uniform == "blendMode" && $0.equals.numberValue == 0 }) == true
         }))
-        expectEqual(blendOnePass.conditions?.shouldSkip(pass: blendOnePass, frame: .zero), false)
-        expectEqual(blendZeroPass.conditions?.shouldSkip(pass: blendZeroPass, frame: .zero), true)
+        expectEqual(try blendOnePass.conditions?.shouldSkip(pass: blendOnePass, frame: .zero), false)
+        expectEqual(try blendZeroPass.conditions?.shouldSkip(pass: blendZeroPass, frame: .zero), true)
 
         let skipOne = GraphConditions(
             skipIf: [GraphPredicate(uniform: "blendMode", equals: .number(1))],
             runIf: [])
-        expectEqual(skipOne.shouldSkip(pass: blendOnePass, frame: .zero), true)
+        expectEqual(try skipOne.shouldSkip(pass: blendOnePass, frame: .zero), true)
     }
 
     @Test func testLiteralDimensionsFloorThenClampLikeSource() throws {
@@ -200,11 +201,11 @@ struct GraphTests {
         let activeBillboard = try requireValue(graph.passes.first(where: {
             $0.id == "node_2_pass_31"
         }))
-        expectTrue(skippedDepth.conditions?.shouldSkip(pass: skippedDepth,
+        expectTrue(try skippedDepth.conditions?.shouldSkip(pass: skippedDepth,
             frame: .zero) == true)
-        expectTrue(skippedBillboard.conditions?.shouldSkip(pass: skippedBillboard,
+        expectTrue(try skippedBillboard.conditions?.shouldSkip(pass: skippedBillboard,
             frame: .zero) == true)
-        expectTrue(activeBillboard.conditions?.shouldSkip(pass: activeBillboard,
+        expectTrue(try activeBillboard.conditions?.shouldSkip(pass: activeBillboard,
             frame: .zero) == false)
     }
 
@@ -249,6 +250,7 @@ struct GraphTests {
     @Test func testSourceCPUOverlayIsAnExplicitExternalTexture() throws {
         let source = """
             search filter, synth
+            shaders 1
             solid(color: #000000).fibers(alpha: 1).write(o0)
             render(o0)
             """
@@ -261,7 +263,7 @@ struct GraphTests {
     @Test func testUnproducedDeclaredVolumeGeometryIsGraphOwned() throws {
         let source = """
             search synth3d, filter3d, render
-            noise3d().flow3d().render3d().write(o0)
+            noise3d().flow3d().renderLandscape3d().write(o0)
             render(o0)
             """
         let graph = try NoisemakerCompiler().compile(source: source)

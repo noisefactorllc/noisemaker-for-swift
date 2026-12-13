@@ -15,7 +15,7 @@ test('archived browser source must match the locked export byte for byte with no
   const out = mkdtempSync(join(tmpdir(), 'nm-marker-manifest-'))
   const archiveRoot = mkdtempSync(join(tmpdir(), 'nm-marker-archive-'))
   try {
-    for (const path of ['LICENSE', 'package.json', 'share/palettes.json', 'share/meshes', 'shaders/src', 'shaders/effects',
+    for (const path of ['LICENSE', 'package.json', 'share/palettes.json', 'share/meshes', 'shaders/src', 'shaders/effects', 'shaders/shared',
       'demo/shaders', 'vendor/shade-mcp/harness']) {
       cpSync(join(authority.root, path), join(archiveRoot, path), { recursive: true })
     }
@@ -29,6 +29,12 @@ test('archived browser source must match the locked export byte for byte with no
       assert.deepEqual(readFileSync(join(archivedOut, 'source-manifest.json')),
         readFileSync(join(out, 'source-manifest.json')))
     } finally { rmSync(archivedOut, { recursive: true, force: true }) }
+    for (const name of ['shaders/shared/hash.wgsl', 'shaders/effects/synth/noise/definition.json']) {
+      const path = join(archiveRoot, name)
+      appendFileSync(path, '\n')
+      assert.throws(() => verifyArchivedSource(archiveRoot, lock, out), error => error.message.includes('differs at ' + name))
+      writeFileSync(path, readFileSync(join(authority.root, name)))
+    }
     const html = join(archiveRoot, 'demo/shaders/index.html')
     appendFileSync(html, '\n<!-- tamper -->\n')
     assert.throws(() => verifyArchivedSource(archiveRoot, lock, out), /differs at demo\/shaders\/index.html/)

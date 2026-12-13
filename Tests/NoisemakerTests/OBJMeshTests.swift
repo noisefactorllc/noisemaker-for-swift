@@ -20,9 +20,9 @@ struct OBJMeshTests {
         let mesh = try OBJMesh.parse("v 2 3 4\nv 5 6 7\nv 8 9 10\nf 1-2 2e3 3+4")
         #expect(mesh.positions == [2,3,4,8,9,10,5,6,7])
     }
-    @Test func sourceTreatsNegativeAndMissingIndicesAsZero() throws {
+    @Test func sourceResolvesRelativeIndicesAndZeroFillsMissingPositions() throws {
         let mesh = try OBJMesh.parse("v 1 2 3\nvn 0 1 0\nf -1 1//1 nope")
-        #expect(mesh.positions == [0,0,0, 0,0,0, 1,2,3])
+        #expect(mesh.positions == [1,2,3, 0,0,0, 1,2,3])
         #expect(mesh.normals == [0,0,1, 0,0,1, 0,1,0])
     }
 }

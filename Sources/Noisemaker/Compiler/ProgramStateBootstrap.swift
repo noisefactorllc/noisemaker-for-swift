@@ -5,6 +5,7 @@ import Foundation
 /// preparation step, just as it is in the locked JavaScript renderer.
 public extension RenderGraph {
     func applyingInitialProgramState(registry: EffectRegistry) throws -> RenderGraph {
+        let registry = try updateRegistry(registry)
         let prepared = try InitialProgramState.apply(to: raw, source: source, registry: registry)
         let input = try NoisemakerCompiler(registry: registry).makeRenderGraphInput(prepared)
         return try RenderGraph(exportedCaseData: input)
@@ -35,6 +36,11 @@ private enum InitialProgramState {
         let steps = try InitialProgramState.steps(planned, registry: registry)
         var uniforms = original.map { OrderedObject($0.field("uniforms")) }
         var changed = false
+        let legacy = raw.field("shaders")?.stringValue != nil || raw.field("shadersEdition")?.stringValue != nil
+        func isIntegerFunction(_ value: GraphValue, _ spec: GraphValue) -> Bool {
+            !legacy && spec.field("type")?.stringValue == "int" &&
+                value.field("fn") != nil
+        }
 
         for step in steps {
             let passIndices = original.indices.filter {
@@ -53,7 +59,7 @@ private enum InitialProgramState {
                           spec.field("type")?.stringValue != "surface",
                           !InitialProgramState.isAutomation(parameter.value) else { continue }
                     let uniformName = spec.field("uniform")?.stringValue ?? parameter.name
-                    guard !controlled.contains(uniformName) else { continue }
+                    guard !controlled.contains(uniformName), !isIntegerFunction(parameter.value, spec) else { continue }
                     let converted = try InitialProgramState.convert(parameter.value, spec: spec,
                                                                     registry: registry)
                     for alias in pass.field("uniformAliases")?.objectFields ?? [] where
@@ -92,7 +98,7 @@ private enum InitialProgramState {
                 }
                 if let palette {
                     let previous = uniforms[index].value
-                    try ParameterUpdater.expandPalette(palette, in: &uniforms[index],
+                    ParameterUpdater.expandPalette(palette, in: &uniforms[index],
                                                        registry: registry)
                     if !previous.sameOrderedValue(as: uniforms[index].value) { changed = true }
                 }
@@ -104,7 +110,11 @@ private enum InitialProgramState {
         // own default can otherwise overwrite an emitter's shared particle size.
         for step in steps {
             guard let value = step.values.first(where: { $0.name == "stateSize" })?.value else { continue }
-            let scoped = "stateSize_node_\(step.index)"
+            let node = "node_\(step.index)"
+            let passes = original.filter { $0.field("nodeId")?.stringValue == node }
+            guard !passes.contains(where: { $0.field("inheritsStateSize")?.boolValue == true }) else { continue }
+            let key = passes.first?.field("stateId")?.stringValue ?? node
+            let scoped = "stateSize_\(key)"
             for index in original.indices {
                 if let previous = uniforms[index][scoped],
                    !previous.sameOrderedValue(as: value) {
@@ -114,12 +124,8 @@ private enum InitialProgramState {
             }
         }
 
-        // The demo calls CanvasRenderer.applyStepParameterValues after
-        // ProgramState._applyToPipeline. That second call walks passes in graph
-        // order, so a downstream effect can broadcast its scoped default after
-        // ProgramState's final emitter-specific stateSize setUniform. In
-        // pointsEmit(128).life(), life's stateSize default is 256 and this last
-        // broadcast controls the actual particle texture dimensions.
+        // CanvasRenderer applies controls again in graph order. Inherited
+        // particle sizes must still come from the emitter during this pass.
         for index in original.indices {
             let pass = original[index]
             guard let number = pass.field("stepIndex")?.numberValue,
@@ -137,7 +143,7 @@ private enum InitialProgramState {
                       spec.field("type")?.stringValue != "surface",
                       !isAutomation(parameter.value) else { continue }
                 let uniformName = spec.field("uniform")?.stringValue ?? parameter.name
-                guard !controlled.contains(uniformName) else { continue }
+                guard !controlled.contains(uniformName), !isIntegerFunction(parameter.value, spec) else { continue }
                 if uniforms[index][uniformName] != nil,
                    ((uniformName == "volumeSize" && pass.field("inheritsVolumeSize")?.boolValue == true) ||
                     (uniformName == "stateSize" && pass.field("inheritsStateSize")?.boolValue == true)) { continue }
@@ -182,7 +188,7 @@ private enum InitialProgramState {
             }
             if let palette {
                 let previous = uniforms[index].value
-                try ParameterUpdater.expandPalette(palette, in: &uniforms[index],
+                ParameterUpdater.expandPalette(palette, in: &uniforms[index],
                                                    registry: registry)
                 if !previous.sameOrderedValue(as: uniforms[index].value) { changed = true }
             }
@@ -241,10 +247,7 @@ private enum InitialProgramState {
 
     private static func convert(_ value: GraphValue, spec: GraphValue,
                                 registry: EffectRegistry) throws -> GraphValue {
-        // ProgramState leaves hidden controls' Func objects intact, then
-        // CanvasRenderer.convertParameterForUniform applies parseInt/parseFloat
-        // to those objects. JavaScript produces NaN; the source WebGPU packer
-        // writes that number rather than evaluating the function.
+        // The source applies parseFloat to hidden float functions, yielding NaN.
         if let converted = try? ParameterUpdater.convert(value, spec: spec,
                                                          registry: registry) { return converted }
         if ["int", "float"].contains(spec.field("type")?.stringValue ?? "") {
@@ -260,13 +263,15 @@ private enum InitialProgramState {
         let type = spec.field("type")?.stringValue ?? ""
         let fallback = spec.field("default") ?? .number(0)
         switch type {
-        case "float", "int":
+        case "int":
+            return (try? ParameterUpdater.convert(value, spec: spec, registry: registry))
+                ?? (try? ParameterUpdater.convert(fallback, spec: spec, registry: registry)) ?? .number(0)
+        case "float":
             let number: Double?
             if let numeric = value.numberValue {
-                number = type == "int" ? numeric.rounded(.towardZero) : numeric
+                number = numeric
             } else if let text = value.stringValue {
-                let pattern = type == "int" ? #"^[+-]?[0-9]+"#
-                    : #"^[+-]?(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)"#
+                let pattern = #"^[+-]?(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)"#
                 let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 number = trimmed.range(of: pattern, options: .regularExpression)
                     .flatMap { Double(trimmed[$0]) }

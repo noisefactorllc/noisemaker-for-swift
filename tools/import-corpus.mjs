@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Import the shared port fixtures with exact source and sidecar provenance.
+import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
-import { CASES, captureProtocols, fetchVerifiedArchive, sourceIdentity } from './export-reference.mjs'
+import { CASES, captureProtocols, encode, exportAuthority, fetchVerifiedArchive, sourceIdentity } from './export-reference.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(ROOT, 'parity/corpus.json')
@@ -77,7 +78,7 @@ function parityFiles(directory) {
 function definitionFiles(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap(item => {
     const path = join(directory, item.name)
-    return item.isDirectory() ? definitionFiles(path) : item.name === 'definition.js' ? [path] : []
+    return item.isDirectory() ? definitionFiles(path) : item.name === 'definition.json' ? [path] : []
   }).sort()
 }
 
@@ -112,6 +113,19 @@ function protocol(family, upstreamCase = {}) {
     sampleFrames: [1, 2, 4, 10, 30], runSeconds: 5, sampleEverySeconds: 1,
     sample: 'WebGPU presented surface', orientation: 'top-down RGBA8 PNG'
   }
+  if (upstreamCase.timeline) {
+    const { frames, loopSeconds = 10 } = upstreamCase.timeline
+    assert.ok(frames.length > 0 && frames.every((frame, index) => frame === index))
+    assert.ok(loopSeconds > 0 && loopSeconds <= 600)
+    // The recorder steps from frame zero, then presents the final time again.
+    const timeline = { frames, loopSeconds }
+    if (upstreamCase.midiMessages) {
+      assert.ok(upstreamCase.midiMessages.every(message => message.afterFrame === 0))
+      timeline.midiMessages = upstreamCase.midiMessages
+    }
+    return { size: upstreamCase.resolution, frames: frames.length + 1, timeline,
+      resetState: true, sample: 'WebGPU presented surface', orientation: 'top-down RGBA8 PNG' }
+  }
   return { size: upstreamCase.resolution || [256, 256], normalizedTime: 0.25,
     deltaTime: 0, frames: 8, resetState: true, sample: 'WebGPU presented surface',
     orientation: 'top-down RGBA8 PNG' }
@@ -142,7 +156,81 @@ function verifyCorpus(corpus) {
   if (corpus.sourceManifestSha256 !== readJson(join(ROOT, 'parity/reference.json')).sourceManifestSha256) {
     throw new Error('corpus upstream source manifest lock differs')
   }
+  const excluded = corpus.witnesses.filter(w => w.kind === 'excluded-experimental')
+  assert.equal(excluded.filter(w => w.migration).length, 199)
+  assert.equal(excluded.filter(w => !w.migration).length, 6)
+  for (const witness of excluded) {
+    assert.ok(!corpus.cases.some(c => c.id === witness.id && c.source === witness.original), witness.id)
+    const derivative = corpus.cases.find(c => c.derivedFrom === witness.id &&
+      c.originalSha256 === witness.originalSha256 && c.view === 'default')
+    assert.ok(derivative && derivative.id !== witness.id, witness.id)
+    assert.equal(derivative.source, (witness.migration?.source ?? witness.original).replace(witness.reason + '\n', ''))
+  }
+  for (const id of ['programs/funcHiddenParam', 'programs/funcNumeric', 'programs/funcStateValues',
+    'timed/timed_funcHiddenParam']) assert.ok(ids.has(id), id)
+  assert.equal(corpus.cases.filter(item => /^shaders 1$/m.test(item.migration?.source ?? '')).length, 57)
+  assert.equal(corpus.witnesses.filter(w => w.kind === 'migration-refusal').length, 7)
   return counts
+}
+
+// Retain the source identity and the upstream migration report independently
+// of the program used for stable, default-view comparisons.
+function routeInput(item, migrationAPI, api, witnesses, previous = false) {
+  const { migrate, MIGRATED_CAMERA, MESH_MIGRATED_CAMERA } = migrationAPI
+  const original = item.source
+  const imported = previous || item.origin.repository === 'noisemaker-for-rust-gpu' || item.origin.repository === 'noisemaker-for-qt'
+  const migration = imported ? migrate(original) : null
+  const provenance = { id: item.id, original, originalSha256: hash(original), origin: item.origin, migration }
+  let source = migration?.source ?? original
+  const failed = migration?.report.filter(entry => entry.kind === 'failed') ?? []
+  if (failed.length) {
+    assert.match(item.id, /^coverage\/classicNoisedeck_cellNoise__texInfluence_(add|divide|max|min|mod|multiply|subtract)$/)
+    assert.deepEqual(failed, [{
+      kind: 'failed', effect: 'classicNoisedeck/cellNoise', line: 2, input: 'texInfluence',
+      value: item.id.split('_').at(-1), conversion: 'classicNoisedeck/cellNoise texInfluence -> synth/cell',
+      note: "classicNoisedeck/cellNoise input 'texInfluence' has no synth/cell equivalent; the original program is preserved."
+    }])
+    assert.equal(migration.changed, false)
+    assert.equal(source, original)
+    assert.deepEqual(migration.revision, { from: 0, to: 0 })
+    assert.match(original, /^search classicNoisedeck\n/)
+    witnesses.push({ ...provenance, kind: 'migration-refusal' })
+    item = { ...item, derivedFrom: item.id, id: item.id + '__legacy' }
+    source = original.replace('\n', '\nshaders 1\n')
+  }
+  if (item.id === 'programs/solid') {
+    assert.equal(provenance.originalSha256, 'c0c53ed6fdd9783489c9fd4817f2c526d74d6d06fa4496d6e3224624da544fef')
+    assert.deepEqual(migration.revision, { from: 0, to: 9 })
+    witnesses.push({ ...provenance, kind: 'matched-refusal' })
+    return null
+  }
+  const camera = source.match(/^camera\(.*\)$/gm)
+  if (camera) {
+    assert.equal(camera.length, 1, item.id)
+    const vector = values => '[' + values.join(', ') + ']'
+    const statement = c => 'camera(pos: ' + vector(c.pos) + ', target: ' + vector(c.target) +
+      ', up: ' + vector(c.up) + ', fov: ' + (c.fov ?? 60) + ', height: ' + c.height + ')'
+    if (['programs/heightGrid_pointsRender_perspective', 'timed/timed_heightGrid_pointsRender_perspective'].includes(item.id)) {
+      assert.equal(camera[0], statement({ ...MIGRATED_CAMERA, fov: 70 }))
+    } else if (item.id === 'programs/meshRenderCustom' || item.id === 'programs/meshRenderParams') {
+      const height = item.id === 'programs/meshRenderCustom' ? 1.25 : 1.538462
+      assert.equal(camera[0], statement({ ...MESH_MIGRATED_CAMERA, height }))
+    } else if (item.id === 'upstream/render/pointsRender') {
+      assert.equal(camera[0], statement({ ...MIGRATED_CAMERA, fov: 75 }))
+    } else {
+      assert.ok([MIGRATED_CAMERA, MESH_MIGRATED_CAMERA].some(c => statement(c) === camera[0]), item.id)
+    }
+    const graph = api.compileGraph(source)
+    witnesses.push({ ...provenance, kind: 'excluded-experimental', reason: camera[0],
+      graphId: graph.id, camera: graph.camera,
+      graphSha256: hash(JSON.stringify(encode({ ...graph, compiledAt: { $type: 'volatile-timestamp' } }))) })
+    source = source.replace(/^camera\(.*\)\n/m, '')
+    assert.doesNotMatch(source, /^camera\(/m)
+  }
+  if (source === original) return item
+  return { ...item, original, originalSha256: provenance.originalSha256,
+    migration, source, sourceSha256: hash(source),
+    ...(camera ? { view: 'default', derivedFrom: item.id } : {}) }
 }
 
 async function makeCorpus() {
@@ -157,8 +245,12 @@ async function makeCorpus() {
   const rust = resolve(rustArchive?.root || rustLocal)
   const qt = resolve(qtArchive?.root || qtLocal)
   const upstream = resolve(upstreamArchive?.root || upstreamLocal)
+  const output = mkdtempSync(join(tmpdir(), 'nm-swift-migration-'))
   try {
   sourceIdentity(upstream, lock, !!upstreamArchive)
+  await exportAuthority(upstream, output, lock, !!upstreamArchive)
+  const api = await import(pathToFileURL(join(upstream, 'shaders/src/index.js')).href)
+  const migrationAPI = await import(pathToFileURL(join(upstream, 'shaders/src/lang/migration.js')).href)
   const families = ['programs', 'coverage', 'timed', 'curated', 'portable']
   if (!rustArchive) gitSource(rust, RUST_COMMIT, families.map(name => `parity/${name}`))
   if (!qtArchive) gitSource(qt, QT_COMMIT, ['parity/programs'])
@@ -195,12 +287,28 @@ async function makeCorpus() {
     cases.push(entry(`qtPrograms/${stem}`, readFileSync(join(qt, path), 'utf8'),
       { repository: 'noisemaker-for-qt', commit: QT_COMMIT, path }, 'qtPrograms'))
   }
+  const witnesses = []
+  const routed = []
+  for (const item of cases) {
+    const current = routeInput(item, migrationAPI, api, witnesses)
+    if (!current) continue
+    if (current.family === 'coverage') {
+      for (const entry of migrationAPI.MIGRATION_ENTRIES.filter(e => e.kind === 'renameEffect')) {
+        const oldBase = 'coverage/' + entry.from.replace('.', '_')
+        if (current.id === oldBase || current.id.startsWith(oldBase + '__')) {
+          current.importedId = current.id
+          current.id = 'coverage/' + entry.to.replace('.', '_') + current.id.slice(oldBase.length)
+        }
+      }
+    }
+    routed.push(current)
+  }
+  cases.splice(0, cases.length, ...routed)
   const covered = new Set(cases.filter(item => item.family === 'coverage').map(item => item.id))
   for (const definitionPath of definitionFiles(join(upstream, 'shaders/effects'))) {
     const path = relative(upstream, definitionPath).replaceAll('\\', '/')
     const [, , namespace, name] = path.split('/')
-    const exported = (await import(pathToFileURL(definitionPath).href)).default
-    const definition = typeof exported === 'function' ? new exported() : exported
+    const definition = readJson(definitionPath)
     const func = definition.func || name
     const baseId = `coverage/${namespace}_${func}`
     const base = cases.find(item => item.id === baseId)
@@ -233,9 +341,9 @@ async function makeCorpus() {
     const definition = JSON.parse(original)
     const path = relative(upstream, sourcePath).replaceAll('\\', '/')
     const [, , namespace, name] = path.split('/')
-    cases.push(entry(`upstream/${namespace}/${name}`, definition.dsl,
+    cases.push(routeInput(entry(`upstream/${namespace}/${name}`, definition.dsl,
       { repository: lock.repository, commit: lock.commit, path, sha256: hash(original) },
-      'upstream', [], { upstreamCase: definition, claimedEffects: definition.effects || [] }))
+      'upstream', [], { upstreamCase: definition, claimedEffects: definition.effects || [] }), migrationAPI, api, witnesses))
   }
   for (const [name, source] of Object.entries(CASES)) {
     const assets = (MICRO_ASSETS[name] || []).map(file => asset(ROOT, `parity/${file}`))
@@ -296,13 +404,39 @@ async function makeCorpus() {
   cases.push(entry('timed/rollQualification', withCallArg(roll.source, 'roll', 'speed', '5'),
     { ...roll.origin, generator: 'locked MIDI roll source with speed 5 and timed capture' },
     'timed', roll.assets, { capture: { ...protocol('timed'), runSeconds: 1, sampleFrames: [600] } }))
+  // Keep the previous authority's affected inputs, including replaced upstream
+  // files. Current programs and default-view derivatives have separate IDs.
+  const transition = join(ROOT, 'parity/inputs/edition-transition.json')
+  assert.equal(hash(readFileSync(transition)), '2cf6f56fdc4b0564024da92c275a6a980d6721ac8de8cc6fddab6b5912134a3e')
+  for (const prior of readJson(transition)) {
+    assert.equal(hash(prior.source), prior.sourceSha256)
+    // Some current files retain the old DSL verbatim. Compiling those bytes
+    // directly as current source and migrating the old edition are distinct.
+    const current = cases.find(c => c.id === prior.id && c.sourceSha256 === prior.sourceSha256)
+    if (current) current.id += '__current'
+    const item = routeInput(prior, migrationAPI, api, witnesses, true)
+    assert.ok(item.derivedFrom || /^shaders 1$/m.test(item.source), prior.id)
+    item.id += '__previous'
+    if (item.capture.dslSha256) item.capture.dslSha256 = item.sourceSha256
+    cases.push(item)
+    if (prior.id.startsWith('micro/heightGrid')) {
+      const source = prior.source.replace('\n', '\nshaders 1\n')
+      cases.push(entry(prior.id + '__legacy', source, prior.origin, prior.family, prior.assets, {
+        derivedFrom: prior.id, capture: { ...prior.capture, dslSha256: hash(source) }
+      }))
+    }
+  }
+  for (const item of cases) {
+    if (item.view === 'default') item.id += '__defaultView'
+  }
   const counts = Object.fromEntries(FAMILIES.map(family => [family, cases.filter(item => item.family === family).length]))
   const corpus = { schemaVersion: 1, sourceManifestSha256: lock.sourceManifestSha256,
     imports: { rustCommit: RUST_COMMIT, qtCommit: QT_COMMIT, upstreamCommit: lock.commit },
-    expected: counts, cases: cases.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) }
+    witnesses, expected: counts, cases: cases.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) }
   verifyCorpus(corpus)
   return corpus
   } finally {
+    rmSync(output, { recursive: true, force: true })
     rustArchive?.cleanup()
     qtArchive?.cleanup()
     upstreamArchive?.cleanup()
@@ -314,7 +448,16 @@ async function main() {
   if (!['--check', '--write'].includes(mode) || process.argv.length > 3) throw new Error('usage: node tools/import-corpus.mjs [--check|--write]')
   const corpus = await makeCorpus()
   const counts = verifyCorpus(corpus)
-  if (mode === '--write') writeFileSync(OUT, JSON.stringify(corpus, null, 2) + '\n')
+  if (mode === '--write') {
+    writeFileSync(OUT, JSON.stringify(corpus, null, 2) + '\n')
+    const refusals = join(ROOT, 'parity/source-refusals.json')
+    const record = readJson(refusals)
+    assert.deepEqual(record.cases, [], 'render refusals need fresh evidence before moving the pin')
+    record.authorityCommit = corpus.imports.upstreamCommit
+    record.sourceManifestSha256 = corpus.sourceManifestSha256
+    record.corpusSha256 = hash(readFileSync(OUT))
+    writeFileSync(refusals, JSON.stringify(record, null, 2) + '\n')
+  }
   else if (!existsSync(OUT) || !readFileSync(OUT).equals(Buffer.from(JSON.stringify(corpus, null, 2) + '\n'))) {
     throw new Error('bundled corpus differs from pinned source repositories')
   }

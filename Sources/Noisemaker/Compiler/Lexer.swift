@@ -79,22 +79,6 @@ public enum NoisemakerLexer {
             "subchain": "SUBCHAIN"
         ]
 
-        // RESERVED_KEYWORDS is a plain JavaScript object. These names resolve
-        // through Object.prototype rather than becoming IDENT. Swift cannot
-        // store a function/object as a token type, so retain its kind and the
-        // exact JS string coercion used in parser error messages.
-        private static func inheritedKeyword(_ lexeme: String) -> (String, String)? {
-            if lexeme == "__proto__" { return ("[object Object]", "object") }
-            let names: Set<String> = [
-                "constructor", "__defineGetter__", "__defineSetter__", "hasOwnProperty",
-                "__lookupGetter__", "__lookupSetter__", "isPrototypeOf",
-                "propertyIsEnumerable", "toString", "valueOf", "toLocaleString"
-            ]
-            guard names.contains(lexeme) else { return nil }
-            let displayName = lexeme == "constructor" ? "Object" : lexeme
-            return ("function \(displayName)() { [native code] }", "function")
-        }
-
         private func isJSTrimSpace(_ value: UInt16) -> Bool {
             switch value {
             case 9...13, 32, 160, 5760, 8232, 8233, 8239, 8287, 12288, 65279, 8192...8202:
@@ -266,11 +250,7 @@ public enum NoisemakerLexer {
                     var end = index
                     while end < count && (isLetter(unit(end)) || isDigit(unit(end)) || unit(end) == 95) { end += 1 }
                     let lexeme = slice(index, end)
-                    if let inherited = Self.inheritedKeyword(lexeme) {
-                        add(inherited.0, lexeme, startLine, startCol, end, jsTypeKind: inherited.1)
-                    } else {
-                        add(Self.keywords[lexeme] ?? "IDENT", lexeme, startLine, startCol, end)
-                    }
+                    add(Self.keywords[lexeme] ?? "IDENT", lexeme, startLine, startCol, end)
                     col += end - index; index = end; continue
                 }
 

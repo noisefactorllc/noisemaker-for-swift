@@ -96,9 +96,16 @@ struct InitialProgramStateTests {
                          "palettePhase", "paletteMode"]
         for item in selected {
             let id = try requireValue(item["id"] as? String)
-            let source = try requireValue(item["source"] as? String)
+            var source = try requireValue(item["source"] as? String)
+            if !source.contains("palette: none") {
+                let original = try requireValue(item["original"] as? String)
+                let split = try requireValue(original.firstIndex(of: "\n"))
+                source = original[..<split] + "\nshaders 1" + original[split...]
+            }
             let raw = try compiler.compile(source: source)
             let host = try compiler.compileForHost(source: source)
+            let prepared = try raw.applyingInitialProgramState(registry: registry)
+            expectEqual(try canonical(prepared.raw.taggedValue()), try canonical(host.raw.taggedValue()), id)
             var checked = 0
             for original in raw.passes {
                 guard original.raw.field("uniforms")?.field("palette")?.numberValue == 0 else {

@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -37,6 +38,59 @@ def image_path(directory, descriptor):
     if sha256(path) != descriptor['sha256']:
         raise ValueError(f'image SHA256 mismatch: {path}')
     return path
+
+
+COLOR_BURN = json.loads((ROOT / 'parity/color-burn.json').read_text())
+
+
+def verify_color_burn(item, commit, golden, candidate, golden_dir, candidate_dir, samples):
+    """Compare the pinned pre-presentation RGBA16Float words as well as the displayed image."""
+    rule = COLOR_BURN['cases'].get(item['id'])
+    pins = [record.get('colorBurnAuthority') for record in (golden, candidate)]
+    if not rule or commit != COLOR_BURN['authorityCommit']:
+        if any(pin is not None for pin in pins):
+            raise ValueError('expired colorBurn authority' if rule else 'unlisted colorBurn case')
+        return None
+    if pins != [commit, commit] or rule['sourceSha256'] != item['sourceSha256']:
+        raise ValueError('missing colorBurn evidence or mismatched authority/source')
+    if len(samples) != 1 or samples[0]['frame'] != 8 or not samples[0]['exact']:
+        raise ValueError('colorBurn presented RGBA8 differs')
+    if golden.get('presentedTexture') != rule['surface']:
+        raise ValueError('colorBurn presented surface differs')
+
+    def read(record, directory, name):
+        rows = [row for row in record.get('intermediates', []) if row['id'] == name]
+        if len(rows) != 1:
+            raise ValueError(f'missing or repeated raw colorBurn evidence for {name}')
+        row = rows[0]
+        if (row['format'], row['width'], row['height'], row['bytesPerRow']) != ('rgba16float', 256, 256, 2048):
+            raise ValueError(f'colorBurn texture format or extent differs for {name}')
+        data = image_path(directory, row).read_bytes()
+        if len(data) != 256 * 256 * 8:
+            raise ValueError(f'incomplete raw colorBurn texture {name}')
+        actual = set()
+        for i, (bits,) in enumerate(struct.iter_unpack('<H', data)):
+            if bits & 0x7c00 != 0x7c00:
+                continue
+            if bits & 0x03ff:
+                raise ValueError(f'colorBurn NaN in {name} at word {i}')
+            if name in rule['inputs']:
+                raise ValueError(f'nonfinite colorBurn input {name} at word {i}')
+            if bits != 0x7c00 or i not in rule['positiveInfinityWords']:
+                raise ValueError(f'unexpected colorBurn infinity in {name} at word {i}')
+            actual.add(i)
+        if name not in rule['inputs'] and actual != set(rule['positiveInfinityWords']):
+            raise ValueError(f'missing colorBurn infinity in {name}')
+        return data
+
+    hashes = {}
+    for name in [*rule['inputs'], rule['effect'], rule['surface']]:
+        reference = read(golden, golden_dir, name)
+        if reference != read(candidate, candidate_dir, name):
+            raise ValueError(f'colorBurn raw bytes differ for {name}')
+        hashes[name] = hashlib.sha256(reference).hexdigest()
+    return {'authorityCommit': commit, 'positiveInfinityWords': rule['positiveInfinityWords'],
+            'rgba16floatSha256': hashes}
 
 
 def source_refusal_matches(record):
@@ -92,17 +146,19 @@ def refusal_inventory(refusals, corpus, lock):
     return result
 
 
-def verify_input_evidence(source_effects, golden, candidate, catalog, golden_dir):
+def verify_input_evidence(source_effects, golden, candidate, catalog, golden_dir, *, legacy=False):
     definitions = {f"{effect['namespace']}.{effect['func']}": effect
                    for effect in catalog['effects']}
     native_required = {name for name in source_effects
                        if definitions.get(name, {}).get('lifecycle', {}).get('asyncInit') or
                        definitions.get(name, {}).get('externalMesh')}
+    overlay_effects = (source_effects & {'filter.fibers', 'filter.scratches', 'filter.strayHair'}
+                       if legacy else set())
+    native_required.update(overlay_effects)
     native_claimed = candidate.get('nativeCpuEffects', [])
     if not isinstance(native_claimed, list) or len(set(native_claimed)) != len(native_claimed) or \
             set(native_claimed) != native_required:
         raise ValueError(f'native CPU effect evidence differs from source-owned hooks: {sorted(native_required)}')
-    overlay_effects = source_effects & {'filter.fibers', 'filter.scratches', 'filter.strayHair'}
     host_effects = {name for name in source_effects if definitions.get(name, {}).get('externalTexture')} | overlay_effects
     reference_inputs = golden.get('hostTextures', [])
     native_inputs = candidate.get('hostTextures', [])
@@ -272,7 +328,8 @@ def count(selected, goldens, candidates, stages, catalog, golden_dir, candidate_
             source_effects = set(stage['effects'])
             if set(candidate.get('effects', [])) != source_effects:
                 raise ValueError('candidate graph effects differ from locked-JS graph')
-            verify_input_evidence(source_effects, golden, candidate, catalog, golden_dir)
+            legacy = bool(re.search(r'(?m)^\s*shaders\s+1(?:\.\d+){0,2}\s*$', item['source']))
+            verify_input_evidence(source_effects, golden, candidate, catalog, golden_dir, legacy=legacy)
             verify_volume_evidence(item, golden, candidate, golden_dir)
             audio_unreactive = bool(source_effects & {'synth.scope', 'synth.spectrum'}) and \
                 golden['audioBindingEffectiveSha256'] != golden['hostAudio'][
@@ -291,6 +348,10 @@ def count(selected, goldens, candidates, stages, catalog, golden_dir, candidate_
                 cpath = image_path(candidate_dir, candidate_images[frame])
                 samples.append({'frame': frame, **grade_corpus.compare(gpath, cpath, item['capture']['size'])})
             result['samples'] = samples
+            proof = verify_color_burn(item, goldens.get('authority', {}).get('commit'),
+                                      golden, candidate, golden_dir, candidate_dir, samples)
+            if proof:
+                result['colorBurnEvidence'] = proof
             if any(not sample['pass'] for sample in samples):
                 bucket = 'fail'
             elif audio_unreactive or not any(sample['informative'] for sample in samples):

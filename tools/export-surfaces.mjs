@@ -11,6 +11,23 @@ try {
   const ref = resolve(process.env.NM_REFERENCE_ROOT || archive.root)
   sourceIdentity(ref, lock)
   const { Pipeline } = await import(pathToFileURL(join(ref, 'shaders/src/runtime/pipeline.js')).href)
+  const { SimulationClock } = await import(pathToFileURL(join(ref, 'shaders/src/runtime/simulation-clock.js')).href)
+  const clocks = [10, 1.25, 0.05].map(duration => {
+    const clock = new SimulationClock(duration)
+    const dt = clock.stepSize
+    const times = [0, 0, 0.5 * dt, dt, 4 * dt, 4 * dt - 1e-8 * dt, 0.97, 0.99, 0, dt, dt, dt, 2 * dt]
+    const frames = times.map((time, index) => {
+      const edit = index === times.length - 3
+      if (edit) clock.markEdit()
+      const { steps, deltaTime } = clock.advance(time)
+      const first = clock.stepsSinceStart - steps.length
+      // Preserve the exact binary64 round trip through Foundation's JSON reader.
+      return { time: String(time), edit, deltaTime: String(deltaTime), steps: steps.map((s, i) => ({
+        time: String(clock.stepTime(s)), delta: String(dt), frame: first + i
+      })) }
+    })
+    return { duration, frames }
+  })
   const cases = []
   for (const surface of ['state', 'o0', 'points_trail_node_2', 'custom']) {
     for (const repeat of [1, 2, 3, 4]) {
@@ -71,6 +88,6 @@ try {
   }
   const output = resolve(process.argv[2] || join(root, '.build/reference/surfaces.json'))
   mkdirSync(dirname(output), {recursive:true})
-  writeFileSync(output, JSON.stringify({reference:lock,cases,persistentCases},null,2)+'\n')
+  writeFileSync(output, JSON.stringify({reference:lock,cases,persistentCases,clocks},null,2)+'\n')
   console.log(`Surface oracle: ${cases.length} cases, ${persistentCases.length} persistent cases, two frames each`)
 } finally { archive?.cleanup() }

@@ -23,6 +23,7 @@ public struct RenderSize: Sendable, Equatable {
 /// by `1 / (duration * fps)`; the bundled MetalKit clock uses a 10-second
 /// loop, so at 60 frames per second `delta` is 1/600.
 public struct FrameState: Sendable {
+    package var loopDuration: Double = 10
     public let time: Double
     public let delta: Double
     public let frameIndex: UInt64
@@ -58,7 +59,7 @@ public final class OutputLease {
         self.graphTextures = graphTextures
         self.audioBindingData = audioBindingData
     }
-    func graphTexture(_ name: String) -> MTLTexture? { graphTextures[name] }
+    package func graphTexture(_ name: String) -> MTLTexture? { graphTextures[name] }
 }
 
 private final class ComputeStorageRecord: @unchecked Sendable {
@@ -102,6 +103,7 @@ public final class NoisemakerRenderer {
     public let device: MTLDevice
     public let maximumTextureDimension2D: Int
     private let passes: [PreparedRenderPass]
+    private let simulation: SimulationPlan
     private let sampler: MTLSamplerState
     private let repeatSampler: MTLSamplerState
     private let linearSampler: MTLSamplerState
@@ -142,10 +144,13 @@ public final class NoisemakerRenderer {
         let sourceHash = SHA256.hash(data: Data(defaultVertexWGSL.utf8))
             .map { String(format: "%02x", $0) }.joined()
         let knownFullScreenVertex = vertexEntryPoint == "vs_main" &&
-            sourceHash == "bf7099594c33843d1d7cb7947a6baec6a7154672d0aee386af8411022e39b4da" &&
+            sourceHash == "e6911b79a0fa15785974c3dd22c400c607f6dbb60adcd096535a79f2d14d33fd" &&
             defaultVertexWGSL == bundledVertex?.field("wgsl")?.stringValue &&
             vertexEntryPoint == bundledVertex?.field("entryPoint")?.stringValue
         graph = graph.omittingProvenFullOverwrites(knownFullScreenVertex: knownFullScreenVertex)
+        let simulation = try SimulationPlan(graph: graph, size: size)
+        self.simulation = simulation
+        graph.persistentTextureNames = Set(graph.persistentTextureNames).union(simulation.held).sorted()
         self.maximumTextureDimension2D = limit
         self.device = device
         self.graph = graph
@@ -162,7 +167,7 @@ public final class NoisemakerRenderer {
             }
             return !ShaderCompiler.provesFullOverwrite(pass: pass, program: program)
         }
-        let usesFeedback = graph.passes.contains { pass in
+        let usesFeedback = !simulation.steps.isEmpty || graph.passes.contains { pass in
             pass.repeatCount > 1 || pass.isDynamicRepeat || pass.inputs.contains(where: {
                 guard let name = $0.value.stringValue else { return false }
                 return name.hasPrefix("global_") &&
@@ -365,9 +370,9 @@ public final class NoisemakerRenderer {
                 try mipGenerator.encode(texture: target, into: commandBuffer, retained: &retained)
             }
         }
-        for prepared in passes {
+        func execute(_ prepared: PreparedRenderPass, at frame: FrameState) throws {
             let pass = prepared.graphPass
-            if pass.conditions?.shouldSkip(pass: pass, frame: frame, legacy1x: graph.isLegacy1x) == true { continue }
+            if try pass.conditions?.shouldSkip(pass: pass, frame: frame, legacy1x: graph.isLegacy1x) == true { return }
             let iterations = try pass.resolvedRepeatCount(frame: frame, legacy1x: graph.isLegacy1x)
             for _ in 0..<iterations {
                 let resolved = try passTargets(pass, targets: targets, surfaces: surfaceFrame)
@@ -383,6 +388,23 @@ public final class NoisemakerRenderer {
                 }
                 try surfaceFrame?.advance(outputs: pass.outputs.compactMap { $0.value.stringValue },
                     repeated: iterations > 1)
+            }
+        }
+        if simulation.steps.isEmpty {
+            for prepared in passes { try execute(prepared, at: frame) }
+        } else {
+            guard let timing = surfaceFrame?.clock.advance(frame) else {
+                throw GraphDiagnostic.missing("simulation feedback bindings")
+            }
+            surfaceFrame?.beginPhase(surfaces: simulation.drawSurfaces, step: false)
+            for step in timing.steps {
+                surfaceFrame?.beginPhase(surfaces: simulation.stepSurfaces, step: true)
+                for index in passes.indices where simulation.steps.contains(index) {
+                    try execute(passes[index], at: step)
+                }
+            }
+            for index in passes.indices where !simulation.steps.contains(index) {
+                try execute(passes[index], at: timing.draw)
             }
         }
         if let mipGenerator {
@@ -407,7 +429,7 @@ public final class NoisemakerRenderer {
                 let physical = try surfaceFrame.readTarget("global_\(name)")
                 targets["global_\(name)"] = targets[physical]
             }
-            try surfaceFrame.finishFrame()
+            try surfaceFrame.finishFrame(simulation: !simulation.steps.isEmpty)
             feedbackState.accept(surfaceFrame, command: commandBuffer)
         } else {
             guard let simpleOutput = targets[outputName] else {
@@ -455,7 +477,12 @@ public final class NoisemakerRenderer {
                     texture.key.hasPrefix("global_")
                         ? ["\(texture.key)_read", "\(texture.key)_write"] : [texture.key]
                 })
-            transferred = try old.transferred(to: replacement, persistentNames: persistent)
+            let edited = graph.passes.count != previous.graph.passes.count ||
+                zip(graph.passes, previous.graph.passes).contains { current, prior in
+                    !current.raw.sameOrderedValue(as: prior.raw)
+                }
+            transferred = try old.transferred(to: replacement, persistentNames: persistent,
+                simulationTargets: simulation.simulationTargets, edited: edited)
             if let copies = transferred?.pendingCopies, !copies.isEmpty {
                 resampler = try FeedbackResampler(device: device, formats: Set(copies.map { $0.target.pixelFormat.rawValue }))
             }

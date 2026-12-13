@@ -19,6 +19,73 @@ struct UniformBindingTests {
         expectEqual(Array(resolution.prefix(8)), expectedX + expectedY)
     }
 
+    @Test func rendererRotationConvertsOnlyAtUpload() throws {
+        let size = try RenderSize(width: 160, height: 144)
+        func pass(_ namespace: String, _ function: String, _ rotation: GraphValue,
+                  legacy: Bool = false) -> GraphPass {
+            GraphPass(id: function, program: function, raw: .object([
+                GraphField(name: "effectNamespace", value: .string(namespace)),
+                GraphField(name: "effectFunc", value: .string(function))
+            ]), inputs: [], outputs: [], uniforms: [GraphField(name: "rotation", value: rotation)],
+                entryPoint: "main", repeatCount: 1, isLegacy1x: legacy)
+        }
+        let packed = UniformPlan.packed(count: 1, [
+            PackedUniformEntry(name: "rotation", slot: 0, components: [0, 1, 2])
+        ])
+        let degrees = GraphValue.array([.number(90), .number(-45), .number(0)])
+        for function in ["pointsRender", "pointsBillboardRender", "renderLandscape3d"] {
+            let renderer = pass("render", function, degrees)
+            let data = try packed.encode(name: "uniforms", pass: renderer, frame: .zero, size: size)
+            let expected: [Float] = [Float(Double.pi / 2), Float(-Double.pi / 4), 0, 0]
+            expectEqual(data, expected.withUnsafeBytes { Data($0) })
+            let authored = try requireValue(renderer.uniforms[0].value.arrayValue)
+            guard case .number(90) = authored[0], case .number(-45) = authored[1] else {
+                Issue.record("Encoding modified the authored rotation")
+                continue
+            }
+        }
+        for (renderer, expected) in [
+            (pass("render", "pointsRender", .number(180)), Float(Double.pi)),
+            (pass("render", "pointsRender", .number(180), legacy: true), Float(180)),
+            (pass("user", "pointsRender", .number(180)), Float(180)),
+            (pass("render", "other", .number(180)), Float(180))
+        ] {
+            let data = try UniformPlan.direct(.f32).encode(name: "rotation", pass: renderer,
+                frame: .zero, size: size)
+            expectEqual(Array(data.prefix(4)), withUnsafeBytes(of: expected) { Array($0) })
+        }
+    }
+
+    @Test func defaultViewMatchesReferenceWebGPUBytes() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let reference = ProcessInfo.processInfo.environment["NM_REFERENCE_EXPORT"]
+            .map(URL.init(fileURLWithPath:)) ?? root.appendingPathComponent(".build/reference")
+        let data = try Data(contentsOf: reference.appendingPathComponent("uniforms.json"))
+        let corpus = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let views = try #require(corpus["views"] as? [[String: Any]])
+        #expect(views.count == 3)
+        let pass = GraphPass(id: "view", program: "view", raw: .object([]),
+            inputs: [], outputs: [], uniforms: [], entryPoint: "main", repeatCount: 1)
+        for view in views {
+            let width = try #require(view["width"] as? Int)
+            let height = try #require(view["height"] as? Int)
+            let size = try RenderSize(width: width, height: height)
+            let bytes = try #require(view["bytes"] as? [String: [UInt8]])
+            #expect(bytes.count == 8)
+            for (name, expected) in bytes {
+                let type: UniformType = switch expected.count {
+                case 64: .matrix(columns: 4, rows: 4)
+                case 12: .vector(.f32, count: 3)
+                default: .f32
+                }
+                #expect(UniformPlan.isGlobal(name))
+                let actual = try UniformPlan.direct(type).encode(name: name, pass: pass, frame: .zero, size: size)
+                expectEqual(Array(actual.prefix(expected.count)), expected, name)
+            }
+        }
+    }
+
     @Test func testPackedBytesMatchUpstreamWriter() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let reference = ProcessInfo.processInfo.environment["NM_REFERENCE_EXPORT"].map(URL.init(fileURLWithPath:)) ?? root.appendingPathComponent(".build/reference")

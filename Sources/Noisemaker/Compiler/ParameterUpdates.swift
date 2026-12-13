@@ -8,6 +8,7 @@ public extension RenderGraph {
     /// explicit writes, as in applyStepParameterValues.
     func updatedParameters(stepIndex: Int, values: [GraphField],
                            registry: EffectRegistry) throws -> RenderGraph {
+        let registry = try updateRegistry(registry)
         guard let effectKey = passes.first(where: {
             $0.raw.field("stepIndex")?.numberValue == Double(stepIndex)
         })?.raw.field("effectKey")?.stringValue,
@@ -25,7 +26,7 @@ public extension RenderGraph {
         }
         var result = self
         for field in ordinary + palettes {
-            result = try result.updatedParameter(stepIndex: stepIndex, name: field.name,
+            result = try result.applyingParameter(stepIndex: stepIndex, name: field.name,
                                                  value: field.value, registry: registry)
         }
         return result
@@ -33,6 +34,17 @@ public extension RenderGraph {
 
     func updatedParameter(stepIndex: Int, name: String, value: GraphValue,
                           registry: EffectRegistry) throws -> RenderGraph {
+        try applyingParameter(stepIndex: stepIndex, name: name, value: value,
+                              registry: updateRegistry(registry))
+    }
+
+    internal func updateRegistry(_ registry: EffectRegistry) throws -> EffectRegistry {
+        guard let edition = shadersEdition ?? shaders else { return registry }
+        return try Legacy1xStore.bundled().registry(for: edition).overlayingUserEffects(from: registry)
+    }
+
+    private func applyingParameter(stepIndex: Int, name: String, value: GraphValue,
+                                   registry: EffectRegistry) throws -> RenderGraph {
         guard stepIndex >= 0, !name.isEmpty,
               let originalPasses = raw.field("passes")?.arrayValue else {
             throw CompilerIncomplete(stage: "parameter update", detail: "invalid step or graph")
@@ -95,7 +107,7 @@ public extension RenderGraph {
                 }
             }
             if ownsUniform && spec.field("type")?.stringValue == "palette" {
-                try ParameterUpdater.expandPalette(converted, in: &uniforms, registry: registry)
+                ParameterUpdater.expandPalette(converted, in: &uniforms, registry: registry)
             }
             var updated = OrderedObject(pass)
             updated["uniforms"] = uniforms.value
@@ -183,9 +195,7 @@ enum ParameterUpdater {
             }
             return .number(number)
         case "palette":
-            // CanvasRenderer.convertParameterForUniform has no palette branch:
-            // the original value is written before expandPalette applies JS
-            // numeric coercion to its 1-based table lookup.
+            // The raw value is written even if it has no palette entry.
             return value
         case "color":
             if let components = value.arrayValue {
@@ -263,15 +273,9 @@ enum ParameterUpdater {
     }
 
     static func expandPalette(_ value: GraphValue, in uniforms: inout OrderedObject,
-                              registry: EffectRegistry) throws {
-        let index = paletteIndex(value)
-        // The locked source returns null for these values, leaving the
-        // dependent uniforms unchanged after writing the palette itself.
-        if index <= 0 || index > Double(registry.paletteTable.count) { return }
-        guard let integer = Int(exactly: index),
-              (1...registry.paletteTable.count).contains(integer) else {
-            throw CompilerIncomplete(stage: "parameter update", detail: "palette index has no source entry")
-        }
+                              registry: EffectRegistry) {
+        guard let index = value.numberValue, let integer = Int(exactly: index),
+              integer > 0, integer <= registry.paletteTable.count else { return }
         let palette = registry.paletteTable[integer - 1]
         for (uniform, field) in [("paletteOffset", "offset"), ("paletteAmp", "amp"),
                                  ("paletteFreq", "freq"), ("palettePhase", "phase"),
@@ -280,56 +284,5 @@ enum ParameterUpdater {
                 uniforms[uniform] = expanded
             }
         }
-    }
-
-    private static func paletteIndex(_ value: GraphValue) -> Double {
-        switch value {
-        case .number(let number): return number
-        case .bool(let bool): return bool ? 1 : 0
-        case .null: return 0
-        case .string(let text): return paletteStringNumber(text)
-        case .array(let elements):
-            // JS relational comparison converts arrays through toString().
-            if elements.isEmpty { return 0 }
-            guard elements.count == 1 else { return .nan }
-            switch elements[0] {
-            case .null, .undefined: return 0
-            case .number(let number): return number
-            case .string(let text): return paletteStringNumber(text)
-            case .array(let nested): return paletteIndex(.array(nested))
-            default: return .nan
-            }
-        default: return .nan
-        }
-    }
-
-    private static func paletteStringNumber(_ text: String) -> Double {
-        // Number(string) trims ECMAScript WhiteSpace and LineTerminator code
-        // points. Foundation's whitespace set also includes U+0085 (NEL),
-        // which JavaScript leaves in place and rejects as a numeric string.
-        let jsWhitespace = CharacterSet(charactersIn:
-            "\u{0009}\u{000A}\u{000B}\u{000C}\u{000D}\u{0020}\u{00A0}\u{1680}" +
-            "\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}" +
-            "\u{2007}\u{2008}\u{2009}\u{200A}\u{2028}\u{2029}\u{202F}" +
-            "\u{205F}\u{3000}\u{FEFF}")
-        let trimmed = text.trimmingCharacters(in: jsWhitespace)
-        if trimmed.isEmpty { return 0 }
-        if trimmed == "Infinity" || trimmed == "+Infinity" { return .infinity }
-        if trimmed == "-Infinity" { return -.infinity }
-        for (prefix, radix, digits) in [
-            ("0x", 16, #"^[0-9a-fA-F]+$"#), ("0X", 16, #"^[0-9a-fA-F]+$"#),
-            ("0b", 2, #"^[01]+$"#), ("0B", 2, #"^[01]+$"#),
-            ("0o", 8, #"^[0-7]+$"#), ("0O", 8, #"^[0-7]+$"#)
-        ] where trimmed.hasPrefix(prefix) {
-            let body = String(trimmed.dropFirst(prefix.count))
-            guard !body.isEmpty, body.range(of: digits, options: .regularExpression) != nil else {
-                return .nan
-            }
-            return UInt64(body, radix: radix).map { Double($0) } ?? .infinity
-        }
-        guard trimmed.range(of:
-            #"^[+-]?(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)$"#,
-            options: .regularExpression) != nil else { return .nan }
-        return Double(trimmed) ?? .nan
     }
 }

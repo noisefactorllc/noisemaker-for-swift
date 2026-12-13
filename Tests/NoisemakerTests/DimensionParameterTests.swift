@@ -49,13 +49,22 @@ struct DimensionParameterTests {
 
     @Test func sourceLastPassSizingValueWins() throws {
         let compiler = try NoisemakerCompiler()
-        // Under shaders 1, downstream particle behaviors preserve 1.x last-pass-wins overwrite.
-        let legacySources = [
-            "search synth, points, render\nshaders 1\nsolid().pointsEmit(stateSize: 128).life().pointsRender().write(o0)\nrender(o0)\n",
-            "search synth, points, render\nshaders 1\nsolid().pointsEmit(stateSize: 512).attractor().pointsBillboardRender(viewMode: perspective).write(o0)\nrender(o0)\n"
-        ]
-        for source in legacySources {
-            let graph = try compiler.compile(source: source)
+        // The current expander propagates stateSize for both editions. Exercise
+        // the older conflicting pass uniforms directly at the graph boundary.
+        for size in [128, 512] {
+            let source = "search synth, points, render\nshaders 1\nsolid().pointsEmit(stateSize: \(size)).life().pointsRender().write(o0)\nrender(o0)\n"
+            var raw = try OrderedObject(compiler.compileStages(source: source).graph)
+            var passes = try requireValue(raw["passes"]?.arrayValue)
+            let last = try requireValue(passes.lastIndex {
+                $0.field("uniforms")?.field("stateSize_node_1")?.numberValue != nil
+            })
+            var pass = OrderedObject(passes[last])
+            var uniforms = OrderedObject(pass["uniforms"])
+            uniforms["stateSize_node_1"] = .number(256)
+            pass["uniforms"] = uniforms.value
+            passes[last] = pass.value
+            raw["passes"] = .array(passes)
+            let graph = try RenderGraph(exportedCaseData: compiler.makeRenderGraphInput(raw.value))
             let values = graph.passes.compactMap {
                 $0.uniforms.first(where: { $0.name == "stateSize_node_1" })?.value.numberValue
             }
@@ -68,17 +77,26 @@ struct DimensionParameterTests {
                 }
             }
         }
-        // Under 2.x, downstream particle behaviors preserve the emitter's written stateSize.
+        // Both editions preserve the emitter's written stateSize in compiled programs.
         for (source, expected) in [
             ("search synth, points, render\nsolid().pointsEmit(stateSize: 128).life().pointsRender().write(o0)\nrender(o0)\n", 128.0),
             ("search synth, points, render\nsolid().pointsEmit(stateSize: 512).attractor().pointsBillboardRender(viewMode: perspective).write(o0)\nrender(o0)\n", 512.0),
         ] {
-            let graph = try compiler.compile(source: source)
-            let values = graph.passes.compactMap {
-                $0.uniforms.first(where: { $0.name == "stateSize_node_1" })?.value.numberValue
+            let legacy = source.replacingOccurrences(of: "\nsolid", with: "\nshaders 1\nsolid")
+            for program in [source, legacy] {
+                let graph = try compiler.compile(source: program)
+                let values = graph.passes.compactMap {
+                    $0.uniforms.first(where: { $0.name == "stateSize_node_1" })?.value.numberValue
+                }
+                expectEqual(Set(values), [expected])
+                expectEqual(graph.dimensionParameters["stateSize_node_1"], expected)
+                for texture in graph.textures {
+                    if case .parameter("stateSize_node_1", _, _, _, _) = texture.width {
+                        expectEqual(try texture.width.resolve(screen: 256, parameters: graph.dimensionParameters),
+                                    Int(expected))
+                    }
+                }
             }
-            expectEqual(Set(values), [expected])
-            expectEqual(graph.dimensionParameters["stateSize_node_1"], expected)
         }
     }
 

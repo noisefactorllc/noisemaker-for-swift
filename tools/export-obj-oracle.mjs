@@ -11,11 +11,17 @@ const SOURCE_PATH = 'shaders/src/runtime/obj-parser.js'
 const MESH_DIR = 'share/meshes'
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 
-// These deliberately exercise the source's 1-based-only index handling, fan
+// These deliberately exercise the source's positive and relative index handling, fan
 // triangulation, smooth-normal grouping, degenerate fallback and truncation.
 const EDGE_CASES = [
   { id: 'negative-and-missing', width: 4, height: 2,
     text: 'v 1 2 3\nvn 0 1 0\nf -1 1//1 nope\n' },
+  { id: 'mixed-relative-normals', width: 4, height: 2,
+    text: 'v 0 0 0\nv 1e-8 0 0\nv 0 1e-8 0\nvn 0 3 4\nvn 1 NaN 0\nvt 0.25 0.75\nf -3/-1/-2 -2//-1 -1 # triangle\n' },
+  { id: 'large-triangle', width: 4, height: 2,
+    text: 'v 1e308 0 0\nv -1e308 0 0\nv 0 0 1e308\nf 1 2 3\n' },
+  { id: 'nonfinite-components', width: 4, height: 2,
+    text: 'v Infinity 0 0\nv 1 1e999 0\nv 0 1 0\nvt Infinity 1\nvn 1e300 1e300 0\nf 1/1/1 2/1/1 3/1/1\n' },
   { id: 'pentagon-explicit-uv-normal', width: 4, height: 3,
     text: 'v 0 0 0\nv 1 0 0\nv 2 1 0\nv 1 2 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0.5 1\nvt 0 1\nvn 0 0 1\nf 1/1/1 2/2/1 3/3/1 4/4/1 5/5/1\n' },
   { id: 'smooth-shared-positions', width: 4, height: 2,
@@ -38,9 +44,9 @@ function floatRecord(values, full) {
   return result
 }
 
-function snapshot(parseOBJ, packMeshDataForTextures, source, width, height, full = false) {
+function snapshot(parseOBJ, source, width, height, full = false) {
   const mesh = parseOBJ(source.text)
-  const packed = packMeshDataForTextures(mesh.positions, mesh.normals, mesh.uvs, width, height)
+  const packed = mesh.toPackedTextures(width, height)
   if (mesh.positions.length !== mesh.vertexCount * 3 || mesh.normals.length !== mesh.vertexCount * 3 ||
       mesh.uvs.length !== mesh.vertexCount * 2 || packed.vertexCount !== Math.min(mesh.vertexCount, width * height)) {
     throw new Error('locked OBJ parser returned inconsistent mesh lengths')
@@ -56,17 +62,17 @@ function snapshot(parseOBJ, packMeshDataForTextures, source, width, height, full
 async function generate(ref, lock) {
   sourceIdentity(ref, lock)
   const sourceBytes = readFileSync(join(ref, SOURCE_PATH))
-  const { parseOBJ, packMeshDataForTextures } = await import(pathToFileURL(join(ref, SOURCE_PATH)).href)
+  const { parseOBJ } = await import(pathToFileURL(join(ref, SOURCE_PATH)).href)
   const names = readdirSync(join(ref, MESH_DIR)).filter(name => /^[A-Za-z0-9_-]+\.obj$/.test(name)).sort()
   if (names.length !== 7) throw new Error(`expected seven locked OBJ meshes, found ${names.length}`)
   const builtins = names.map(name => {
     const bytes = readFileSync(join(ref, MESH_DIR, name))
-    return { id: name.slice(0, -4), ...snapshot(parseOBJ, packMeshDataForTextures,
+    return { id: name.slice(0, -4), ...snapshot(parseOBJ,
       { path: `${MESH_DIR}/${name}`, sha256: hash(bytes), bytes: bytes.length, text: bytes.toString('utf8') },
       256, 256) }
   }).map(item => { delete item.source.text; return item })
   const edgeCases = EDGE_CASES.map(item => ({ id: item.id,
-    ...snapshot(parseOBJ, packMeshDataForTextures,
+    ...snapshot(parseOBJ,
       { text: item.text, sha256: hash(Buffer.from(item.text)) }, item.width, item.height, true) }))
   const result = { schemaVersion: 1, authority: { repository: lock.repository, commit: lock.commit,
     sourceManifestSha256: lock.sourceManifestSha256 },

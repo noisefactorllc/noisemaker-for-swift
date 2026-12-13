@@ -150,7 +150,8 @@ final class FeedbackState: @unchecked Sendable {
 
     /// Mirrors source allocation reuse and recreateTexturePreserving. Compatible
     /// storage moves intact; resized storage starts clear unless explicitly persistent.
-    func transferred(to replacement: FeedbackState, persistentNames: Set<String>) throws -> FeedbackState {
+    func transferred(to replacement: FeedbackState, persistentNames: Set<String>,
+                     simulationTargets: Set<String>, edited: Bool) throws -> FeedbackState {
         lock.lock()
         defer { lock.unlock() }
         guard pending == nil, !failed else {
@@ -188,7 +189,13 @@ final class FeedbackState: @unchecked Sendable {
                 }
             }
         }
-        return FeedbackState(targets: moved, bindings: bindings, clearNames: clear, copies: copies)
+        var next = bindings
+        if !clear.subtracting(persistentNames).isDisjoint(with: simulationTargets) {
+            next.resetSimulation()
+        } else if edited {
+            next.clock.editPending = true
+        }
+        return FeedbackState(targets: moved, bindings: next, clearNames: clear, copies: copies)
     }
 
     func requireIdle() throws {

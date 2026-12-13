@@ -55,11 +55,19 @@ struct FeedbackGPUTests {
         firstCommand.waitUntilCompleted()
         expectEqual(firstCommand.status, .completed)
         let firstPixels = try readback(first.texture, queue: queue, device: device)
+        let pausedCommand = try requireValue(queue.makeCommandBuffer())
+        let paused = try renderer.encode(frame: FrameState(time: 0.25, delta: 0, frameIndex: 1),
+            into: pausedCommand)
+        pausedCommand.commit()
+        pausedCommand.waitUntilCompleted()
+        expectEqual(pausedCommand.status, .completed)
+        expectEqual(try readback(paused.texture, queue: queue, device: device), firstPixels,
+            "presenting at the same time must hold the simulation")
         var last = first
         for index in 1..<8 {
             let command = try requireValue(queue.makeCommandBuffer())
-            last = try renderer.encode(frame: FrameState(time: 0.25, delta: 0,
-                frameIndex: UInt64(index)), into: command)
+            last = try renderer.encode(frame: FrameState(time: 0.25 + Double(index) / 600, delta: 1.0 / 600,
+                frameIndex: UInt64(index + 1)), into: command)
             command.commit()
             command.waitUntilCompleted()
             expectEqual(command.status, .completed)
@@ -148,7 +156,8 @@ struct FeedbackGPUTests {
         if let error = firstCommand.error { throw error }
         let firstPixels = try readback(first.texture, queue: queue, device: device)
         let nextCommand = try requireValue(queue.makeCommandBuffer())
-        let next = try renderer.encode(into: nextCommand)
+        let next = try renderer.encode(frame: FrameState(time: 1.0 / 600, delta: 1.0 / 600,
+            frameIndex: 1), into: nextCommand)
         expectTrue(next.graphTexture("node_1__selfTex") === ordinary)
         expectFalse(next.texture === first.texture)
         nextCommand.commit()

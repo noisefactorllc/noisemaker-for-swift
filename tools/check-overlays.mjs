@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Fast integrity check for source-captured software Canvas byte fixtures.
+import { legacyPin } from './fixture-edition.mjs'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -22,7 +23,7 @@ const expected = new Map([
 const lock = JSON.parse(readFileSync(join(ROOT, 'parity/reference.json')))
 const oracle = JSON.parse(readFileSync(join(out, 'oracle.json')))
 if (oracle.schemaVersion !== 1 || oracle.authority.repository !== lock.repository ||
-    oracle.authority.commit !== lock.commit ||
+    oracle.authority.commit !== lock.commit || oracle.legacyRevision !== legacyPin.revision ||
     oracle.authority.sourceManifestSha256 !== lock.sourceManifestSha256 ||
     oracle.format.channels !== 'RGBA' || oracle.format.bitDepth !== 8 ||
     oracle.format.orientation !== 'top-down' || !Array.isArray(oracle.cases) ||

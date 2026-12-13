@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Independent stage digests for every imported DSL, executed by locked JS.
+import { inEdition } from './fixture-edition.mjs'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -21,7 +22,7 @@ function stageError(error) {
 
 async function portableRegistry(ref, corpus) {
   const { CanvasRenderer } = await import(pathToFileURL(join(ref, 'shaders/src/index.js')).href)
-  const renderer = new CanvasRenderer()
+  const renderer = new CanvasRenderer({ preferWebGPU: true })
   // exportAuthority already registers the Swift micro Portable cases. The
   // sibling Portable family alone needs registration here.
   for (const item of corpus.cases.filter(item => item.family === 'portable')) {
@@ -80,11 +81,13 @@ async function run(ref, out, lock, corpus, verifiedArchive, dumpIds = new Set())
   await portableRegistry(ref, corpus)
   const api = await import(pathToFileURL(join(ref, 'shaders/src/index.js')).href)
   const selected = dumpIds.size ? corpus.cases.filter(item => dumpIds.has(item.id)) : corpus.cases
-  const cases = selected.map((item, index) => {
-    const record = stagesFor(item.source, api, dumpIds.has(item.id))
+  const cases = []
+  for (const [index, item] of selected.entries()) {
+    const record = await inEdition(ref, api, item.source, () => stagesFor(item.source, api, dumpIds.has(item.id)))
     if ((index + 1) % 250 === 0) process.stderr.write(`stage oracle ${index + 1}/${selected.length}\n`)
-    return { id: item.id, sourceSha256: item.sourceSha256, ...record }
-  })
+    if (record.stages.graph?.status !== 'ok') throw new Error(item.id + ': ' + JSON.stringify(record.stages))
+    cases.push({ id: item.id, sourceSha256: item.sourceSha256, ...record })
+  }
   const stageCounts = Object.fromEntries(['lex', 'parse', 'validate', 'expand', 'allocate', 'graph']
     .map(stage => [stage, { ok: cases.filter(item => item.stages[stage]?.status === 'ok').length,
       error: cases.filter(item => item.stages[stage]?.status === 'error').length }]))

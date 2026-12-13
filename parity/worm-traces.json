@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "authority": {
     "repository": "https://github.com/noisefactorllc/noisemaker",
-    "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
-    "sourceManifestSha256": "a335fe11b865dede6f01b5ee7a93d3436acaa94a3ff9006394079b240deb7f34"
+    "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+    "sourceManifestSha256": "1756fca31e9315091f5b0767c80817cb01a3466747125b074ebe90d6bc854b68"
   },
   "source": {
     "path": "shaders/src/cpu/wormTracer.js",
-    "sha256": "efc3dae5f79beeeb3cba63a2e52626c063b88eb72000acadb63b0cf3d6e343be",
-    "bytes": 5992
+    "sha256": "c6139d1731afce7960d21c6396914739d4717129bc009982a8eba1a89cf869cb",
+    "bytes": 10977
   },
   "rng": [
     {

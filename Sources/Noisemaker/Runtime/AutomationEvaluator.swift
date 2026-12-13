@@ -276,7 +276,11 @@ public enum AutomationEvaluator {
         default:
             guard channel.gate == 1 else { return low }
             let raw = mode == 3 ? channel.key : channel.velocity
-            let decay = min(1, (inputs.wallTimeMilliseconds - channel.time) * sensitivity * 0.001)
+            let elapsed = inputs.wallTimeMilliseconds.isFinite && channel.time.isFinite
+                ? max(0, inputs.wallTimeMilliseconds - channel.time) : 0
+            let rate = sensitivity.isFinite ? max(0, sensitivity) : 0
+            let product = elapsed * rate * 0.001
+            let decay = product.isFinite ? min(1, max(0, product)) : 1
             return map(raw * (1 - decay))
         }
     }

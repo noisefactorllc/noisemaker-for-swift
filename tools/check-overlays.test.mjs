@@ -29,6 +29,7 @@ test('software Canvas overlay raw bytes are complete and tamper-detecting', () =
   }
   try {
     assert.equal(JSON.parse(check()).cases, 9)
+    tamperOracle(value => { value.legacyRevision = '0'.repeat(40) }, /overlay oracle authority/)
     tamperOracle(value => { value.cases.pop() }, /overlay oracle authority or capture contract mismatch/)
     tamperOracle(value => { value.cases[2] = structuredClone(value.cases[0]) }, /invalid overlay record/)
     tamperOracle(value => { value.cases[2].id = 'fibers-unknown' }, /invalid overlay record/)

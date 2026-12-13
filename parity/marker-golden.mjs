@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Mint one same-run WebGPU golden from the pinned upstream demo's presented canvas.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { deflateSync } from 'node:zlib'
-import { CASES, sourceIdentity } from '../tools/export-reference.mjs'
+import { CASES, authorityInputs, sourceIdentity } from '../tools/export-reference.mjs'
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 const WIDTH = 257
@@ -44,14 +44,6 @@ export function encodePng(width, height, rgba) {
     pngChunk('IHDR', ihdr), pngChunk('IDAT', deflateSync(rows)), pngChunk('IEND', Buffer.alloc(0))])
 }
 
-function filesUnder(dir, suffix) {
-  if (!existsSync(dir)) return []
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-    const path = join(dir, entry.name)
-    return entry.isDirectory() ? filesUnder(path, suffix) : entry.isFile() && entry.name.endsWith(suffix) ? [path] : []
-  }).sort()
-}
-
 // The native GPU host can receive an exact git archive instead of a checkout.
 // Verify every imported source byte and reject any extra importable source.
 export function verifyArchivedSource(ref, lock, exportedRoot) {
@@ -60,15 +52,7 @@ export function verifyArchivedSource(ref, lock, exportedRoot) {
   const manifestHash = sha256(manifest.files.map(file => `${file.path}\0${file.sha256}\n`).join(''))
   if (manifestHash !== manifest.contentSha256 || manifestHash !== lock.sourceManifestSha256) throw new Error('reference source manifest hash does not match lock')
   const recorded = new Map(manifest.files.map(file => [file.path, file.sha256]))
-  const actual = [join(ref, 'package.json'), join(ref, 'share/palettes.json'),
-    ...filesUnder(join(ref, 'share/meshes'), ''),
-    ...filesUnder(join(ref, 'shaders/src'), '.js'),
-    ...filesUnder(join(ref, 'shaders/effects'), '.js'),
-    ...filesUnder(join(ref, 'shaders/effects'), '.wgsl'),
-    ...filesUnder(join(ref, 'shaders/effects'), 'parity-case.json'),
-    join(ref, 'shaders/effects/manifest.json'),
-    ...filesUnder(join(ref, 'demo/shaders'), ''),
-    ...filesUnder(join(ref, 'vendor/shade-mcp/harness'), '.js')]
+  const actual = authorityInputs(ref)
   if (actual.length !== recorded.size) throw new Error('reference source archive file count differs from manifest')
   for (const path of actual) {
     const name = relative(ref, path).replaceAll('\\', '/')
@@ -197,6 +181,8 @@ async function mint(casePath, output, metadataPath) {
       pipeline.globalUniforms = {}
       pipeline.frameIndex = 0
       pipeline.lastTime = 0
+      // The viewer can advance the simulation while loading a program.
+      if (pipeline.hasSimulation) pipeline.resetSimulation()
       window.__noisemakerSetPausedTime?.(0.25)
       const sinkBefore = [...pipeline.sinkManager.stats.values()].reduce((total, stats) => total + stats.accepted, 0)
       let canvasCopy = null

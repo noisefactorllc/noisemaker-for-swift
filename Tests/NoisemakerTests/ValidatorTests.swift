@@ -65,17 +65,8 @@ import Testing
                                           severity: entry["severity"] as? String ?? "",
                                           message: entry["message"] as? String ?? "", location: location)
             }
-            let effectiveSource: String
-            if id == "starter-with-input" {
-                // On 2.x, inline starters are legal unless legacy 1.x edition is declared.
-                _ = try compiler.compile(source: source)
-                effectiveSource = source.replacingOccurrences(of: "search synth, filter, mixer\n",
-                                                              with: "search synth, filter, mixer\nshaders 1\n")
-            } else {
-                effectiveSource = source
-            }
             do {
-                _ = try compiler.compile(source: effectiveSource)
+                _ = try compiler.compile(source: source)
                 Issue.record("\(id) compiled")
             } catch let error as CompilationError {
                 #expect(error.diagnostics == expected, "\(id)")
@@ -184,7 +175,11 @@ import Testing
         #expect(expandedPasses[2].field("id")?.stringValue == "node_1_write3d_geo_blit")
         #expect(expandedPasses[2].field("outputs")?.field("color")?.stringValue == "global_geo0")
         #expect(expandedPasses[3].field("inputs")?.field("volumeCache")?.stringValue == "global_vol0")
-        #expect(expandedPasses[3].field("inputs")?.field("analyticalGeo")?.stringValue == "global_geo0")
+        #expect(expandedPasses[3].field("inputs")?.field("analyticalGeo") == nil)
+        let landscape = try compiler.compileStages(source: multiChain.replacingOccurrences(
+            of: ".render3d()", with: ".renderLandscape3d()"))
+        let landscapePasses = try #require(landscape.expanded.field("passes")?.arrayValue)
+        #expect(landscapePasses[3].field("inputs")?.field("analyticalGeo")?.stringValue == "global_geo0")
         #expect(expandedPasses[3].field("uniforms")?.field("volumeSize")?.numberValue == 16)
         #expect(expandedPasses[3].field("uniforms")?.field("volumeSize_chain_0")?.numberValue == 16)
 
@@ -202,7 +197,11 @@ import Testing
         #expect(filterGraph.passes.count == 12)
         let filterPasses = try #require(filterStages.expanded.field("passes")?.arrayValue)
         #expect(filterPasses[10].field("inputs")?.field("volumeCache")?.stringValue == "global_vol1")
-        #expect(filterPasses[10].field("inputs")?.field("analyticalGeo")?.stringValue == "global_geo1")
+        #expect(filterPasses[10].field("inputs")?.field("analyticalGeo") == nil)
+        let filteredLandscape = try compiler.compileStages(source: filter3dChain.replacingOccurrences(
+            of: ".render3d()", with: ".renderLandscape3d()"))
+        let filteredLandscapePasses = try #require(filteredLandscape.expanded.field("passes")?.arrayValue)
+        #expect(filteredLandscapePasses[10].field("inputs")?.field("analyticalGeo")?.stringValue == "global_geo1")
         #expect(filterPasses[10].field("uniforms")?.field("volumeSize")?.numberValue == 16)
         #expect(filterPasses[10].field("uniforms")?.field("volumeSize_chain_0")?.numberValue == 16)
 
@@ -242,7 +241,7 @@ import Testing
         let compiler = try NoisemakerCompiler()
         let starterInline = """
             search synth, filter, mixer
-            noise().blendMode(tex: noise().invert()).write(o0)
+            noise().blendMode(blendTex: noise().invert()).write(o0)
             render(o0)
             """
         let starterStages = try compiler.compileStages(source: starterInline)
@@ -254,7 +253,7 @@ import Testing
         ])
         #expect(starterChain.map { $0.field("from")?.number } == [nil, nil, 1, 0, 3])
         #expect(starterChain.map { $0.field("temp")?.number } == [0, 1, 2, 3, 4])
-        let starterTex = try #require(starterChain[3].field("args")?.field("tex"))
+        let starterTex = try #require(starterChain[3].field("args")?.field("blendTex"))
         #expect(starterTex.field("kind")?.string == "temp")
         #expect(starterTex.field("index")?.number == 2)
         let starterGraph = try compiler.compile(source: starterInline)
@@ -263,7 +262,7 @@ import Testing
         let readInline = """
             search synth, filter, mixer
             solid(color: #ff0000).write(o1)
-            noise().blendMode(tex: read(o1).invert()).write(o0)
+            noise().blendMode(blendTex: read(o1).invert()).write(o0)
             render(o0)
             """
         let readStages = try compiler.compileStages(source: readInline)
@@ -275,7 +274,7 @@ import Testing
         ])
         #expect(readChain.map { $0.field("from")?.number } == [nil, nil, 3, 2, 5])
         #expect(readChain.map { $0.field("temp")?.number } == [2, 3, 4, 5, 6])
-        let readTex = try #require(readChain[3].field("args")?.field("tex"))
+        let readTex = try #require(readChain[3].field("args")?.field("blendTex"))
         #expect(readTex.field("kind")?.string == "temp")
         #expect(readTex.field("index")?.number == 4)
         let readGraph = try compiler.compile(source: readInline)
@@ -283,11 +282,11 @@ import Testing
     }
 
     @Test func nonFiniteScalarsMatchAuthorityFormattingAndLetJsonCloning() throws {
-        let registry = try EffectRegistry.bundled()
+        let compiler = try NoisemakerCompiler()
 
         func validate(_ source: String) throws -> ParserValue {
             let parsed = try NoisemakerParser.parse(source)
-            return try NoisemakerValidator.validate(parsed, registry: registry)
+            return try NoisemakerValidator.validate(parsed, registry: compiler.activeRegistry(for: parsed).registry)
         }
 
         func arg(_ validated: ParserValue, op: String, name: String) throws -> ParserValue {
@@ -418,20 +417,20 @@ import Testing
         #expect(try arg(letVec2, op: "synth.media", name: "imageSize") == .array([.null, .number(0.0)]))
         #expect(diagSummaries(letVec2).isEmpty)
 
-        let letVec3 = try validate("search classicNoisedeck\nlet v = vec3(1 / 0, -0, 3)\ncellNoise(paletteOffset: v).write(o0)\nrender(o0)\n")
+        let letVec3 = try validate("search classicNoisedeck\nshaders 1\nlet v = vec3(1 / 0, -0, 3)\ncellNoise(paletteOffset: v).write(o0)\nrender(o0)\n")
         #expect(try arg(letVec3, op: "classicNoisedeck.cellNoise", name: "paletteOffset") == .array([.null, .number(0.0), .number(3.0)]))
         #expect(diagSummaries(letVec3).isEmpty)
 
         // Direct and let-bound numeric array literals with non-finite values and -0.
-        let directTex = try validate("search synth, mixer\nnoise().blendMode(tex: [1 / 0, -0]).write(o0)\nrender(o0)\n")
-        let directTexVal = try arg(directTex, op: "mixer.blendMode", name: "tex")
+        let directTex = try validate("search synth, mixer\nnoise().blendMode(blendTex: [1 / 0, -0]).write(o0)\nrender(o0)\n")
+        let directTexVal = try arg(directTex, op: "mixer.blendMode", name: "blendTex")
         #expect(directTexVal.elements?.count == 2)
         #expect(directTexVal.elements?[0].number == .infinity)
         #expect(directTexVal.elements?[1].number == 0.0 && directTexVal.elements?[1].number?.sign == .minus)
         #expect(diagSummaries(directTex).isEmpty)
 
-        let letTex = try validate("search synth, mixer\nlet a = [1 / 0, -0]\nnoise().blendMode(tex: a).write(o0)\nrender(o0)\n")
-        let letTexVal = try arg(letTex, op: "mixer.blendMode", name: "tex")
+        let letTex = try validate("search synth, mixer\nlet a = [1 / 0, -0]\nnoise().blendMode(blendTex: a).write(o0)\nrender(o0)\n")
+        let letTexVal = try arg(letTex, op: "mixer.blendMode", name: "blendTex")
         #expect(letTexVal == .array([.null, .number(0.0)]))
         #expect(letTexVal.elements?[1].number?.sign == .plus)
         #expect(diagSummaries(letTex).isEmpty)
@@ -466,21 +465,21 @@ import Testing
 
 extension ValidatorTests {
     @Test func arrayLiteralWarningsPreserveNumbersAndReplaceEachNonnumericElement() throws {
-        let registry = try EffectRegistry.bundled()
+        let compiler = try NoisemakerCompiler()
         let fixtures: [(source: String, op: String, parameter: String, numbers: [Double], identifiers: [String])] = [
-            ("search synth, mixer\nnoise().blendMode(tex: [true, 2, false]).write(o0)",
-             "mixer.blendMode", "tex", [0, 2, 0], ["true", "[Boolean]"]),
-            ("search synth, mixer\nlet x = 7\nnoise().blendMode(tex: [x, 2]).write(o0)",
-             "mixer.blendMode", "tex", [0, 2], ["x"]),
-            ("search synth, mixer\nnoise().blendMode(tex: [1, 2]).write(o0)",
-             "mixer.blendMode", "tex", [1, 2], []),
+            ("search synth, mixer\nnoise().blendMode(blendTex: [true, 2, false]).write(o0)",
+             "mixer.blendMode", "blendTex", [0, 2, 0], ["true", "[Boolean]"]),
+            ("search synth, mixer\nlet x = 7\nnoise().blendMode(blendTex: [x, 2]).write(o0)",
+             "mixer.blendMode", "blendTex", [0, 2], ["x"]),
+            ("search synth, mixer\nnoise().blendMode(blendTex: [1, 2]).write(o0)",
+             "mixer.blendMode", "blendTex", [1, 2], []),
             ("search synth\nsolid(color: [1, false, \"raw\", 1]).write(o0)",
              "synth.solid", "color", [1, 0, 0, 1], ["[Boolean]", "raw"]),
             ("search synth\nsolid(color: [false, true, false]).write(o0)",
              "synth.solid", "color", [0, 0, 0], ["[Boolean]", "true", "[Boolean]"]),
             ("search synth\nmedia(imageSize: [42, true]).write(o0)",
              "synth.media", "imageSize", [42, 0], ["true"]),
-            ("search classicNoisedeck\ncellNoise(paletteOffset: [2, true, -3]).write(o0)",
+            ("search classicNoisedeck\nshaders 1\ncellNoise(paletteOffset: [2, true, -3]).write(o0)",
              "classicNoisedeck.cellNoise", "paletteOffset", [2, 0, -3], ["true"]),
             ("search synth\nremap(zone0_bounds: [0, true, 1, false]).write(o0)",
              "synth.remap", "zone0_bounds", [0, 0, 1, 0], ["true", "[Boolean]"]),
@@ -490,7 +489,7 @@ extension ValidatorTests {
         for fixture in fixtures {
             do {
                 let ast = try NoisemakerParser.parse(fixture.source + "\nrender(o0)")
-                let validated = try NoisemakerValidator.validate(ast, registry: registry)
+                let validated = try NoisemakerValidator.validate(ast, registry: compiler.activeRegistry(for: ast).registry)
                 let steps = try #require(validated.field("plans")?.elements?.first?.field("chain")?.elements)
                 let step = try #require(steps.first { $0.field("op")?.string == fixture.op })
                 #expect(step.field("args")?.field(fixture.parameter) == .array(fixture.numbers.map(ParserValue.number)),

@@ -288,6 +288,7 @@ struct RuntimeGPUTests {
         let compiler = try NoisemakerCompiler()
         let source = """
             search filter, synth
+            shaders 1
             solid(color: #000000).fibers(alpha: 1).write(o0)
             render(o0)
             """

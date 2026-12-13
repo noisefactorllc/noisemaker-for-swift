@@ -95,12 +95,16 @@ struct HeightGridOrientationGPUTests {
         #expect(abs(referenceAcross) > 48)
         #expect(abs(referenceDown) > 48)
 
-        for renderer in [
-            "pointsRender(viewMode: perspective, rotateX: 1.5708, density: 100, intensity: 0, inputIntensity: 0)",
-            "pointsBillboardRender(viewMode: perspective, rotateX: 1.5708, density: 100, intensity: 0, inputIntensity: 0, shapeMode: square, pointSize: 3, depositOpacity: 20, blendMode: alpha)"
+        let pose = "rotation: vec3(90.00021, 0, 0), translation: vec3(0, 0, 0), zoom: 0.8"
+        for (edition, renderer) in [
+            ("shaders 1", "pointsRender(viewMode: perspective, rotateX: 1.5708, density: 100, intensity: 0, inputIntensity: 0)"),
+            ("shaders 1", "pointsBillboardRender(viewMode: perspective, rotateX: 1.5708, density: 100, intensity: 0, inputIntensity: 0, shapeMode: square, pointSize: 3, depositOpacity: 20, blendMode: alpha)"),
+            ("", "pointsRender(viewMode: perspective, \(pose), density: 100, intensity: 0, inputIntensity: 0)"),
+            ("", "pointsBillboardRender(viewMode: perspective, \(pose), focalDistance: 2, sizeDistance: 0, brightnessDistance: 0, density: 100, intensity: 0, inputIntensity: 0, shapeMode: square, pointSize: 3, depositOpacity: 20, blendMode: alpha)")
         ] {
             let source = """
                 search synth, points, render
+                \(edition)
                 testPattern(pattern: uvMap).write(o1)
                 solid(color: #ffffff).pointsEmit(stateSize: x128).heightGrid(heightScale: 0, diffuseTex: read(o1)).\(renderer).write(o0)
                 render(o0)
@@ -122,6 +126,7 @@ struct HeightGridOrientationGPUTests {
         func source(_ camera: String, _ focus: String = "aperture: 0") -> String {
             """
             search synth, points, render
+            shaders 1
             solid(color: #ffffff).pointsEmit(stateSize: x64, layout: center, resetState: true)
               .heightGrid(gridScale: 53, heightScale: 0, heightOffset: 10)
               .pointsBillboardRender(viewMode: perspective, density: 0.001, intensity: 0, inputIntensity: 0, shapeMode: square, pointSize: 8, depositOpacity: 100, rotateX: 0, rotateY: 0, rotateZ: 0, viewScale: 1, posX: 0, posY: 0, \(camera), \(focus)).write(o0)

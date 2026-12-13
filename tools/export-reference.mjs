@@ -25,8 +25,8 @@ export const CASES = {
   sampled3dProbe: readFileSync(join(ROOT, 'parity/sampled3d.dsl'), 'utf8'),
   sampled3dLinearProbe: readFileSync(join(ROOT, 'parity/sampled3d-linear.dsl'), 'utf8'),
   storage3dProbe: readFileSync(join(ROOT, 'parity/storage3d.dsl'), 'utf8'),
-  heightGridPointsOrientation: 'search synth, points, render\ntestPattern(pattern: uvMap).write(o1)\nsolid(color: #ffffff).pointsEmit(stateSize: x128).heightGrid(heightScale: 0, diffuseTex: read(o1)).pointsRender(viewMode: perspective, rotateX: 1.5708, density: 100, intensity: 0, inputIntensity: 0).write(o0)\nrender(o0)\n',
-  heightGridBillboardOrientation: 'search synth, points, render\ntestPattern(pattern: uvMap).write(o1)\nsolid(color: #ffffff).pointsEmit(stateSize: x128).heightGrid(heightScale: 0, diffuseTex: read(o1)).pointsBillboardRender(viewMode: perspective, rotateX: 1.5708, density: 100, intensity: 0, inputIntensity: 0, shapeMode: square, pointSize: 3, depositOpacity: 20, blendMode: alpha).write(o0)\nrender(o0)\n'
+  heightGridPointsOrientation: 'search synth, points, render\ntestPattern(pattern: uvMap).write(o1)\nsolid(color: #ffffff).pointsEmit(stateSize: x128).heightGrid(heightScale: 0, diffuseTex: read(o1)).pointsRender(viewMode: perspective, rotation: vec3(90.00021, 0, 0), translation: vec3(0, 0, 0), zoom: 0.8, density: 100, intensity: 0, inputIntensity: 0).write(o0)\nrender(o0)\n',
+  heightGridBillboardOrientation: 'search synth, points, render\ntestPattern(pattern: uvMap).write(o1)\nsolid(color: #ffffff).pointsEmit(stateSize: x128).heightGrid(heightScale: 0, diffuseTex: read(o1)).pointsBillboardRender(viewMode: perspective, rotation: vec3(90.00021, 0, 0), translation: vec3(0, 0, 0), zoom: 0.8, focalDistance: 2, sizeDistance: 0, brightnessDistance: 0, density: 100, intensity: 0, inputIntensity: 0, shapeMode: square, pointSize: 3, depositOpacity: 20, blendMode: alpha).write(o0)\nrender(o0)\n'
 }
 const PORTABLE_CASES = {
   marker: { definition: 'marker.portable.json', shaders: { marker: 'marker.marker.wgsl' } },
@@ -187,7 +187,7 @@ function filesUnder(dir, suffix) {
   }).sort()
 }
 
-function authorityInputs(ref) {
+export function authorityInputs(ref) {
   return [join(ref, 'package.json'), join(ref, 'share/palettes.json'),
     ...filesUnder(join(ref, 'share/meshes'), ''),
     ...filesUnder(join(ref, 'demo/shaders'), ''),
@@ -220,8 +220,7 @@ export function sourceIdentity(ref, lock, verifiedArchive = false) {
   }
   const head = execFileSync('git', ['-C', ref, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
   if (head !== lock.commit) throw new Error(`authority commit mismatch: expected ${lock.commit}, found ${head}`)
-  const statusPaths = ['package.json', 'share/palettes.json', 'share/meshes', 'shaders/src', 'shaders/effects', 'demo/shaders', 'vendor/shade-mcp/harness']
-  if (existsSync(join(ref, 'shaders/shared'))) statusPaths.push('shaders/shared')
+  const statusPaths = ['package.json', 'share/palettes.json', 'share/meshes', 'shaders/src', 'shaders/effects', 'shaders/shared', 'demo/shaders', 'vendor/shade-mcp/harness']
   const dirty = execFileSync('git', ['-C', ref, 'status', '--porcelain', '--untracked-files=all', '--', ...statusPaths], { encoding: 'utf8' }).trim()
   if (dirty) throw new Error('authority shader source has local modifications or untracked files')
   const tracked = new Set(execFileSync('git', ['-C', ref, 'ls-files', '-z', '--', ...statusPaths])

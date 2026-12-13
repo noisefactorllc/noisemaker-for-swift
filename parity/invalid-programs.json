@@ -2,10 +2,49 @@
   "schemaVersion": 1,
   "authority": {
     "repository": "https://github.com/noisefactorllc/noisemaker",
-    "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
-    "sourceManifestSha256": "a335fe11b865dede6f01b5ee7a93d3436acaa94a3ff9006394079b240deb7f34"
+    "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+    "sourceManifestSha256": "1756fca31e9315091f5b0767c80817cb01a3466747125b074ebe90d6bc854b68"
   },
   "cases": [
+    {
+      "id": "unresolved-member-identifier",
+      "source": "search synth, filter, mixer\nnoise().channel(channel: qq).write(o0)\nrender(o0)\n",
+      "sourceSha256": "b38621dcd92907f0b55e633b895e39efb30e0b4983fe42e29e8c1cd9dec1f0c7",
+      "diagnostics": [
+        {
+          "code": "S003",
+          "severity": "error",
+          "message": "Variable used before assignment: 'qq'",
+          "location": null
+        }
+      ]
+    },
+    {
+      "id": "unresolved-member-path",
+      "source": "search synth, filter, mixer\nnoise().channel(channel: foo.bar).write(o0)\nrender(o0)\n",
+      "sourceSha256": "2fc26f5f1fad983bf6f5cc285ff538af41e231ad26be297576de0f724e451558",
+      "diagnostics": [
+        {
+          "code": "S001",
+          "severity": "error",
+          "message": "Invalid enum value for 'channel': expected path starting with 'channel'",
+          "location": null
+        }
+      ]
+    },
+    {
+      "id": "color-identifier",
+      "source": "search synth, filter, mixer\nsolid(color: red).write(o0)\nrender(o0)\n",
+      "sourceSha256": "73f3cb55b2e561e5b875323fb184371fe5ae33f9b45b55a7c44c8758064472ed",
+      "diagnostics": [
+        {
+          "code": "S003",
+          "severity": "error",
+          "message": "Variable used before assignment: 'red'",
+          "location": null
+        }
+      ]
+    },
     {
       "id": "unknown-effect",
       "source": "search synth, filter, mixer\nnoiz(seed: 1).write(o0)\nrender(o0)\n",
@@ -15,7 +54,10 @@
           "code": "S001",
           "severity": "error",
           "message": "Unknown effect: 'noiz'",
-          "location": null
+          "location": {
+            "line": 2,
+            "column": 1
+          }
         },
         {
           "code": "S005",
@@ -37,7 +79,10 @@
           "code": "S001",
           "severity": "error",
           "message": "Unknown effect: 'blurr'",
-          "location": null
+          "location": {
+            "line": 2,
+            "column": 9
+          }
         }
       ]
     },
@@ -50,7 +95,10 @@
           "code": "S001",
           "severity": "error",
           "message": "Unknown argument 'bogus' for noise()",
-          "location": null
+          "location": {
+            "line": 2,
+            "column": 14
+          }
         }
       ]
     },
@@ -63,7 +111,10 @@
           "code": "S001",
           "severity": "error",
           "message": "Unknown argument 'xScale' for noise()",
-          "location": null
+          "location": {
+            "line": 2,
+            "column": 15
+          }
         }
       ]
     },
@@ -76,7 +127,10 @@
           "code": "S005",
           "severity": "error",
           "message": "Illegal chain structure: 'blur'",
-          "location": null
+          "location": {
+            "line": 2,
+            "column": 1
+          }
         },
         {
           "code": "S005",
@@ -91,14 +145,17 @@
     },
     {
       "id": "starter-with-input",
-      "source": "search synth, filter, mixer\nnoise().noise().write(o0)\nrender(o0)\n",
-      "sourceSha256": "350bff25758767c2929512997eca298f2d76ee298b03c739d6f4303bfd3dfd6f",
+      "source": "search synth, filter, mixer\nshaders 1\nnoise().noise().write(o0)\nrender(o0)\n",
+      "sourceSha256": "213ce8081c90c0f11d256f5ce2ca42c98e06b680700043f7271de4610a990e40",
       "diagnostics": [
         {
           "code": "S005",
           "severity": "error",
           "message": "Illegal chain structure: 'noise'",
-          "location": null
+          "location": {
+            "line": 3,
+            "column": 9
+          }
         }
       ]
     },
@@ -111,7 +168,10 @@
           "code": "S001",
           "severity": "error",
           "message": "Chain must have explicit write() or write3d() target: 'noise'",
-          "location": null
+          "location": {
+            "line": 2,
+            "column": 1
+          }
         }
       ]
     },
@@ -124,7 +184,10 @@
           "code": "S001",
           "severity": "error",
           "message": "String literal not allowed for numeric parameter 'scaleX' - strings are only valid for type: \"string\" parameters",
-          "location": null
+          "location": {
+            "line": 2,
+            "column": 15
+          }
         }
       ]
     },
@@ -223,7 +286,10 @@
           "code": "S001",
           "severity": "error",
           "message": "String literal not allowed for boolean parameter 'ridges'",
-          "location": null
+          "location": {
+            "line": 2,
+            "column": 15
+          }
         }
       ]
     },
@@ -249,7 +315,10 @@
           "code": "S001",
           "severity": "error",
           "message": "String literal not allowed for color parameter 'color'",
-          "location": null
+          "location": {
+            "line": 2,
+            "column": 14
+          }
         }
       ]
     },
@@ -262,7 +331,10 @@
           "code": "S001",
           "severity": "error",
           "message": "String literal not allowed for vec3 parameter 'lightDirection'",
-          "location": null
+          "location": {
+            "line": 2,
+            "column": 36
+          }
         }
       ]
     },
@@ -272,10 +344,22 @@
       "sourceSha256": "420ecbb932baf97652c6e95a9a8620762fe59f25d12657d90c9a31738f68fa95",
       "diagnostics": [
         {
+          "code": "S007",
+          "severity": "warning",
+          "message": "param 'tex' is deprecated, use 'blendTex' instead. Aliases will be removed on 2028-06-01.",
+          "location": {
+            "line": 2,
+            "column": 9
+          }
+        },
+        {
           "code": "S001",
           "severity": "error",
-          "message": "String literal not allowed for surface parameter 'tex'",
-          "location": null
+          "message": "String literal not allowed for surface parameter 'blendTex'",
+          "location": {
+            "line": 2,
+            "column": 24
+          }
         }
       ]
     },
@@ -288,7 +372,10 @@
           "code": "S001",
           "severity": "error",
           "message": "String literal not allowed for member/enum parameter 'channel'",
-          "location": null
+          "location": {
+            "line": 2,
+            "column": 26
+          }
         }
       ]
     },
@@ -314,7 +401,10 @@
           "code": "S001",
           "severity": "error",
           "message": "String parameter 'style' requires a quoted string literal, got Number",
-          "location": null
+          "location": {
+            "line": 2,
+            "column": 21
+          }
         }
       ]
     },
@@ -386,23 +476,278 @@
           }
         }
       ]
+    },
+    {
+      "id": "programs/solid/0",
+      "source": "search synth\nsolid(0.2, 0.6, 0.9).write(o0)\nrender(o0)\n",
+      "sourceSha256": "c0c53ed6fdd9783489c9fd4817f2c526d74d6d06fa4496d6e3224624da544fef",
+      "diagnostics": [
+        {
+          "code": "S002",
+          "severity": "warning",
+          "message": "Argument out of range for 'color' in solid()",
+          "location": {
+            "line": 2,
+            "column": 7
+          }
+        },
+        {
+          "code": "S009",
+          "severity": "error",
+          "message": "Too many positional arguments for solid(): 'solid' takes 2",
+          "location": {
+            "line": 2,
+            "column": 17
+          }
+        }
+      ]
+    },
+    {
+      "id": "programs/solid/1",
+      "source": "search synth\nmigration 9\nsolid(0.2, 0.6, 0.9).write(o0)\nrender(o0)\n",
+      "sourceSha256": "b4bf4f78905579bcfd03b463d36b046b039a8c619d738ee35b3dd30626e81c6f",
+      "diagnostics": [
+        {
+          "code": "S002",
+          "severity": "warning",
+          "message": "Argument out of range for 'color' in solid()",
+          "location": {
+            "line": 3,
+            "column": 7
+          }
+        },
+        {
+          "code": "S009",
+          "severity": "error",
+          "message": "Too many positional arguments for solid(): 'solid' takes 2",
+          "location": {
+            "line": 3,
+            "column": 17
+          }
+        }
+      ]
+    },
+    {
+      "id": "programs/solid/2",
+      "source": "search synth\nshaders 1\nsolid(0.2, 0.6, 0.9).write(o0)\nrender(o0)\n",
+      "sourceSha256": "da4053c2b03424632013725e2a6e85c8b3c1b8880dc44d86758763502af3625a",
+      "diagnostics": [
+        {
+          "code": "S002",
+          "severity": "warning",
+          "message": "Argument out of range for 'color' in solid()",
+          "location": {
+            "line": 3,
+            "column": 7
+          }
+        },
+        {
+          "code": "S009",
+          "severity": "error",
+          "message": "Too many positional arguments for solid(): 'solid' takes 2",
+          "location": {
+            "line": 3,
+            "column": 17
+          }
+        }
+      ]
+    },
+    {
+      "id": "coverage/classicNoisedeck_cellNoise__texInfluence_add/0",
+      "source": "search classicNoisedeck\ncellNoise(texInfluence: add).write(o0)\nrender(o0)\n",
+      "sourceSha256": "bbec315e8578e240a85668dba07dd44bf168aeb6caba19700ba9db0eb9bf8fbc",
+      "diagnostics": [
+        {
+          "code": "S001",
+          "severity": "error",
+          "message": "Unknown effect: 'cellNoise'",
+          "location": {
+            "line": 2,
+            "column": 1
+          }
+        },
+        {
+          "code": "S005",
+          "severity": "error",
+          "message": "write() requires an input - cannot be first in chain: '[Write]'",
+          "location": {
+            "line": 2,
+            "column": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "coverage/classicNoisedeck_cellNoise__texInfluence_divide/0",
+      "source": "search classicNoisedeck\ncellNoise(texInfluence: divide).write(o0)\nrender(o0)\n",
+      "sourceSha256": "10c1b74d3168323b36a49cbb5fd26676af5925c5f5f95c9cea323378d58fdf49",
+      "diagnostics": [
+        {
+          "code": "S001",
+          "severity": "error",
+          "message": "Unknown effect: 'cellNoise'",
+          "location": {
+            "line": 2,
+            "column": 1
+          }
+        },
+        {
+          "code": "S005",
+          "severity": "error",
+          "message": "write() requires an input - cannot be first in chain: '[Write]'",
+          "location": {
+            "line": 2,
+            "column": 33
+          }
+        }
+      ]
+    },
+    {
+      "id": "coverage/classicNoisedeck_cellNoise__texInfluence_max/0",
+      "source": "search classicNoisedeck\ncellNoise(texInfluence: max).write(o0)\nrender(o0)\n",
+      "sourceSha256": "93a7abbe95e3ead4d700317baf198f75c4c4bae0eb07fcbafca0e5675398f81e",
+      "diagnostics": [
+        {
+          "code": "S001",
+          "severity": "error",
+          "message": "Unknown effect: 'cellNoise'",
+          "location": {
+            "line": 2,
+            "column": 1
+          }
+        },
+        {
+          "code": "S005",
+          "severity": "error",
+          "message": "write() requires an input - cannot be first in chain: '[Write]'",
+          "location": {
+            "line": 2,
+            "column": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "coverage/classicNoisedeck_cellNoise__texInfluence_min/0",
+      "source": "search classicNoisedeck\ncellNoise(texInfluence: min).write(o0)\nrender(o0)\n",
+      "sourceSha256": "2a054d8e6dac3f260295a3d54e5c9c54e3b87c0fd93df6c609da531d4deb9658",
+      "diagnostics": [
+        {
+          "code": "S001",
+          "severity": "error",
+          "message": "Unknown effect: 'cellNoise'",
+          "location": {
+            "line": 2,
+            "column": 1
+          }
+        },
+        {
+          "code": "S005",
+          "severity": "error",
+          "message": "write() requires an input - cannot be first in chain: '[Write]'",
+          "location": {
+            "line": 2,
+            "column": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "coverage/classicNoisedeck_cellNoise__texInfluence_mod/0",
+      "source": "search classicNoisedeck\ncellNoise(texInfluence: mod).write(o0)\nrender(o0)\n",
+      "sourceSha256": "f83c7c7d1a66f67e32758c3a8f64daf1a2acfdb928c4e9f300425ad96213abe3",
+      "diagnostics": [
+        {
+          "code": "S001",
+          "severity": "error",
+          "message": "Unknown effect: 'cellNoise'",
+          "location": {
+            "line": 2,
+            "column": 1
+          }
+        },
+        {
+          "code": "S005",
+          "severity": "error",
+          "message": "write() requires an input - cannot be first in chain: '[Write]'",
+          "location": {
+            "line": 2,
+            "column": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "coverage/classicNoisedeck_cellNoise__texInfluence_multiply/0",
+      "source": "search classicNoisedeck\ncellNoise(texInfluence: multiply).write(o0)\nrender(o0)\n",
+      "sourceSha256": "0c84563f1d922ec6c89657fe840128f770c6471c6dc7855c971fbca4120c8f36",
+      "diagnostics": [
+        {
+          "code": "S001",
+          "severity": "error",
+          "message": "Unknown effect: 'cellNoise'",
+          "location": {
+            "line": 2,
+            "column": 1
+          }
+        },
+        {
+          "code": "S005",
+          "severity": "error",
+          "message": "write() requires an input - cannot be first in chain: '[Write]'",
+          "location": {
+            "line": 2,
+            "column": 35
+          }
+        }
+      ]
+    },
+    {
+      "id": "coverage/classicNoisedeck_cellNoise__texInfluence_subtract/0",
+      "source": "search classicNoisedeck\ncellNoise(texInfluence: subtract).write(o0)\nrender(o0)\n",
+      "sourceSha256": "e7c674eb529616d8123eb41184dcfd19ccff82e7cc71de20a0578c4334443bbc",
+      "diagnostics": [
+        {
+          "code": "S001",
+          "severity": "error",
+          "message": "Unknown effect: 'cellNoise'",
+          "location": {
+            "line": 2,
+            "column": 1
+          }
+        },
+        {
+          "code": "S005",
+          "severity": "error",
+          "message": "write() requires an input - cannot be first in chain: '[Write]'",
+          "location": {
+            "line": 2,
+            "column": 35
+          }
+        }
+      ]
     }
   ],
   "accepted": [
     {
-      "id": "unresolved-member-identifier",
-      "source": "search synth, filter, mixer\nnoise().channel(channel: qq).write(o0)\nrender(o0)\n",
-      "sourceSha256": "b38621dcd92907f0b55e633b895e39efb30e0b4983fe42e29e8c1cd9dec1f0c7"
+      "id": "inline-starter",
+      "source": "search synth, filter, mixer\nnoise().noise().write(o0)\nrender(o0)\n",
+      "sourceSha256": "350bff25758767c2929512997eca298f2d76ee298b03c739d6f4303bfd3dfd6f"
     },
     {
-      "id": "unresolved-member-path",
-      "source": "search synth, filter, mixer\nnoise().channel(channel: foo.bar).write(o0)\nrender(o0)\n",
-      "sourceSha256": "2fc26f5f1fad983bf6f5cc285ff538af41e231ad26be297576de0f724e451558"
+      "id": "member-identifier",
+      "source": "search synth, filter, mixer\nnoise().channel(channel: r).write(o0)\nrender(o0)\n",
+      "sourceSha256": "397b1b42d2ce7b8c35f48dbf676302abde6ef4f02ed9010e3151ad9602bd0275"
     },
     {
-      "id": "color-identifier",
-      "source": "search synth, filter, mixer\nsolid(color: red).write(o0)\nrender(o0)\n",
-      "sourceSha256": "73f3cb55b2e561e5b875323fb184371fe5ae33f9b45b55a7c44c8758064472ed"
+      "id": "member-path",
+      "source": "search synth, filter, mixer\nnoise().channel(channel: channel.r).write(o0)\nrender(o0)\n",
+      "sourceSha256": "e2cc013c30ae269add26f6c329c5e5b84a39b2360617f066e8f4e602e8da70dc"
+    },
+    {
+      "id": "hex-color",
+      "source": "search synth, filter, mixer\nsolid(color: #804020).write(o0)\nrender(o0)\n",
+      "sourceSha256": "725d67df7fc1ebeafe53b21febb1f1694ad12fbbee38fceefddb5b60b280d7c8"
     },
     {
       "id": "surface-identifier",
@@ -430,15 +775,34 @@
   ],
   "warnings": [
     {
+      "id": "reserved-occurrence",
+      "source": "search synth\nnoise().write(o0)\nnoise(_id: \"noise_1\").write(o1)\nrender(o1)\n",
+      "sourceSha256": "848978fadeb5d2d0f2c86b6bd74d9bf66425783ece75a3a16b9851492b99f439",
+      "diagnostics": [
+        {
+          "code": "S014",
+          "severity": "warning",
+          "message": "'noise_1' is another element's _id:, so this element draws as 'noise_1''",
+          "location": {
+            "line": 2,
+            "column": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "parameter-alias",
-      "source": "search synth, points, render\nsolid().pointsEmit().flow(fieldTex: o1).pointsRender().write(o0)\nrender(o0)\n",
-      "sourceSha256": "b38f4ac5ddfb83ba93b1fc43b55d64ae7319a3a4f3da022f685d1fb51eb5d047",
+      "source": "search synth, points, render\nnoise(seed: 7).write(o1)\nnoise(seed: 1).pointsEmit().flow(fieldTex: o1).pointsRender().write(o0)\nrender(o0)\n",
+      "sourceSha256": "0c0ee014000f7df32cf6e55b5524665211df66775bcfa9ac292c1a127c0715ec",
       "diagnostics": [
         {
           "code": "S007",
           "severity": "warning",
-          "message": "param 'fieldTex' is deprecated, use 'heightTex' instead. Aliases will be removed on 2027-06-01.",
-          "location": null
+          "message": "param 'fieldTex' is deprecated, use 'heightTex' instead. Aliases will be removed on 2028-06-01.",
+          "location": {
+            "line": 3,
+            "column": 29
+          }
         }
       ]
     }

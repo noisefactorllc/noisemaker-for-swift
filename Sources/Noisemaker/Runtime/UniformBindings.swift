@@ -1,5 +1,57 @@
 import Foundation
 
+// Default perspective globals from renderer/view-context.js. The reference
+// stores the GL matrix as Float32 before converting its Y and clip depth to WebGPU.
+enum DefaultView {
+    static let distance = 5.0
+    static let near = 0.1
+    static let far = 1000.0
+    static let fov = 60.0
+    static let height = 2.0
+    static let tangent = tan(fov * .pi / 360)
+    static let camera = GraphValue.object([
+        GraphField(name: "source", value: .string("default")),
+        GraphField(name: "fields", value: .object([
+            GraphField(name: "pos", value: .array([.number(0), .number(0), .number(distance)])),
+            GraphField(name: "target", value: .array([.number(0), .number(0), .number(0)])),
+            GraphField(name: "up", value: .array([.number(0), .number(1), .number(0)])),
+            GraphField(name: "fov", value: .number(fov)),
+            GraphField(name: "height", value: .number(height)),
+            GraphField(name: "near", value: .number(near)),
+            GraphField(name: "far", value: .number(far))
+        ])),
+        GraphField(name: "bound", value: .array([]))
+    ])
+
+    static func components(_ name: String, size: RenderSize) -> [Double]? {
+        switch name {
+        case "viewMatrix":
+            return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -0.0, -0.0, -distance, 1]
+        case "projectionMatrix", "inverseViewProjection":
+            func f32(_ value: Double) -> Double { Double(Float(value)) }
+            let aspect = Double(size.width) / Double(size.height)
+            let x = f32(1 / tangent / aspect)
+            let y = f32(-1 / tangent)
+            let z = f32((f32((near + far) / (near - far)) - 1) / 2)
+            let w = f32(f32(2 * far * near / (near - far)) / 2)
+            if name == "projectionMatrix" {
+                return [x, -0.0, 0, 0, 0, y, 0, 0, 0, -0.0, z, -1, 0, -0.0, w, 0]
+            }
+            let offset = f32(w - distance * z)
+            let determinant = z * distance + offset
+            return [1 / x, 0, 0, 0, 0, 1 / y, 0, 0,
+                    0, -0.0, distance / determinant, 1 / determinant,
+                    0, 0, -offset / determinant, z / determinant]
+        case "viewPosition": return [0, 0, distance]
+        case "viewNear": return [near]
+        case "viewFar": return [far]
+        case "viewTanHalfFov": return [tangent]
+        case "viewOrthoHeight": return [height]
+        default: return nil
+        }
+    }
+}
+
 struct PackedUniformEntry {
     let name: String
     let slot: Int
@@ -13,7 +65,9 @@ enum UniformPlan {
 
     private static let globalNames: Set<String> = ["resolution", "fullResolution", "tileOffset",
         "time", "deltaTime", "frame", "aspect", "aspectRatio", "aspectInv",
-        "invFullResolution", "renderScale", "audioWaveform", "audioSpectrum"]
+        "invFullResolution", "renderScale", "audioWaveform", "audioSpectrum",
+        "viewMatrix", "projectionMatrix", "inverseViewProjection", "viewPosition",
+        "viewNear", "viewFar", "viewTanHalfFov", "viewOrthoHeight"]
 
     var requiredNames: Set<String> {
         switch self {
@@ -228,7 +282,7 @@ enum UniformPlan {
         case .direct(let type):
             let values: [Double]
             var writerType = type
-            if let authored = pass.runtimeUniformValue(named: name, frame: frame) {
+            if let authored = try pass.runtimeUniformValue(named: name, frame: frame) {
                 let sourceValue = AutomationEvaluator.resolve(authored, time: frame.time,
                     parameterSpec: pass.raw.field("uniformSpecs")?.field(name), inputs: frame.inputs,
                     legacy1x: legacy1x)
@@ -304,16 +358,34 @@ enum UniformPlan {
         return [Double](repeating: 0, count: scalarCount(type))
     }
 
+    // The host keeps degrees in control values and shared parameters. Convert
+    // only the rotation passed to the program-view renderers.
+    private static func uploadValue(_ raw: GraphValue, name: String, pass: GraphPass,
+                                    frame: FrameState, legacy1x: Bool) -> GraphValue {
+        let value = AutomationEvaluator.resolve(raw, time: frame.time,
+            parameterSpec: pass.raw.field("uniformSpecs")?.field(name), inputs: frame.inputs,
+            legacy1x: legacy1x)
+        guard !legacy1x, name == "rotation",
+              pass.raw.field("effectNamespace")?.stringValue == "render",
+              let function = pass.raw.field("effectFunc")?.stringValue,
+              ["renderLandscape3d", "pointsRender", "pointsBillboardRender"].contains(function)
+        else { return value }
+        func radians(_ degrees: GraphValue) -> GraphValue {
+            guard case .number(let n) = degrees else { return degrees }
+            return .number(n * Double.pi / 180)
+        }
+        if case .array(let vector) = value { return .array(vector.map(radians)) }
+        return radians(value)
+    }
+
     private static func packedComponents(name: String, componentCount: Int,
                                          pass: GraphPass, frame: FrameState,
                                          size: RenderSize,
                                          colorUniforms: Set<String>,
                                          legacy1x: Bool = false) throws -> [Double] {
         let value: GraphValue
-        if let explicit = pass.runtimeUniformValue(named: name, frame: frame), !explicit.isUndefined {
-            value = AutomationEvaluator.resolve(explicit, time: frame.time,
-                parameterSpec: pass.raw.field("uniformSpecs")?.field(name), inputs: frame.inputs,
-                legacy1x: legacy1x)
+        if let explicit = try pass.runtimeUniformValue(named: name, frame: frame), !explicit.isUndefined {
+            value = uploadValue(explicit, name: name, pass: pass, frame: frame, legacy1x: legacy1x)
         } else {
             let global = try components(name: name, pass: pass, frame: frame,
                 size: size, colorUniforms: colorUniforms, aliases: true, legacy1x: legacy1x)
@@ -376,10 +448,8 @@ enum UniformPlan {
                                    size: RenderSize, colorUniforms: Set<String>,
                                    expectedCount: Int? = nil, aliases: Bool = false,
                                    sourceStruct: Bool = false, legacy1x: Bool = false) throws -> [Double] {
-        if let raw = pass.runtimeUniformValue(named: name, frame: frame), !raw.isUndefined {
-            let value = AutomationEvaluator.resolve(raw, time: frame.time,
-                parameterSpec: pass.raw.field("uniformSpecs")?.field(name), inputs: frame.inputs,
-                legacy1x: legacy1x)
+        if let raw = try pass.runtimeUniformValue(named: name, frame: frame), !raw.isUndefined {
+            let value = uploadValue(raw, name: name, pass: pass, frame: frame, legacy1x: legacy1x)
             if sourceStruct {
                 let count = expectedCount ?? 1
                 switch value {
@@ -424,6 +494,7 @@ enum UniformPlan {
             if let samples { return samples.map(Double.init) }
             return [Double](repeating: name == "audioWaveform" ? 0.5 : 0, count: 128)
         }
+        if let view = DefaultView.components(name, size: size) { return view }
         switch name {
         case "resolution", "fullResolution": return [Double(size.width), Double(size.height)]
         case "tileOffset": return [0, 0]
@@ -470,9 +541,11 @@ enum UniformPlan {
 extension GraphPass {
     /// Host onUpdate values are per graph node and only fill undefined pass uniforms.
     /// Authored values retain their source-pipeline priority.
-    func runtimeUniformValue(named name: String, frame: FrameState) -> GraphValue? {
+    func runtimeUniformValue(named name: String, frame: FrameState) throws -> GraphValue? {
         let authored = uniforms.first(where: { $0.name == name })?.value
-        if let authored, !authored.isUndefined { return authored }
+        if let authored, !authored.isUndefined {
+            return try resolveInteger(authored, name: name, frame: frame)
+        }
         guard let node = raw.field("nodeId")?.stringValue else { return authored }
         return frame.hostUniforms[node]?[name] ?? authored
     }

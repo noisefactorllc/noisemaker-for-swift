@@ -48,9 +48,9 @@ struct HostUniformBindingTests {
             hostUniforms: ["node_0": ["imageSize": .number(48)]])
         let otherFrame = FrameState(time: 0, delta: 0, frameIndex: 0,
             hostUniforms: ["node_0": ["imageSize": .number(96)]])
-        expectEqual(runIf.shouldSkip(pass: conditionalPass, frame: matchingFrame), false)
-        expectEqual(runIf.shouldSkip(pass: conditionalPass, frame: otherFrame), true)
-        expectEqual(skipIf.shouldSkip(pass: conditionalPass, frame: matchingFrame), true)
-        expectEqual(skipIf.shouldSkip(pass: conditionalPass, frame: otherFrame), false)
+        expectEqual(try runIf.shouldSkip(pass: conditionalPass, frame: matchingFrame), false)
+        expectEqual(try runIf.shouldSkip(pass: conditionalPass, frame: otherFrame), true)
+        expectEqual(try skipIf.shouldSkip(pass: conditionalPass, frame: matchingFrame), true)
+        expectEqual(try skipIf.shouldSkip(pass: conditionalPass, frame: otherFrame), false)
     }
 }

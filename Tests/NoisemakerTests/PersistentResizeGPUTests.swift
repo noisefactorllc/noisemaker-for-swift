@@ -10,6 +10,12 @@ struct PersistentResizeGPUTests {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
     private let definition = #"{"name":"Persistent Graph Probe","namespace":"user","func":"persistentGraphProbe","starter":true,"textures":{"patternTex":{"width":"screen","height":"screen","format":"rgba8unorm","persistent":true},"outputTex":{"width":"screen","height":"screen","format":"rgba8unorm"}},"passes":[{"name":"pattern","program":"pattern","inputs":{},"outputs":{"fragColor":"patternTex"},"conditions":{"runIf":[{"uniform":"frame","equals":0}]}},{"name":"sample","program":"sample","inputs":{"inputTex":"patternTex"},"outputs":{"fragColor":"outputTex"}}]}"#
+    // Recreating the ordinary output restarts the simulation clock at frame zero.
+    // A time predicate isolates resampling from the first step's initialization.
+    private var timedDefinition: String {
+        definition.replacingOccurrences(of: #""uniform":"frame","equals":0"#,
+            with: #""uniform":"time","equals":0.25"#)
+    }
     private let pattern = """
         @group(0) @binding(0) var<uniform> resolution: vec2<f32>;
         @fragment fn main(@builtin(position) pixel: vec4<f32>) -> @location(0) vec4<f32> {
@@ -61,11 +67,12 @@ struct PersistentResizeGPUTests {
         return result
     }
 
-    @Test func nextFrameConsumesHistoryPreservedAcrossOddResize() throws {
+    @Test(arguments: [true, false])
+    func nextFrameConsumesHistoryPreservedAcrossOddResize(restartWriter: Bool) throws {
         let device = try requireValue(MTLCreateSystemDefaultDevice(), "Native Metal host required")
         let queue = try requireValue(device.makeCommandQueue())
         var registry = try EffectRegistry.bundled()
-        try registry.registerPortable(definitionJSON: Data(definition.utf8),
+        try registry.registerPortable(definitionJSON: Data((restartWriter ? definition : timedDefinition).utf8),
             orderedShaderSources: [("pattern", pattern), ("sample", sample)])
         let graph = try NoisemakerCompiler(registry: registry).compile(source:
             "search user\npersistentGraphProbe().write(o0)\nrender(o0)\n")
@@ -92,7 +99,7 @@ struct PersistentResizeGPUTests {
         let resized = try renderer(129, 65)
         try resized.adoptFeedback(from: old)
         let secondCommand = try requireValue(queue.makeCommandBuffer())
-        let second = try resized.encode(frame: FrameState(time: 0.25, delta: 0,
+        let second = try resized.encode(frame: FrameState(time: restartWriter ? 0.25 : 0.5, delta: 0,
             frameIndex: 1), into: secondCommand)
         secondCommand.commit()
         secondCommand.waitUntilCompleted()
@@ -100,12 +107,25 @@ struct PersistentResizeGPUTests {
         if let error = secondCommand.error { throw error }
         let preserved = try requireValue(second.graphTexture("node_0_patternTex"))
         let sampled = try requireValue(second.graphTexture("node_0_out"))
-        // Source-authored Portable probe, corrected center-nearest WebGPU
-        // diagnostic runtime. The locked WebGPU resize shader currently fails.
-        expectEqual(sha(try raw(preserved, queue: queue)),
-            "8adb900ba40c8cf776b3b39e4ea983ebcd884ba3a91648030d1f67d50f450dd3")
-        expectEqual(sha(try raw(sampled, queue: queue)),
-            "bdd6df8053f6526c09dbdac1401d7ba43d6c68d86ed4a098e643898de147ce92")
+        if restartWriter {
+            let fresh = try renderer(129, 65)
+            let command = try requireValue(queue.makeCommandBuffer())
+            let initial = try fresh.encode(frame: FrameState(time: 0.25, delta: 0,
+                frameIndex: 0), into: command)
+            command.commit()
+            command.waitUntilCompleted()
+            expectEqual(command.status, .completed)
+            if let error = command.error { throw error }
+            for (name, texture) in [("node_0_patternTex", preserved), ("node_0_out", sampled)] {
+                let reference = try requireValue(initial.graphTexture(name))
+                expectEqual(try raw(texture, queue: queue), try raw(reference, queue: queue))
+            }
+        } else {
+            expectEqual(sha(try raw(preserved, queue: queue)),
+                "8adb900ba40c8cf776b3b39e4ea983ebcd884ba3a91648030d1f67d50f450dd3")
+            expectEqual(sha(try raw(sampled, queue: queue)),
+                "bdd6df8053f6526c09dbdac1401d7ba43d6c68d86ed4a098e643898de147ce92")
+        }
         expectEqual(sha(try raw(original, queue: queue)),
             "dcfab3f573678d37c2acaca9c04c68956f6a84ebf0bb5beb0a027ad3eb2eed90")
     }
@@ -160,7 +180,7 @@ struct PersistentResizeGPUTests {
                     f32((x * 17u + y * 29u) % 256u) / 255.0, 1.0);
             }
             """
-        try registry.registerPortable(definitionJSON: Data(definition.utf8),
+        try registry.registerPortable(definitionJSON: Data(timedDefinition.utf8),
             orderedShaderSources: [("pattern", sourcePattern), ("sample", sample)])
         let graph = try NoisemakerCompiler(registry: registry).compile(source:
             "search user\npersistentGraphProbe().write(o0)\nrender(o0)\n")
@@ -212,7 +232,7 @@ struct PersistentResizeGPUTests {
             let resized = try renderer(targetWidth, targetHeight)
             try resized.adoptFeedback(from: old)
             let secondCommand = try requireValue(queue.makeCommandBuffer())
-            let second = try resized.encode(frame: FrameState(time: 0.25, delta: 0,
+            let second = try resized.encode(frame: FrameState(time: 0.5, delta: 0,
                 frameIndex: 1), into: secondCommand)
             secondCommand.commit()
             secondCommand.waitUntilCompleted()

@@ -20,7 +20,9 @@ struct FrameClock {
         let difference = lastTime > 0 ? time - lastTime : 0
         let delta = difference < 0 ? 1.0 / 60.0 / 10.0 : difference
         lastTime = time
-        return FrameState(time: time, delta: delta, frameIndex: index)
+        var frame = FrameState(time: time, delta: delta, frameIndex: index)
+        frame.loopDuration = duration
+        return frame
     }
     mutating func reset() { origin = nil; lastTime = 0 }
 }

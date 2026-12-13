@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { inEdition } from './fixture-edition.mjs'
 import { encode, exportAuthority, fetchVerifiedArchive } from './export-reference.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -16,14 +17,14 @@ const byId = new Map(CORPUS.cases.map(item => [item.id, item]))
 const FIXTURES = [
   { id: 'same-effect-step', source: 'search synth, filter\nsolid().blur().blur().write(o0)\nrender(o0)\n',
     path: 'CanvasRenderer.applyStepParameterValues', updates: { step_2: { radiusX: 17 } } },
-  { id: 'uniform-alias', origin: 'coverage/classicNoisedeck_coalesce',
+  { id: 'uniform-alias', origin: 'coverage/mixer_coalesce',
     path: 'CanvasRenderer.applyStepParameterValues', updates: { step_3: { mix: 37 } } },
   { id: 'inherited-volume', origin: 'coverage/filter3d_flow3d',
     path: 'CanvasRenderer.applyStepParameterValues',
     updates: { step_0: { volumeSize: 32 }, step_1: { volumeSize: 128 } } },
   { id: 'scoped-zoom', origin: 'coverage/synth_cellularAutomata',
     path: 'CanvasRenderer.applyStepParameterValues', updates: { step_0: { zoom: 8 } } },
-  { id: 'node-state-size', origin: 'coverage/render_pointsEmit',
+  { id: 'node-state-size', origin: 'coverage/render_pointsEmit__defaultView',
     path: 'ProgramState.setValue/_applyToPipeline', updates: { step_1: { stateSize: 128 } } },
   { id: 'host-media-dimensions', origin: 'coverage/synth_media',
     path: 'ProgramState.setValue/_applyToPipeline', updates: { step_0: { imageSize: [768, 576] } } },
@@ -43,7 +44,7 @@ const FIXTURES = [
     ['fractional-positive', 1.5], ['fractional-below-one', 0.5],
     ['nan', NaN], ['malformed-string', '2px'], ['nel-numeric-string', '\u00852']
   ].map(([suffix, palette]) => ({ id: `palette-refusal-${suffix}`,
-    origin: 'coverage/classicNoisedeck_cellNoise', expectError: 'TypeError',
+    origin: 'coverage/classicNoisedeck_cellNoise',
     path: 'CanvasRenderer.applyStepParameterValues', updates: { step_0: { palette } } })),
   { id: 'int-string-prefix', origin: 'coverage/synth_noise',
     path: 'CanvasRenderer.applyStepParameterValues', updates: { step_0: { octaves: '12.5' } } },
@@ -102,26 +103,18 @@ function runFixture(fixture, api) {
     state.fromDsl(source)
   }
   const before = snapshot(graph, pipeline, backend)
-  let failure = null
-  try {
-    if (state) {
-      for (const [step, values] of Object.entries(fixture.updates)) {
-        for (const [name, value] of Object.entries(values)) state.setValue(step, name, value)
-      }
-    } else {
-      renderer.applyStepParameterValues(fixture.updates)
+  if (state) {
+    for (const [step, values] of Object.entries(fixture.updates)) {
+      for (const [name, value] of Object.entries(values)) state.setValue(step, name, value)
     }
-  } catch (error) {
-    if (!fixture.expectError || error?.name !== fixture.expectError) throw error
-    failure = { name: error.name, message: error.message }
+  } else {
+    renderer.applyStepParameterValues(fixture.updates)
   }
-  if (fixture.expectError && !failure) throw new Error(`${fixture.id} did not reject the source update`)
   const after = snapshot(graph, pipeline, backend)
   if (JSON.stringify(before) === JSON.stringify(after)) throw new Error(`${fixture.id} did not mutate graph state`)
   return { id: fixture.id, path: fixture.path, source, sourceSha256: sha256(source),
     ...(fixture.origin ? { originCaseId: fixture.origin } : {}),
-    size: [256, 256], updates: encode(fixture.updates), before, after,
-    ...(failure ? { error: failure } : {}) }
+    size: [256, 256], updates: encode(fixture.updates), before, after }
 }
 
 async function main() {
@@ -136,17 +129,24 @@ async function main() {
   try {
     await exportAuthority(ref, output, lock, !!fetched || !existsSync(join(ref, '.git')))
     const api = await import(pathToFileURL(join(ref, 'shaders/src/index.js')).href)
-    const records = FIXTURES.map(fixture => runFixture(fixture, api))
-    const cases = records.filter(record => !record.error)
-    const refusals = records.filter(record => record.error)
+    const records = []
+    for (const fixture of FIXTURES) {
+      if (fixture.origin === 'coverage/classicNoisedeck_cellNoise') {
+        const source = byId.get(fixture.origin).original.replace('\n', '\nshaders 1\n')
+        records.push(await inEdition(ref, api, source, () => runFixture({ ...fixture, source }, api)))
+      } else {
+        records.push(runFixture(fixture, api))
+      }
+    }
+    const cases = records
     const oracle = { schemaVersion: 1, authority: { repository: lock.repository, commit: lock.commit,
-      sourceManifestSha256: lock.sourceManifestSha256 }, cases, refusals }
+      sourceManifestSha256: lock.sourceManifestSha256 }, cases }
     const bytes = Buffer.from(JSON.stringify(oracle, null, 2) + '\n')
     if (mode === '--write') writeFileSync(OUTPUT, bytes)
     else if (!existsSync(OUTPUT) || !readFileSync(OUTPUT).equals(bytes)) {
       throw new Error('parameter update oracle differs from pinned source')
     }
-    process.stdout.write(JSON.stringify({ mode, cases: cases.length, refusals: refusals.length,
+    process.stdout.write(JSON.stringify({ mode, cases: cases.length,
       sha256: sha256(bytes) }) + '\n')
   } finally {
     fetched?.cleanup()

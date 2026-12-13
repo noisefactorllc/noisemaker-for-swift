@@ -83,23 +83,27 @@ public struct NoisemakerCompiler {
             GraphField(name: "id", value: .string(NoisemakerLexer.hashSource(source))),
             GraphField(name: "source", value: .string(source)),
         ]
-        if let shaders = resolved.shaders {
-            graphFields.append(GraphField(name: "shaders", value: .string(shaders)))
-        }
-        if let shadersEdition = resolved.shadersEdition {
-            graphFields.append(GraphField(name: "shadersEdition", value: .string(shadersEdition)))
-        }
         graphFields.append(contentsOf: [
             GraphField(name: "passes", value: .array(passes)),
             GraphField(name: "programs", value: programs),
             GraphField(name: "allocations", value: allocations),
             GraphField(name: "textures", value: textures),
             GraphField(name: "renderSurface", value: surface),
+            GraphField(name: "_isScene", value: .bool(false)),
+            GraphField(name: "sceneIR", value: .null),
+            GraphField(name: "camera", value: DefaultView.camera),
+            GraphField(name: "sceneVolumeAtlasScopes", value: .object([])),
             GraphField(name: "mediaSteps", value: expanded.field("mediaSteps") ?? .array([])),
+            GraphField(name: "gamut", value: validated.field("gamut")?.string.map(GraphValue.string) ?? .null),
+            GraphField(name: "shaders", value: resolved.shaders.map(GraphValue.string) ?? .null),
             GraphField(name: "compiledAt", value: .object([
                 GraphField(name: "$type", value: .string("volatile-timestamp"))
             ]))
         ])
+        if let keys = expanded.field("elementKeys"), keys.objectFields?.isEmpty == false {
+            graphFields.append(GraphField(name: "elementKeys", value: keys))
+        }
+        graphFields.append(GraphField(name: "stepStateKeys", value: expanded.field("stepStateKeys") ?? .object([])))
         let graph: GraphValue = .object(graphFields)
         return NativeCompilationStages(parsed: parsed, validated: validated,
                                        expanded: expanded, allocations: allocations, graph: graph)
@@ -181,7 +185,14 @@ public struct NoisemakerCompiler {
             records[program.name] = ["originalWGSL": original, "resolvedWGSL": resolved,
                                      "entryPoints": entries]
         }
-        let caseFile: [String: Any] = ["stages": ["graph": graph.taggedValue()], "programs": records]
+        var hostGraph = OrderedObject(graph)
+        if let requested = graph.field("shaders")?.stringValue, hostGraph["shadersEdition"] == nil {
+            guard let store = legacy1xStore else {
+                throw Legacy1xError.unsupportedShadersEdition(requested)
+            }
+            hostGraph["shadersEdition"] = .string(try store.resolveEdition(requested))
+        }
+        let caseFile: [String: Any] = ["stages": ["graph": hostGraph.value.taggedValue()], "programs": records]
         return try StableTaggedJSON.encode(caseFile)
     }
 

@@ -3,7 +3,7 @@ import Foundation
 import Metal
 import Noisemaker
 
-private func digest(_ data: Data) -> String {
+func digest(_ data: Data) -> String {
     SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
 }
 
@@ -12,6 +12,8 @@ private struct CorpusCapture {
     let frameCount: Int
     let sampledFrames: Set<Int>
     let timed: Bool
+    private var timeline: (seconds: Double, steps: Int)?
+    private(set) var firstStepNotes: [[Int]]?
     let time: Double
     let delta: Double
 
@@ -20,7 +22,8 @@ private struct CorpusCapture {
         let timedFields: Set<String> = ["frameTime", "runSeconds", "sampleEverySeconds", "sampleFrames"]
         let fixedFields: Set<String> = ["frames", "normalizedTime", "deltaTime"]
         let legacyFields: Set<String> = ["dslSha256", "externalInputs", "inputAssets", "seed"]
-        let allowed = baseFields.union(raw["frameTime"] == nil ? fixedFields : timedFields)
+        let frameFields: Set<String> = raw["timeline"] == nil ? fixedFields : ["frames", "timeline"]
+        let allowed = baseFields.union(raw["frameTime"] == nil ? frameFields : timedFields)
             .union(raw["dslSha256"] == nil ? [] : legacyFields)
         guard Set(raw.keys).isSubset(of: allowed) else {
             throw GraphDiagnostic.unsupported("unknown corpus capture protocol field")
@@ -68,7 +71,31 @@ private struct CorpusCapture {
             throw GraphDiagnostic.invalid("corpus capture lacks width and height")
         }
         size = try RenderSize(width: dimensions[0], height: dimensions[1])
-        if let formula = raw["frameTime"] as? String {
+        if let plan = raw["timeline"] as? [String: Any] {
+            guard standardSample, freshState, Set(plan.keys).isSubset(of: ["frames", "loopSeconds", "midiMessages"]),
+                  let frames = plan["frames"] as? [Int], (1...3000).contains(frames.count),
+                  frames.elementsEqual(frames.indices), raw["frames"] as? Int == frames.count + 1,
+                  let seconds = plan["loopSeconds"] as? Double, seconds > 0, seconds <= 600 else {
+                throw GraphDiagnostic.unsupported("corpus simulation timeline")
+            }
+            if let events = plan["midiMessages"] {
+                guard let messages = events as? [[String: Any]], !messages.isEmpty else {
+                    throw GraphDiagnostic.invalid("empty MIDI timeline")
+                }
+                firstStepNotes = try messages.map { event in
+                    guard event["afterFrame"] as? Int == 0, let data = event["data"] as? [Int] else {
+                        throw GraphDiagnostic.unsupported("MIDI event outside the first step")
+                    }
+                    return data
+                }
+            }
+            timeline = (seconds, max(1, Int((seconds * 60).rounded())))
+            timed = false
+            frameCount = frames.count + 1
+            sampledFrames = [frameCount]
+            time = 0
+            delta = 0
+        } else if let formula = raw["frameTime"] as? String {
             guard formula == "((frame + 1) / 600) % 1",
                   let runSeconds = raw["runSeconds"] as? Int,
                   (1...5).contains(runSeconds),
@@ -101,6 +128,15 @@ private struct CorpusCapture {
 
     func state(at index: Int, inputs: AutomationInputs = AutomationInputs(),
                hostUniforms: [String: [String: GraphValue]] = [:]) -> FrameState {
+        if let timeline {
+            let step = min(index, frameCount - 2)
+            let dt = 1.0 / Double(timeline.steps)
+            var frame = FrameState(time: Double(step) / Double(timeline.steps),
+                delta: index > 0 && index == step ? dt : 0, frameIndex: UInt64(index),
+                inputs: inputs, hostUniforms: hostUniforms)
+            frame.loopDuration = timeline.seconds
+            return frame
+        }
         if timed {
             let normalized = (Double(index + 1) / 600).truncatingRemainder(dividingBy: 1)
             let previous = (Double(index) / 600).truncatingRemainder(dividingBy: 1)
@@ -160,6 +196,7 @@ private func corpusOptions(_ raw: [String]) throws -> (URL, URL, URL?, [String],
 }
 
 private struct GoldenCases {
+    let authority: String?
     let directory: URL
     let byID: [String: [String: Any]]
 }
@@ -229,7 +266,8 @@ private func loadGoldenCases(_ url: URL?, corpusData: Data) throws -> GoldenCase
         }
         byID[id] = item
     }
-    return GoldenCases(directory: url.deletingLastPathComponent(), byID: byID)
+    return GoldenCases(authority: (ledger["authority"] as? [String: Any])?["commit"] as? String,
+                       directory: url.deletingLastPathComponent(), byID: byID)
 }
 
 private func loadHostTextures(goldens: GoldenCases?, caseID: String,
@@ -720,7 +758,12 @@ func runCorpus(_ raw: [String]) throws {
                 throw GraphDiagnostic.invalid("case \(id) has duplicate MIDI sidecars")
             }
             let midiSnapshot: MIDIInputSnapshot?
-            if let midi = midiAssets.first {
+            if let notes = capture.firstStepNotes {
+                guard midiAssets.isEmpty, graph.externalTextureNames.contains("midiNoteGrid") else {
+                    throw GraphDiagnostic.invalid("MIDI timeline requires a single note grid source")
+                }
+                midiSnapshot = try MIDIGrid.snapshot(messages: notes)
+            } else if let midi = midiAssets.first {
                 guard graph.externalTextureNames.contains("midiNoteGrid"),
                       let text = midi["text"] as? String,
                       let object = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
@@ -778,23 +821,29 @@ func runCorpus(_ raw: [String]) throws {
                     : (nativeOverlays.count == hostEvidence.count ? "nativeCpuOverlay" : "mixed")
             }
             record["nativeCpuEffects"] = effects.filter {
-                ["filter.fibers", "filter.scratches", "filter.strayHair"].contains($0)
+                graph.isLegacy1x && ["filter.fibers", "filter.scratches", "filter.strayHair"].contains($0)
             }
             if !volumeEvidence.isEmpty { record["hostInputMode"] = "sourceAuthoredVolume" }
             if !nativeMeshTextures.isEmpty,
                effects.contains("render.meshLoader") {
                 record["nativeCpuEffects"] = (record["nativeCpuEffects"] as? [String] ?? []) + ["render.meshLoader"]
             }
+            let evidence = try ColorBurnCapture(caseID: id, sourceSHA: sourceSHA,
+                authority: baseRegistry.authorityCommit, corpusURL: corpusURL,
+                goldenPin: goldenCases?.authority, golden: goldenCases?.byID[id],
+                goldenDirectory: goldenCases?.directory, output: outputDirectory)
             var images: [[String: Any]] = []
             var effectiveAudioHashes = Set<String>()
             for index in 0..<capture.frameCount {
                 let frame = index + 1
+                let notes = index == 0 && capture.firstStepNotes != nil ? nil : midiSnapshot
                 if let png = try renderFrame(renderer, queue: queue,
                     frame: capture.state(at: index,
-                        inputs: AutomationInputs(audio: audioSnapshot, midi: midiSnapshot),
+                        inputs: AutomationInputs(audio: audioSnapshot, midi: notes),
                         hostUniforms: audioHostUniforms),
                     capture: capture.sampledFrames.contains(frame),
                     externalTextures: externalTextures,
+                    evidence: evidence,
                     onEncoded: { lease in
                         for data in lease.audioBindingData {
                             effectiveAudioHashes.insert(digest(data))
@@ -821,6 +870,10 @@ func runCorpus(_ raw: [String]) throws {
             }
             record["status"] = "ok"
             record["images"] = images
+            if let evidence {
+                record["colorBurnAuthority"] = baseRegistry.authorityCommit
+                record["intermediates"] = evidence.records
+            }
             } catch {
                 record["error"] = String(describing: error)
                 if let incomplete = error as? CompilerIncomplete { record["stage"] = incomplete.stage }

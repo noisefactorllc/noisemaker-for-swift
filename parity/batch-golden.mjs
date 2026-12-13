@@ -6,6 +6,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, realpathSync, re
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { supplyEdition } from '../tools/fixture-edition.mjs'
 import { sourceIdentity } from '../tools/export-reference.mjs'
 import { encodePng, sizePage, verifyArchivedSource } from './marker-golden.mjs'
 
@@ -13,6 +14,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'))
 const require = createRequire(import.meta.url)
+
+const colorBurn = readJson(join(ROOT, 'parity/color-burn.json'))
+
+export function colorBurnTextures(item, commit) {
+  if (commit !== colorBurn.authorityCommit || !Object.hasOwn(colorBurn.cases, item.id)) return null
+  const rule = colorBurn.cases[item.id]
+  if (item.sourceSha256 !== rule.sourceSha256) throw new Error('colorBurn source differs')
+  return [...rule.inputs, rule.effect, rule.surface]
+}
 
 async function fileSha256(path) {
   const checksum = createHash('sha256')
@@ -153,8 +163,11 @@ export async function installAsyncInitTracker(page) {
 
 function midiMessages(item) {
   const asset = item.assets.find(asset => asset.path.endsWith('.midi.json'))
-  if (!asset) return null
-  const messages = JSON.parse(asset.text).messages
+  const events = item.capture.timeline?.midiMessages
+  if (events && (asset || !Array.isArray(events) || !events.length ||
+      events.some(event => event.afterFrame !== 0))) throw new Error(item.id + ': invalid MIDI timeline')
+  if (!asset && !events) return null
+  const messages = events ? events.map(event => event.data) : JSON.parse(asset.text).messages
   if (!Array.isArray(messages) || !messages.every(message => Array.isArray(message) && message.length &&
     message.every(byte => Number.isInteger(byte) && byte >= 0 && byte <= 255))) {
     throw new Error(`${item.id}: invalid MIDI sidecar`)
@@ -278,7 +291,7 @@ async function readyHostInputs(page, referenceRoot, item) {
     if (results.some(result => !result?.success)) throw new Error(`mesh load failed: ${JSON.stringify(results)}`)
   }
   const midi = midiMessages(item)
-  if (midi) await page.evaluate(messages => {
+  if (midi && !item.capture.timeline) await page.evaluate(messages => {
     const state = window.__noisemakerCanvasRenderer.setMidiState()
     for (const message of messages) state.handleMessage(new Uint8Array(message))
   }, midi)
@@ -437,7 +450,7 @@ async function injectHostVolume(page, item, out) {
 async function capture(page, item, index, images, expected) {
   const [width, height] = item.capture.size
   const frames = sampleFrames(item)
-  const response = await page.evaluate(async ({ width, height, frames, timed, index, expectedGraphId, keepIds, diagnosticIds, passDiagnostic, uniformPassId, audioBindingProbe }) => {
+  const response = await page.evaluate(async ({ width, height, frames, timed, timeline, index, expectedGraphId, keepIds, diagnosticIds, passDiagnostic, uniformPassId, audioBindingProbe }) => {
     const pipeline = window.__noisemakerRenderingPipeline
     if (pipeline.backend?.getName?.() !== 'WebGPU') throw new Error('reference backend is not WebGPU')
     if (pipeline.graph?.id !== expectedGraphId) throw new Error(`reference graph ID ${pipeline.graph?.id} differs from ${expectedGraphId}`)
@@ -468,7 +481,13 @@ async function capture(page, item, index, images, expected) {
     pipeline.globalUniforms = {}
     pipeline.frameIndex = 0
     pipeline.lastTime = 0
-    window.__noisemakerSetPausedTime?.(timed ? 0 : 0.25)
+    // The viewer can advance the simulation while loading a program.
+    const midi = timeline?.midiMessages && window.__noisemakerCanvasRenderer.setMidiState()
+    const seconds = timeline?.loopSeconds ?? 10
+    const steps = Math.max(1, Math.round(seconds * 60))
+    if (timeline) pipeline.setLoopDuration(seconds)
+    if (pipeline.hasSimulation) pipeline.resetSimulation()
+    window.__noisemakerSetPausedTime?.(timed || timeline ? 0 : 0.25)
     const sinkBefore = [...pipeline.sinkManager.stats.values()].reduce((sum, stat) => sum + stat.accepted, 0)
     const captureSet = new Set(frames)
     const copied = []
@@ -561,8 +580,12 @@ async function capture(page, item, index, images, expected) {
     try {
       const frameCount = frames.at(-1)
       for (let frame = 0; frame < frameCount; frame++) {
-        const time = timed ? ((frame + 1) / 600) % 1 : 0.25
+        const step = timeline?.frames[frame] ?? timeline?.frames.at(-1)
+        const time = timeline ? step / steps : timed ? ((frame + 1) / 600) % 1 : 0.25
         pipeline.render(time)
+        if (midi && frame === 0) {
+          for (const event of timeline.midiMessages) midi.handleMessage(new Uint8Array(event.data))
+        }
       }
     } finally {
       backend.present = originalPresent
@@ -679,7 +702,7 @@ async function capture(page, item, index, images, expected) {
       diagnosticPassUniforms: uniformPassId
         ? Object.fromEntries(Object.entries(pipeline.graph.passes.find(pass => pass.id === uniformPassId)?.uniforms || {})) : null,
       diagnosticUniformPasses: [...uniformCaptures.keys()], audioBindingValues }
-  }, { width, height, frames, timed: !!item.capture.frameTime, index,
+  }, { width, height, frames, timed: !!item.capture.frameTime, timeline: item.capture.timeline, index,
     expectedGraphId: expected.graphId, keepIds: expected.keepIds,
     diagnosticIds: expected.diagnosticIds || [], passDiagnostic: expected.passDiagnostic || null,
     uniformPassId: expected.uniformPassId || null, audioBindingProbe: !!expected.audioBindingProbe })
@@ -909,6 +932,7 @@ async function main() {
             window.__noisemakerRenderingPipeline?.setMidiState?.(null)
           }
         })
+        await supplyEdition(page, referenceRoot, item.source)
         const definition = portableDefinition(item)
         if (definition) {
           const registration = await page.evaluate(async value => {
@@ -967,6 +991,13 @@ async function main() {
           ? ['node_0_out', 'node_1_wormhole_accum']
           : item.id === process.env.NM_DIAGNOSTIC_CASE && process.env.NM_INTERMEDIATE_IDS
             ? process.env.NM_INTERMEDIATE_IDS.split(',') : []
+        const required = colorBurnTextures(item, lock.commit)
+        if (required) {
+          for (const id of required) {
+            if (!diagnosticIds.includes(id)) diagnosticIds.push(id)
+          }
+          record.colorBurnAuthority = lock.commit
+        }
         const passDiagnostic = item.id === process.env.NM_DIAGNOSTIC_CASE && process.env.NM_DIAGNOSTIC_PASS_ID
           ? { id: process.env.NM_DIAGNOSTIC_PASS_ID, output: process.env.NM_DIAGNOSTIC_PASS_OUTPUT } : null
         const uniformPassId = item.id === process.env.NM_DIAGNOSTIC_CASE && process.env.NM_UNIFORM_PASS_ID

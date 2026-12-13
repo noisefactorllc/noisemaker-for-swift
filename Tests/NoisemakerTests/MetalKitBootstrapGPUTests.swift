@@ -36,8 +36,18 @@ struct MetalKitBootstrapGPUTests {
             root.appendingPathComponent("parity/corpus.json"))) as? [String: Any])
         let cases = try requireValue(corpus["cases"] as? [[String: Any]])
         for id in ["coverage/filter_fibers", "coverage/filter_scratches",
-                   "coverage/filter_strayHair", "programs/meshLoaderDefault"] {
-            let source = try requireValue(cases.first { $0["id"] as? String == id }?["source"] as? String, id)
+                   "coverage/filter_strayHair", "programs/meshLoaderDefault__defaultView"] {
+            let item = try requireValue(cases.first { $0["id"] as? String == id })
+            var source = try requireValue(item["source"] as? String, id)
+            if id.hasPrefix("coverage/filter_") {
+                let current = try NoisemakerCompiler().compileForHost(source: source)
+                expectTrue(current.externalTextureNames.isEmpty, id)
+                let inputs = try BuiltinOverlay.prepare(graph: current, size: RenderSize(width: 64, height: 64))
+                expectTrue(inputs.isEmpty, id)
+                let original = try requireValue(item["original"] as? String, id)
+                let split = try requireValue(original.firstIndex(of: "\n"))
+                source = original[..<split] + "\nshaders 1" + original[split...]
+            }
             let view = MTKView(frame: NSRect(x: 0, y: 0, width: 64, height: 64), device: device)
             view.drawableSize = CGSize(width: 64, height: 64)
             let host = try NoisemakerViewRenderer(view: view, source: source)

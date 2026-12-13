@@ -14,7 +14,7 @@ public struct CompilerIncomplete: Error, LocalizedError, CustomStringConvertible
 }
 
 /// A validator diagnostic with the locked upstream code, severity, message and
-/// location. Upstream gives a location only for read() and write() nodes.
+/// location when present on the source node.
 public struct CompilerDiagnostic: Equatable, Sendable, CustomStringConvertible {
     public let code: String
     public let severity: String
@@ -87,6 +87,9 @@ public enum NoisemakerValidator {
         private static let maxAutomationDepth = 8
         let registry: EffectRegistry
         var tempIndex = 0
+        var occurrences: [String: Int] = [:]
+        var authoredIds: Set<String> = []
+        var givenKeys: Set<String> = []
         var diagnostics: [ParserValue] = []
         var symbols: [String: ParserValue] = [:]
         var searchOrder: [String] = []
@@ -106,6 +109,7 @@ public enum NoisemakerValidator {
                   let plans = ast.field("plans")?.elements else {
                 throw CompilerIncomplete(stage: "validator", detail: "malformed parser program")
             }
+            collectAuthoredIds(ast)
             let shadersDirective = ast.field("shaders")
             if let version = shadersDirective?.field("value")?.string,
                version.range(of: #"^1(?:\.(?:0|[1-9][0-9]*)){0,2}$"#, options: .regularExpression) != nil {
@@ -145,8 +149,10 @@ public enum NoisemakerValidator {
                 ("render", render), ("vars", .array(vars)),
                 ("searchNamespaces", .array(searchOrder.map { .string($0) }))
             ]
+            for name in ["seed", "gamut", "migration", "shaders"] {
+                if let value = ast.field(name)?.field("value") { fields.append((name, value)) }
+            }
             if let comments = ast.field("trailingComments") { fields.append(("trailingComments", comments)) }
-            if let shadersDirective { fields.append(("shaders", shadersDirective)) }
             return .object(fields)
         }
 
@@ -470,6 +476,34 @@ public enum NoisemakerValidator {
         }
 
         /// Returns nil when upstream skips the call after an error diagnostic.
+        private mutating func collectAuthoredIds(_ node: ParserValue) {
+            if node.type == "PartDecl" { return }
+            if let id = node.field("kwargs")?.field("_id") ?? node.field("_id"),
+               id.type == "String", let value = id.field("value")?.string {
+                authoredIds.insert(value)
+            }
+            for field in node.fields ?? [] { collectAuthoredIds(field.value) }
+            for value in node.elements ?? [] { collectAuthoredIds(value) }
+        }
+
+        private mutating func elementNames(_ call: ParserValue, name: String) -> (String, String) {
+            occurrences[name, default: 0] += 1
+            let occurrence = "\(name)_\(occurrences[name]!)"
+            if let id = call.field("kwargs")?.field("_id"), id.type == "String",
+               let value = id.field("value")?.string,
+               value.range(of: #"^[A-Za-z][A-Za-z0-9_]*$"#, options: .regularExpression) != nil,
+               !seenElementIds.contains(value) {
+                return (occurrence, value)
+            }
+            var key = occurrence
+            while authoredIds.contains(key) || givenKeys.contains(key) { key += "'" }
+            givenKeys.insert(key)
+            if key != occurrence {
+                report("S014", call, "'\(occurrence)' is another element's _id:, so this element draws as '\(key)'")
+            }
+            return (occurrence, key)
+        }
+
         private mutating func compileCall(_ original: ParserValue, current: Int?,
                                           chain: inout [ParserValue]) throws -> ParserValue? {
             guard let name = original.field("name")?.string,
@@ -493,6 +527,7 @@ public enum NoisemakerValidator {
                 report("S005", original)
                 return nil
             }
+            let names = elementNames(original, name: name)
             let starterHasInput = starter && current != nil
             if starterHasInput && isLegacy1x { report("S005", original) }
             let from = (starterHasInput && isLegacy1x) ? nil : current
@@ -512,24 +547,37 @@ public enum NoisemakerValidator {
                     keywordFields.append(ParserField(name: newName, value: oldValue))
                 }
                 keywordFields.removeAll { $0.name == alias.name }
-                diagnostics.append(.object([
-                    ("code", .string("S007")),
-                    ("message", .string("param '\(alias.name)' is deprecated, use '\(newName)' instead. Aliases will be removed on 2028-06-01.")),
-                    ("severity", .string("warning")),
-                    ("nodeId", original.field("id") ?? .undefined),
-                    ("identifier", .string(name))
-                ]))
+                report("S007", original, "param '\(alias.name)' is deprecated, use '\(newName)' instead. Aliases will be removed on 2028-06-01.")
             }
             var args: [(String, ParserValue)] = []
             var argSources: [(String, ParserValue)] = []
             var seen: Set<String> = []
+            var cursor = 0
+            var color: [String: ParserValue] = [:]
             for (index, spec) in specs.enumerated() {
                 guard let key = spec.field("name")?.string,
                       let type = spec.field("type")?.string else {
                     throw CompilerIncomplete(stage: "validator", detail: "invalid argument spec for \(opName)")
                 }
                 let keywordNode = keywordFields.first(where: { $0.name == key })?.value
-                let sourceNode = keywordNode ?? (index < positional.count ? positional[index] : nil)
+                if keyword == nil { cursor = index }
+                if key == "r", type != "color", index + 2 < specs.count,
+                   specs[index + 1].field("name")?.string == "g", specs[index + 2].field("name")?.string == "b",
+                   cursor < positional.count,
+                   let candidate = try Optional(substitute(positional[cursor])), candidate.type == "Color",
+                   let channels = candidate.field("value")?.elements, channels.count >= 3 {
+                    color = ["r": channels[0], "g": channels[1], "b": channels[2]]
+                    cursor += 1
+                }
+                if keywordNode == nil, let value = color[key] {
+                    args.append((key, value))
+                    continue
+                }
+                var sourceNode = keywordNode
+                if sourceNode == nil, cursor < positional.count {
+                    sourceNode = positional[cursor]
+                    cursor += 1
+                }
                 if starterHasInput && !isLegacy1x && sourceNode != nil &&
                    ["surface", "volume", "geometry"].contains(type) {
                     authoredInputs.append(key)
@@ -548,34 +596,30 @@ public enum NoisemakerValidator {
             var idDuplicate = false
             if let idNode = keywordFields.first(where: { $0.name == "_id" })?.value {
                 seen.insert("_id")
-                let rawId: String?
-                if idNode.type == "Ident" {
-                    rawId = idNode.field("name")?.string
-                } else if idNode.type == "String" {
-                    rawId = idNode.field("value")?.string
-                } else {
-                    rawId = nil
-                }
-                if let rawId,
+                if idNode.type == "String", let rawId = idNode.field("value")?.string,
                    rawId.range(of: #"^[A-Za-z][A-Za-z0-9_]*$"#, options: .regularExpression) != nil {
                     args.append(("_id", .string(rawId)))
                     if seenElementIds.contains(rawId) {
                         idDuplicate = true
-                        report("S010", idNode, "Duplicate element id '\(rawId)'")
+                        report("S010", idNode, "Duplicate _id: \"\(rawId)\": another element, compiled before this one, keeps it")
                     } else {
                         seenElementIds.insert(rawId)
                     }
                 } else {
-                    report("S010", idNode, "Element '_id' must be a valid identifier")
+                    report("S001", idNode, "_id: takes a string literal of letters, digits and '_' that starts with a letter")
                 }
             }
             for field in keywordFields where !seen.contains(field.name) {
                 report("S001", field.value, "Unknown argument '\(field.name)' for \(name)()")
             }
+            let consumed = keyword == nil ? specs.count : cursor
+            if consumed < positional.count {
+                report("S009", positional[consumed], "Too many positional arguments for \(name)(): '\(name)' takes \(specs.count)")
+            }
             let namespaceSnapshot = try snapshot(namespace)
             var step = makeStep(op: opName, args: .object(args), from: from,
                                 builtin: false, comments: original.field("leadingComments"),
-                                namespace: namespaceSnapshot)
+                                namespace: namespaceSnapshot, names: names)
             if keyword != nil { step = step.adding("rawKwargs", .object(keywordFields.map { ($0.name, $0.value) })) }
             if !argSources.isEmpty { step = step.adding("argSources", .object(argSources)) }
             if starterHasInput && !isLegacy1x {
@@ -662,6 +706,10 @@ public enum NoisemakerValidator {
             if type == "surface" {
                 let surfaceNode = node.type == "Read" ? node.field("surface") : node
                 if let surface = toSurface(surfaceNode) { return surface }
+                if node.type == "Ident", let name = fallback.string {
+                    return .object([("kind", .string(name == "none" ? "output" : "pipeline")),
+                                    ("name", .string(name))])
+                }
                 if node.type == "Chain", let calls = node.field("chain")?.elements {
                     var inlineCurrent: Int? = nil
                     try appendChainNodes(calls, current: &inlineCurrent, chain: &chain)
@@ -704,6 +752,10 @@ public enum NoisemakerValidator {
                 })
             }
             if type == "color" || type == "vec3" || type == "vec4" {
+                if node.type == "Ident", let name = node.field("name")?.string, !Self.stateValues.contains(name) {
+                    report("S003", node)
+                    return fallback
+                }
                 if node.type == "Color", let value = node.field("value") {
                     if type == "vec3", let components = value.elements {
                         return .array(Array(components.prefix(3)))
@@ -726,13 +778,7 @@ public enum NoisemakerValidator {
                 }
                 if type == "color", node.type == "Number",
                    let raw = node.field("value"), raw.isNull || raw.number != nil {
-                    diagnostics.append(.object([
-                        ("code", .string("S002")),
-                        ("message", .string("Argument out of range for '\(key)' in \(callName)()")),
-                        ("severity", .string("warning")),
-                        ("nodeId", node.field("id") ?? .undefined),
-                        ("identifier", .string(identifierName(node) ?? "[Number]"))
-                    ]))
+                    report("S002", node, "Argument out of range for '\(key)' in \(callName)()")
                     return fallback
                 }
                 throw CompilerIncomplete(stage: "validator", detail: "color/vector expression for \(opName).\(key)")
@@ -754,7 +800,7 @@ public enum NoisemakerValidator {
             if let function = functionSource(node) {
                 // _ast keeps the source text for the unparser.
                 return .object([
-                    ("fn", .taggedFunction(function)),
+                    ("fn", .taggedFunction(type == "int" ? "(state) => evaluate(state, callSeed)" : function)),
                     ("min", spec.field("min") ?? .undefined),
                     ("max", spec.field("max") ?? .undefined),
                     ("_ast", node)
@@ -763,7 +809,8 @@ public enum NoisemakerValidator {
             if node.type == "Ident", let name = node.field("name")?.string,
                Self.stateValues.contains(name), spec.field("choices")?.field(name) == nil {
                 return .object([
-                    ("fn", .taggedFunction("(state) => state[key]")),
+                    ("fn", .taggedFunction(type == "int" && name == "seed"
+                        ? "(state) => state.seed ?? callSeed" : "(state) => state[key]")),
                     ("min", spec.field("min") ?? .undefined),
                     ("max", spec.field("max") ?? .undefined),
                     ("_ast", node)
@@ -778,13 +825,7 @@ public enum NoisemakerValidator {
                 if let minimum = spec.field("min")?.number, 0 < minimum { clamped = minimum }
                 else if let maximum = spec.field("max")?.number, 0 > maximum { clamped = maximum }
                 if let clamped {
-                    diagnostics.append(.object([
-                        ("code", .string("S002")),
-                        ("message", .string("Argument out of range for '\(key)' in \(callName)() (got null, clamped to \(jsNumber(clamped)))")),
-                        ("severity", .string("warning")),
-                        ("nodeId", node.field("id") ?? .undefined),
-                        ("identifier", .string("[\(node.type ?? "unknown")]"))
-                    ]))
+                    report("S002", node, "Argument out of range for '\(key)' in \(callName)() (got null, clamped to \(jsNumber(clamped)))")
                     return .number(clamped)
                 }
                 return .null
@@ -810,11 +851,20 @@ public enum NoisemakerValidator {
                     : "numeric parameter '\(key)' - strings are only valid for type: \"string\" parameters"
                 report("S001", node, "String literal not allowed for \(kind)")
                 return fallback
-            } else if node.type == "Member", type != "member" {
+            } else if node.type == "Member", type == "member" {
+                let path = node.field("path")?.elements?.compactMap(\.string) ?? []
+                let prefix = spec.field("enumPath")?.string ?? spec.field("enum")?.string
+                if let prefix, !path.starts(with: prefix.split(separator: ".").map(String.init)) {
+                    report("S001", node, "Invalid enum value for '\(key)': expected path starting with '\(prefix)'")
+                } else {
+                    report("S001", node, "Invalid enum value '\(path.joined(separator: "."))' for '\(key)' in \(callName)()")
+                }
+                return fallback
+            } else if node.type == "Member" {
                 let path = node.field("path")?.elements?.compactMap(\.string).joined(separator: ".") ?? ""
                 report("S001", node, "Cannot resolve enum value for '\(key)': '\(path.isEmpty ? "unknown" : path)'")
                 return fallback
-            } else if node.type == "Ident", type != "member", let name = node.field("name")?.string,
+            } else if node.type == "Ident", let name = node.field("name")?.string,
                       !Self.stateValues.contains(name) {
                 report("S003", node)
                 return fallback
@@ -830,23 +880,7 @@ public enum NoisemakerValidator {
                     return fallback
                 }
                 if coerced.outOfRange {
-                    let identifier: String
-                    if node.type == "Member", let path = node.field("path")?.elements?.compactMap(\.string) {
-                        identifier = path.joined(separator: ".")
-                    } else if let name = node.field("name")?.string {
-                        identifier = name
-                    } else if let number = node.field("value")?.number, number != 0, !number.isNaN {
-                        identifier = jsNumber(number)
-                    } else {
-                        identifier = "[\(node.type ?? "unknown")]"
-                    }
-                    diagnostics.append(.object([
-                        ("code", .string("S002")),
-                        ("message", .string("Argument out of range for '\(key)' in \(callName)() (got \(jsNumber(coerced.rounded)), clamped to \(jsNumber(coerced.value)))")),
-                        ("severity", .string("warning")),
-                        ("nodeId", node.field("id") ?? .undefined),
-                        ("identifier", .string(identifier))
-                    ]))
+                    report("S002", node, "Argument out of range for '\(key)' in \(callName)() (got \(jsNumber(coerced.rounded)), clamped to \(jsNumber(coerced.value)))")
                 }
                 return .number(coerced.value)
             }
@@ -854,23 +888,7 @@ public enum NoisemakerValidator {
             if let minimum = spec.field("min")?.number, value < minimum { value = minimum }
             else if let maximum = spec.field("max")?.number, value > maximum { value = maximum }
             if value != originalValue {
-                let identifier: String
-                if node.type == "Member", let path = node.field("path")?.elements?.compactMap(\.string) {
-                    identifier = path.joined(separator: ".")
-                } else if let name = node.field("name")?.string {
-                    identifier = name
-                } else if let number = node.field("value")?.number, number != 0, !number.isNaN {
-                    identifier = jsNumber(number)
-                } else {
-                    identifier = "[\(node.type ?? "unknown")]"
-                }
-                diagnostics.append(.object([
-                    ("code", .string("S002")),
-                    ("message", .string("Argument out of range for '\(key)' in \(callName)() (got \(jsNumber(originalValue)), clamped to \(jsNumber(value)))")),
-                    ("severity", .string("warning")),
-                    ("nodeId", node.field("id") ?? .undefined),
-                    ("identifier", .string(identifier))
-                ]))
+                report("S002", node, "Argument out of range for '\(key)' in \(callName)() (got \(jsNumber(originalValue)), clamped to \(jsNumber(value)))")
             }
             return .number(value)
         }
@@ -881,7 +899,10 @@ public enum NoisemakerValidator {
             "S003": ("error", "Variable used before assignment"),
             "S004": ("error", "Cannot assign null or undefined"),
             "S005": ("error", "Illegal chain structure"),
-            "S010": ("error", "Invalid or duplicate element id"),
+            "S007": ("warning", "Deprecated parameter"),
+            "S009": ("error", "Too many positional arguments"),
+            "S010": ("warning", "Duplicate element id"),
+            "S014": ("warning", "Key name taken by an _id"),
             "S016": ("error", "Invalid integer parameter")
         ]
 
@@ -1394,7 +1415,8 @@ public enum NoisemakerValidator {
         }
 
         private mutating func makeStep(op: String, args: ParserValue, from: Int?, builtin: Bool,
-                                       comments: ParserValue?, namespace: ParserValue? = nil) -> ParserValue {
+                                       comments: ParserValue?, namespace: ParserValue? = nil,
+                                       names: (String, String)? = nil) -> ParserValue {
             let index = tempIndex
             tempIndex += 1
             var fields: [(String, ParserValue)] = [
@@ -1403,6 +1425,10 @@ public enum NoisemakerValidator {
                 ("temp", .number(Double(index)))
             ]
             if builtin { fields.append(("builtin", .bool(true))) }
+            if let names {
+                fields.append(("occurrence", .string(names.0)))
+                fields.append(("keyName", .string(names.1)))
+            }
             if let namespace { fields.append(("namespace", namespace)) }
             if let comments { fields.append(("leadingComments", comments)) }
             return .object(fields)

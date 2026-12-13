@@ -19,6 +19,86 @@ summarize = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(summarize)
 
 
+class ColorBurnTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        policy = json.loads((ROOT / 'parity/color-burn.json').read_text())
+        self.pin = policy['authorityCommit']
+        self.name, self.rule = next(iter(policy['cases'].items()))
+        self.item = {'id': self.name, 'sourceSha256': self.rule['sourceSha256']}
+        self.golden, self.native = [
+            {'colorBurnAuthority': self.pin, 'intermediates': []} for _ in range(2)]
+        self.golden['presentedTexture'] = self.rule['surface']
+        self.words = self.rule['positiveInfinityWords']
+        for record in [self.golden, self.native]:
+            for name in [*self.rule['inputs'], self.rule['effect'], self.rule['surface']]:
+                data = bytearray(256 * 256 * 8)
+                if name not in self.rule['inputs']:
+                    for offset in self.words:
+                        data[2*offset:2*offset+2] = (0x7c00).to_bytes(2, 'little')
+                self.save(record, name, data)
+
+    def save(self, record, name, data):
+        path = self.root / ('web' if record is self.golden else 'native') / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(data)
+        record['intermediates'] = [row for row in record['intermediates'] if row['id'] != name]
+        record['intermediates'].append({'id': name, 'path': str(path), 'format': 'rgba16float',
+            'width': 256, 'height': 256, 'bytesPerRow': 2048, 'sha256': summarize.sha256(path)})
+
+    def verify(self, pin=None, exact=True):
+        return summarize.verify_color_burn(self.item, pin or self.pin, self.golden, self.native,
+            self.root / 'web', self.root / 'native', [{'frame': 8, 'exact': exact}])
+
+    def test_identical_evidence(self):
+        self.assertEqual(self.verify()['positiveInfinityWords'], self.words)
+
+    def test_nonfinite_changes_even_if_both_sides_agree(self):
+        for offset, bits, message in [(0, 0x7c00, 'unexpected'), (self.words[0], 0, 'missing'),
+                                      (self.words[0], 0xfc00, 'unexpected'), (1, 0x7e00, 'NaN')]:
+            with self.subTest(bits=bits):
+                for record in [self.golden, self.native]:
+                    data = bytearray(256 * 256 * 8)
+                    for word in self.words:
+                        data[2*word:2*word+2] = (0x7c00).to_bytes(2, 'little')
+                    data[offset*2:offset*2+2] = bits.to_bytes(2, 'little')
+                    self.save(record, self.rule['effect'], data)
+                with self.assertRaisesRegex(ValueError, message):
+                    self.verify()
+
+    def test_input_must_be_finite(self):
+        self.save(self.native, self.rule['inputs'][0], b'\x00\x7c' * (256 * 256 * 4))
+        with self.assertRaisesRegex(ValueError, 'input'):
+            self.verify()
+
+    def test_missing_raw_evidence(self):
+        for record in [self.golden, self.native]:
+            row = record['intermediates'].pop()
+            with self.assertRaisesRegex(ValueError, 'missing'):
+                self.verify()
+            record['intermediates'].append(row)
+
+    def test_finite_or_presented_difference(self):
+        with self.assertRaisesRegex(ValueError, 'RGBA8'):
+            self.verify(exact=False)
+        self.save(self.native, self.rule['inputs'][0], b'\x00\x3c' * (256 * 256 * 4))
+        with self.assertRaisesRegex(ValueError, 'raw bytes differ'):
+            self.verify()
+
+    def test_expired_policy_and_unlisted_case(self):
+        with self.assertRaisesRegex(ValueError, 'expired'):
+            self.verify('b' * 40)
+        self.item['id'] = 'coverage/filter_refract'
+        with self.assertRaisesRegex(ValueError, 'unlisted'):
+            self.verify()
+        for record in [self.golden, self.native]:
+            del record['colorBurnAuthority']
+        self.item['id'] = self.name
+        self.assertIsNone(self.verify('b' * 40))
+
+
 class SummaryBoundaryTests(unittest.TestCase):
     def refusal_pair(self):
         corpus = json.loads((ROOT / 'parity/corpus.json').read_text())
@@ -248,15 +328,20 @@ class SummaryBoundaryTests(unittest.TestCase):
         catalog = json.loads((ROOT / 'Sources/Noisemaker/Resources/catalog.json').read_text())
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
+            summarize.verify_input_evidence({'filter.fibers'}, {'hostTextures': []},
+                {'hostTextures': [], 'nativeCpuEffects': []}, catalog, directory)
             with self.assertRaisesRegex(ValueError, 'native CPU effect evidence'):
-                summarize.verify_input_evidence({'filter.fibers'}, {'hostTextures': []},
-                    {'hostTextures': [], 'nativeCpuEffects': []}, catalog, directory)
-            with self.assertRaisesRegex(ValueError, 'lacks host input capture'):
                 summarize.verify_input_evidence({'filter.fibers'}, {'hostTextures': []},
                     {'hostTextures': [], 'nativeCpuEffects': ['filter.fibers']}, catalog, directory)
             with self.assertRaisesRegex(ValueError, 'native CPU effect evidence'):
                 summarize.verify_input_evidence({'filter.fibers'}, {'hostTextures': []},
-                    {'hostTextures': [], 'nativeCpuEffects': ['filter.text']}, catalog, directory)
+                    {'hostTextures': [], 'nativeCpuEffects': []}, catalog, directory, legacy=True)
+            with self.assertRaisesRegex(ValueError, 'lacks host input capture'):
+                summarize.verify_input_evidence({'filter.fibers'}, {'hostTextures': []},
+                    {'hostTextures': [], 'nativeCpuEffects': ['filter.fibers']}, catalog, directory, legacy=True)
+            with self.assertRaisesRegex(ValueError, 'native CPU effect evidence'):
+                summarize.verify_input_evidence({'filter.fibers'}, {'hostTextures': []},
+                    {'hostTextures': [], 'nativeCpuEffects': ['filter.text']}, catalog, directory, legacy=True)
 
     def test_every_overlay_input_requires_native_generation(self):
         catalog = json.loads((ROOT / 'Sources/Noisemaker/Resources/catalog.json').read_text())
@@ -272,13 +357,13 @@ class SummaryBoundaryTests(unittest.TestCase):
                        for index, entry in enumerate(references)]
             effects = {'filter.fibers', 'filter.scratches', 'filter.text'}
             candidate = dict(hostTextures=entries, nativeCpuEffects=['filter.fibers', 'filter.scratches'], hostInputMode='mixed')
-            summarize.verify_input_evidence(effects, {'hostTextures': references}, candidate, catalog, directory)
+            summarize.verify_input_evidence(effects, {'hostTextures': references}, candidate, catalog, directory, legacy=True)
             entries[1]['origin'] = 'referenceReplay'
             with self.assertRaisesRegex(ValueError, 'overlay generation evidence'):
-                summarize.verify_input_evidence(effects, {'hostTextures': references}, candidate, catalog, directory)
+                summarize.verify_input_evidence(effects, {'hostTextures': references}, candidate, catalog, directory, legacy=True)
             # A pure overlay case also needs no ordinary external-media effect.
             summarize.verify_input_evidence({'filter.fibers'}, {'hostTextures': references[:1]},
-                dict(hostTextures=entries[:1], nativeCpuEffects=['filter.fibers'], hostInputMode='nativeCpuOverlay'), catalog, directory)
+                dict(hostTextures=entries[:1], nativeCpuEffects=['filter.fibers'], hostInputMode='nativeCpuOverlay'), catalog, directory, legacy=True)
 
     def test_external_text_input_requires_exact_binary_metadata(self):
         catalog = json.loads((ROOT / 'Sources/Noisemaker/Resources/catalog.json').read_text())

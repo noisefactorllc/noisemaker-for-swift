@@ -79,8 +79,8 @@ test('locked export carries exact default vertex and is reproducible', async () 
     assert.deepEqual(catalog.effects.filter(effect =>
       Object.values(effect.lifecycle).some(Boolean) || effect.externalTexture || effect.externalMesh)
       .map(effect => `${effect.namespace}.${effect.func}`).sort(),
-    ['filter.fibers', 'filter.scratches', 'filter.strayHair', 'filter.text',
-      'render.meshLoader', 'synth.media'])
+    ['filter.text', 'render.meshLoader', 'render.meshRender', 'render.pointsBillboardRender',
+      'render.pointsRender', 'render.renderLandscape3d', 'render.renderLit3d', 'synth.media'])
     const { expandPalette } = await import(pathToFileURL(join(referenceRoot(), 'shaders/src/runtime/palette-expansion.js')).href)
     assert.equal(catalog.paletteTable.length, 55)
     for (const [position, encoded] of catalog.paletteTable.entries()) {
@@ -175,26 +175,29 @@ test('fallback fetches and verifies the pinned commit without a branch or worktr
 test('authority refuses an untracked shader helper or effect', () => {
   const root = mkdtempSync(join(tmpdir(), 'nm-swift-dirty-'))
   try {
-    for (const path of ['LICENSE', 'package.json', 'share/palettes.json', 'share/meshes', 'shaders/src', 'shaders/effects', 'demo/shaders', 'vendor/shade-mcp/harness']) {
+    for (const path of ['LICENSE', 'package.json', 'share/palettes.json', 'share/meshes', 'shaders/src', 'shaders/effects', 'shaders/shared', 'demo/shaders', 'vendor/shade-mcp/harness']) {
       cpSync(join(referenceRoot(), path), join(root, path), { recursive: true, dereference: true })
     }
     execFileSync('git', ['init', '-b', 'main', root], { stdio: 'ignore' })
-    execFileSync('git', ['-C', root, 'add', 'LICENSE', 'package.json', 'share/palettes.json', 'share/meshes', 'shaders/src', 'shaders/effects', 'demo/shaders', 'vendor/shade-mcp/harness'])
-    execFileSync('git', ['-C', root, 'add', '-f', 'demo/shaders/img/.DS_Store'])
-    execFileSync('git', ['-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-m', 'authority fixture'], { stdio: 'ignore' })
-    const localLock = { ...lock, commit: execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() }
-    assert.equal(sourceIdentity(root, localLock), localLock.commit)
+    const source = existsSync(join(referenceRoot(), '.git')) ? referenceRoot() : lock.repository
+    execFileSync('git', ['-C', root, 'fetch', '--depth=1', '--no-tags', source, lock.commit], { stdio: 'pipe' })
+    execFileSync('git', ['-C', root, 'update-ref', 'HEAD', lock.commit])
+    execFileSync('git', ['-C', root, 'read-tree', 'HEAD'])
+    assert.equal(sourceIdentity(root, lock), lock.commit)
+    rmSync(join(root, 'shaders/shared'), { recursive: true })
+    assert.throws(() => sourceIdentity(root, lock), /local modifications/)
+    cpSync(join(referenceRoot(), 'shaders/shared'), join(root, 'shaders/shared'), { recursive: true })
     const helper = join(root, 'shaders/src/runtime/untracked-helper.js')
     writeFileSync(helper, 'export default 1\n')
-    assert.throws(() => sourceIdentity(root, localLock), /untracked files/)
+    assert.throws(() => sourceIdentity(root, lock), /untracked files/)
     rmSync(helper)
     const effect = join(root, 'shaders/effects/untracked.js')
     writeFileSync(effect, 'export default 1\n')
-    assert.throws(() => sourceIdentity(root, localLock), /untracked files/)
+    assert.throws(() => sourceIdentity(root, lock), /untracked files/)
     rmSync(effect)
     appendFileSync(join(root, '.git/info/exclude'), '\nshaders/src/runtime/ignored-probe.js\n')
     writeFileSync(join(root, 'shaders/src/runtime/ignored-probe.js'), 'export default 1\n')
-    assert.throws(() => sourceIdentity(root, localLock), /untracked|ignored/)
+    assert.throws(() => sourceIdentity(root, lock), /untracked|ignored/)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 

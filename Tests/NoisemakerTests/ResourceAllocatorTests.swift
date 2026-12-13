@@ -24,6 +24,30 @@ import Testing
         }
     }
 
+    @Test func keyedColorAliasKeepsUpstreamAliveAcrossStorageWrite() throws {
+        let storage = GraphValue.object([
+            GraphField(name: "storageTextures", value: .object([
+                GraphField(name: "volume", value: .string("cache"))
+            ]))
+        ])
+        let reader = GraphValue.object([
+            GraphField(name: "nodeId", value: .string("node_1")),
+            GraphField(name: "stateId", value: .string("id_test@user.reader")),
+            GraphField(name: "inputs", value: .object([
+                GraphField(name: "color", value: .string("id_test@user.reader_inputColor"))
+            ])),
+            GraphField(name: "outputs", value: .object([
+                GraphField(name: "color", value: .string("node_1_out"))
+            ]))
+        ])
+        let result = try ResourceAllocator.allocate(passes: [
+            pass(inputs: [], outputs: [("color", "node_0_out")]), storage, reader,
+            pass(inputs: [], outputs: [("color", "final")])
+        ])
+        #expect(entries(result).map { $0.0 } == ["node_0_out", "cache", "node_1_out", "final"])
+        #expect(entries(result).map { $0.1 } == ["phys_0", "phys_1", "phys_1", "phys_0"])
+    }
+
     @Test func duplicateInputsReleaseOnePhysicalSlot() throws {
         let passes: [GraphValue] = [
             pass(inputs: [], outputs: [("color", "a")]),

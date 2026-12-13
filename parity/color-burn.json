@@ -1,0 +1,24 @@
+{
+  "authorityCommit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+  "cases": {
+    "coverage/filter_refract__blendMode_colorBurn": {
+      "sourceSha256": "7881d7e501edd1686363688b0cfeac0b19aca41b42604efacefbaf3657b76ef3",
+      "inputs": [
+        "node_0_out"
+      ],
+      "effect": "node_1_out",
+      "surface": "global_o0_read",
+      "positiveInfinityWords": [35105, 81485, 104260, 142394, 214032, 226330, 240138, 243661, 256672]
+    },
+    "coverage/mixer_coalesce__blendMode_colorBurn": {
+      "sourceSha256": "daec4f66885c48eb5d938932958c5f2eb063a693799e932fcb96d137002f149b",
+      "inputs": [
+        "global_o0_read",
+        "node_2_out"
+      ],
+      "effect": "node_3_out",
+      "surface": "global_o1_read",
+      "positiveInfinityWords": [16360, 71881, 153409, 154054, 166926, 193760, 209373, 216529, 260681]
+    }
+  }
+}

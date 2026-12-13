@@ -1,0 +1,1311 @@
+[
+  {
+    "id": "coverage/render_renderLit3d__volumeSize_v128",
+    "family": "coverage",
+    "source": "search synth3d, filter3d, render\n\nnoise3d()\n.renderLit3d(specularIntensity: 2, shininess: 64, volumeSize: v128)\n.write(o0)\n",
+    "sourceSha256": "2119f6dabe1ee19cd9eec1551b3ce3c57ade9df91a00d9b3cd094b72ed9f3e17",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/render/renderLit3d/definition.js",
+      "sha256": "0ddd55e2fbd000590b980a3980480c57c459319e0b973dcfdd08f3445fe3054e",
+      "generator": "locked choice/boolean coverage"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        256,
+        256
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "claimedEffects": [
+      "render/renderLit3d"
+    ]
+  },
+  {
+    "id": "coverage/render_renderLit3d__volumeSize_v16",
+    "family": "coverage",
+    "source": "search synth3d, filter3d, render\n\nnoise3d()\n.renderLit3d(specularIntensity: 2, shininess: 64, volumeSize: v16)\n.write(o0)\n",
+    "sourceSha256": "d8fda33ee072232809deb1a4fb14cc1040460f541578e4399da1b498771fb33f",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/render/renderLit3d/definition.js",
+      "sha256": "0ddd55e2fbd000590b980a3980480c57c459319e0b973dcfdd08f3445fe3054e",
+      "generator": "locked choice/boolean coverage"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        256,
+        256
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "claimedEffects": [
+      "render/renderLit3d"
+    ]
+  },
+  {
+    "id": "coverage/render_renderLit3d__volumeSize_v32",
+    "family": "coverage",
+    "source": "search synth3d, filter3d, render\n\nnoise3d()\n.renderLit3d(specularIntensity: 2, shininess: 64, volumeSize: v32)\n.write(o0)\n",
+    "sourceSha256": "ae50648c6d3a7a54b2c3b15b4f71981c4115c2ba35520860157d53d55841f5b7",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/render/renderLit3d/definition.js",
+      "sha256": "0ddd55e2fbd000590b980a3980480c57c459319e0b973dcfdd08f3445fe3054e",
+      "generator": "locked choice/boolean coverage"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        256,
+        256
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "claimedEffects": [
+      "render/renderLit3d"
+    ]
+  },
+  {
+    "id": "micro/heightGridBillboardOrientation",
+    "family": "micro",
+    "source": "search synth, points, render\ntestPattern(pattern: uvMap).write(o1)\nsolid(color: #ffffff).pointsEmit(stateSize: x128).heightGrid(heightScale: 0, diffuseTex: read(o1)).pointsBillboardRender(viewMode: perspective, rotateX: 1.5708, density: 100, intensity: 0, inputIntensity: 0, shapeMode: square, pointSize: 3, depositOpacity: 20, blendMode: alpha).write(o0)\nrender(o0)\n",
+    "sourceSha256": "d40f16ddcce99ada7b951804b67d456e7f011de4f61fe7b0e3cf7dca6a35ebde",
+    "origin": {
+      "repository": "noisemaker-for-swift",
+      "path": "tools/export-reference.mjs:CASES.heightGridBillboardOrientation"
+    },
+    "assets": [],
+    "capture": {
+      "dslSha256": "d40f16ddcce99ada7b951804b67d456e7f011de4f61fe7b0e3cf7dca6a35ebde",
+      "seed": null,
+      "externalInputs": [],
+      "inputAssets": [],
+      "size": [
+        256,
+        256
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": "clear pipeline writes; preserve host inputs; reset surfaces, frameIndex, lastTime and globals",
+      "sample": "presented surface after frame 8",
+      "orientation": "top-down RGBA8 PNG"
+    }
+  },
+  {
+    "id": "micro/heightGridPointsOrientation",
+    "family": "micro",
+    "source": "search synth, points, render\ntestPattern(pattern: uvMap).write(o1)\nsolid(color: #ffffff).pointsEmit(stateSize: x128).heightGrid(heightScale: 0, diffuseTex: read(o1)).pointsRender(viewMode: perspective, rotateX: 1.5708, density: 100, intensity: 0, inputIntensity: 0).write(o0)\nrender(o0)\n",
+    "sourceSha256": "bef2f1f7cd61dc0962ac1739926b95aec9b772dc42fafcd96388e7da152e0578",
+    "origin": {
+      "repository": "noisemaker-for-swift",
+      "path": "tools/export-reference.mjs:CASES.heightGridPointsOrientation"
+    },
+    "assets": [],
+    "capture": {
+      "dslSha256": "bef2f1f7cd61dc0962ac1739926b95aec9b772dc42fafcd96388e7da152e0578",
+      "seed": null,
+      "externalInputs": [],
+      "inputAssets": [],
+      "size": [
+        256,
+        256
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": "clear pipeline writes; preserve host inputs; reset surfaces, frameIndex, lastTime and globals",
+      "sample": "presented surface after frame 8",
+      "orientation": "top-down RGBA8 PNG"
+    }
+  },
+  {
+    "id": "micro/resourceHeavy",
+    "family": "micro",
+    "source": "search synth, render\nsolid().pointsEmit(stateSize: 128, seed: 1).pointsBillboardRender().write(o0)\nrender(o0)\n",
+    "sourceSha256": "9c61ec1555311b763325be8d481866b8060be85e0329dd00fa074879aaeb9b0b",
+    "origin": {
+      "repository": "noisemaker-for-swift",
+      "path": "tools/export-reference.mjs:CASES.resourceHeavy"
+    },
+    "assets": [],
+    "capture": {
+      "dslSha256": "9c61ec1555311b763325be8d481866b8060be85e0329dd00fa074879aaeb9b0b",
+      "seed": 1,
+      "externalInputs": [],
+      "inputAssets": [],
+      "size": [
+        256,
+        256
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": "clear pipeline writes; preserve host inputs; reset surfaces, frameIndex, lastTime and globals",
+      "sample": "presented surface after frame 8",
+      "orientation": "top-down RGBA8 PNG"
+    }
+  },
+  {
+    "id": "upstream/classicNoisedeck/caustic",
+    "family": "upstream",
+    "source": "search classicNoisedeck\ncaustic().write(o0)\nrender(o0)",
+    "sourceSha256": "eb4d348c1d0404c8e4acf117de8e371dbae6bc1761837c325db37f28f23969ac",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/classicNoisedeck/caustic/parity-case.json",
+      "sha256": "e24785dbf7074790f121af40555aa364e3e4f7f0c7d993d7ecd34fb3bf6e209e"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true,
+      "effects": [
+        "classicNoisedeck/caustic"
+      ],
+      "dsl": "search classicNoisedeck\ncaustic().write(o0)\nrender(o0)"
+    },
+    "claimedEffects": [
+      "classicNoisedeck/caustic"
+    ]
+  },
+  {
+    "id": "upstream/classicNoisedeck/moodscape",
+    "family": "upstream",
+    "source": "search classicNoisedeck\nmoodscape().write(o0)\nrender(o0)",
+    "sourceSha256": "cfd5af905c39ae974c0b0080738387ebfe5051ca08a812bfd11ba80d897adcf7",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/classicNoisedeck/moodscape/parity-case.json",
+      "sha256": "b455a67d36dbb60446d12a3476090c76a361a6a786dc7d5d8f434a5a59e6637d"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true,
+      "effects": [
+        "classicNoisedeck/moodscape"
+      ],
+      "dsl": "search classicNoisedeck\nmoodscape().write(o0)\nrender(o0)"
+    },
+    "claimedEffects": [
+      "classicNoisedeck/moodscape"
+    ]
+  },
+  {
+    "id": "upstream/classicNoisedeck/noise3d",
+    "family": "upstream",
+    "source": "search classicNoisedeck\n\nnoise3d(scale: 60).write(o0)\nrender(o0)",
+    "sourceSha256": "375a5ac6c22323059c96caa33f72bd1e0fbdeaa73c8b7f67cfa7dc05a1a35029",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/classicNoisedeck/noise3d/parity-case.json",
+      "sha256": "0fa0a462ce2aaa6105fe164809e183fa075de52978557544a739378bf329a3ed"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "effects": [
+        "classicNoisedeck/noise3d"
+      ],
+      "dsl": "search classicNoisedeck\n\nnoise3d(scale: 60).write(o0)\nrender(o0)",
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "settleMs": 2000,
+      "epsilon": 0,
+      "requireColorVariation": true
+    },
+    "claimedEffects": [
+      "classicNoisedeck/noise3d"
+    ]
+  },
+  {
+    "id": "upstream/classicNoisedeck/splat",
+    "family": "upstream",
+    "source": "search synth, classicNoisedeck\nnoise(seed: 1, scaleX: 50, scaleY: 50).splat().write(o0)\nrender(o0)",
+    "sourceSha256": "e62a4421ac811ecd92efdd2b0a54d65288c9d0d34704971602448bdf9091dd44",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/classicNoisedeck/splat/parity-case.json",
+      "sha256": "3470e55e1ec33309ed8eaceda2f27d84481f4a61c233a72cc96b2632596cbefb"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "effects": [
+        "classicNoisedeck/noise",
+        "classicNoisedeck/splat",
+        "synth/noise"
+      ],
+      "dsl": "search synth, classicNoisedeck\nnoise(seed: 1, scaleX: 50, scaleY: 50).splat().write(o0)\nrender(o0)",
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true,
+      "tiles": {
+        "size": [
+          32,
+          32
+        ],
+        "renderScale": 2
+      }
+    },
+    "claimedEffects": [
+      "classicNoisedeck/noise",
+      "classicNoisedeck/splat",
+      "synth/noise"
+    ]
+  },
+  {
+    "id": "upstream/points/attractor",
+    "family": "upstream",
+    "source": "search synth, points, render\n\nnoise(seed: 1, speed: 0).pointsEmit(stateSize: x64).attractor().pointsRender(density: 0, inputIntensity: 100, intensity: 0).write(o0)\nrender(o0)",
+    "sourceSha256": "b75c0168d19c5a575811cb392f80c7ac08dd614f74e6000dea4e87c60d575305",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/points/attractor/parity-case.json",
+      "sha256": "cb6555a4d0bad9aa31576a140d76137175a94ce0c4ec8b48800481bbe8d72cdf"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true,
+      "effects": [
+        "synth/noise",
+        "render/pointsEmit",
+        "points/attractor",
+        "render/pointsRender"
+      ],
+      "dsl": "search synth, points, render\n\nnoise(seed: 1, speed: 0).pointsEmit(stateSize: x64).attractor().pointsRender(density: 0, inputIntensity: 100, intensity: 0).write(o0)\nrender(o0)"
+    },
+    "claimedEffects": [
+      "synth/noise",
+      "render/pointsEmit",
+      "points/attractor",
+      "render/pointsRender"
+    ]
+  },
+  {
+    "id": "upstream/points/buddhabrot",
+    "family": "upstream",
+    "source": "search synth, points, render\n\nnoise(seed: 1, speed: 0).pointsEmit(stateSize: x64).buddhabrot().pointsRender(density: 0, inputIntensity: 100, intensity: 0).write(o0)\nrender(o0)",
+    "sourceSha256": "65de002914e3a1e28ace1e5ebb086758822b616b1e084d51014569835948315f",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/points/buddhabrot/parity-case.json",
+      "sha256": "ae8e124b86fee60fb8b0e74b8d2787eda05e9c846d0bf555f9fcf8ab3068c3ac"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true,
+      "effects": [
+        "synth/noise",
+        "render/pointsEmit",
+        "points/buddhabrot",
+        "render/pointsRender"
+      ],
+      "dsl": "search synth, points, render\n\nnoise(seed: 1, speed: 0).pointsEmit(stateSize: x64).buddhabrot().pointsRender(density: 0, inputIntensity: 100, intensity: 0).write(o0)\nrender(o0)"
+    },
+    "claimedEffects": [
+      "synth/noise",
+      "render/pointsEmit",
+      "points/buddhabrot",
+      "render/pointsRender"
+    ]
+  },
+  {
+    "id": "upstream/points/dla",
+    "family": "upstream",
+    "source": "search synth, points, render\n\nnoise(seed: 1).pointsEmit(stateSize: x64).dla().pointsRender().write(o0)\nrender(o0)",
+    "sourceSha256": "a64e1ca03d5d12b7eea239b1c29bb65e4d5f37d5e736541fe6b667c8e4386361",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/points/dla/parity-case.json",
+      "sha256": "d5567fa77850058cad2ac802109aa6d14a7c51ee473a5e5706599613f6da8890"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "effects": [
+        "synth/noise",
+        "render/pointsEmit",
+        "points/dla",
+        "render/pointsRender"
+      ],
+      "dsl": "search synth, points, render\n\nnoise(seed: 1).pointsEmit(stateSize: x64).dla().pointsRender().write(o0)\nrender(o0)",
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true
+    },
+    "claimedEffects": [
+      "synth/noise",
+      "render/pointsEmit",
+      "points/dla",
+      "render/pointsRender"
+    ]
+  },
+  {
+    "id": "upstream/points/flock",
+    "family": "upstream",
+    "source": "search synth, points, render\n\nnoise(seed: 1).pointsEmit(stateSize: x64).flock().pointsRender().write(o0)\nrender(o0)",
+    "sourceSha256": "585f05f145aeb257c49b4c3e5ac7267a785c5b32b6d417158e44b4d0fbe28e9c",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/points/flock/parity-case.json",
+      "sha256": "d886889efdb3e55d67907f723e8ee2846e7c2a8e039388ecdca7f3164813e074"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "effects": [
+        "synth/noise",
+        "render/pointsEmit",
+        "points/flock",
+        "render/pointsRender"
+      ],
+      "dsl": "search synth, points, render\n\nnoise(seed: 1).pointsEmit(stateSize: x64).flock().pointsRender().write(o0)\nrender(o0)",
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true
+    },
+    "claimedEffects": [
+      "synth/noise",
+      "render/pointsEmit",
+      "points/flock",
+      "render/pointsRender"
+    ]
+  },
+  {
+    "id": "upstream/points/flow",
+    "family": "upstream",
+    "source": "search synth, points, render\n\nnoise(seed: 1).pointsEmit(stateSize: x64).flow().pointsRender().write(o0)\nrender(o0)",
+    "sourceSha256": "f716c446a45a4cd046715972b7e8bbd5c0f3bed89fffde69c7f642e0396cae18",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/points/flow/parity-case.json",
+      "sha256": "1c60c0ac2b3eeb6dc6ce134de23b0eec28df99e37e947a24d6959956012b003b"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "effects": [
+        "synth/noise",
+        "render/pointsEmit",
+        "points/flow",
+        "render/pointsRender"
+      ],
+      "dsl": "search synth, points, render\n\nnoise(seed: 1).pointsEmit(stateSize: x64).flow().pointsRender().write(o0)\nrender(o0)",
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true
+    },
+    "claimedEffects": [
+      "synth/noise",
+      "render/pointsEmit",
+      "points/flow",
+      "render/pointsRender"
+    ]
+  },
+  {
+    "id": "upstream/points/heightGrid",
+    "family": "upstream",
+    "source": "search synth, points, render\ntestPattern(pattern: gradient).write(o1)\ntestPattern(pattern: colorBars).write(o2)\nsolid().pointsEmit(stateSize: x64).heightGrid(heightTex: read(o1), diffuseTex: read(o2), gridScale: 80, heightScale: 25).pointsBillboardRender(viewMode: perspective, rotateX: 0.55, posY: -12, posZ: 10, pointSize: 2, density: 100, intensity: 0, inputIntensity: 0, sizeDistance: 160, brightnessDistance: 200, aperture: 0.5, focalDistance: 80).write(o0)\nrender(o0)",
+    "sourceSha256": "edc2921c7ff4997b886ac2977dd9ff5821ffd7fffcaa9c0bd053464017c97699",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/points/heightGrid/parity-case.json",
+      "sha256": "e2b525f1e7dce36d6d2208af1ba3f5f4c5581687591dc6688058732164e77f28"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        96,
+        80
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "surface": "o0",
+      "resolution": [
+        96,
+        80
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true,
+      "effects": [
+        "synth/testPattern",
+        "synth/solid",
+        "render/pointsEmit",
+        "points/heightGrid",
+        "render/pointsBillboardRender"
+      ],
+      "dsl": "search synth, points, render\ntestPattern(pattern: gradient).write(o1)\ntestPattern(pattern: colorBars).write(o2)\nsolid().pointsEmit(stateSize: x64).heightGrid(heightTex: read(o1), diffuseTex: read(o2), gridScale: 80, heightScale: 25).pointsBillboardRender(viewMode: perspective, rotateX: 0.55, posY: -12, posZ: 10, pointSize: 2, density: 100, intensity: 0, inputIntensity: 0, sizeDistance: 160, brightnessDistance: 200, aperture: 0.5, focalDistance: 80).write(o0)\nrender(o0)"
+    },
+    "claimedEffects": [
+      "synth/testPattern",
+      "synth/solid",
+      "render/pointsEmit",
+      "points/heightGrid",
+      "render/pointsBillboardRender"
+    ]
+  },
+  {
+    "id": "upstream/points/hydraulic",
+    "family": "upstream",
+    "source": "search synth, points, render\n\nnoise(seed: 1).pointsEmit(stateSize: x64).hydraulic().pointsRender().write(o0)\nrender(o0)",
+    "sourceSha256": "d0824f602e36ba17426c0463f52ba97cc6d04bbb9a3632e18f05aff6ad0ec3a7",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/points/hydraulic/parity-case.json",
+      "sha256": "6b048fd5b353ee7988330cef5cbd71b04e9678deb0ffdc4ea53dd7fbfdd403f8"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "effects": [
+        "synth/noise",
+        "render/pointsEmit",
+        "points/hydraulic",
+        "render/pointsRender"
+      ],
+      "dsl": "search synth, points, render\n\nnoise(seed: 1).pointsEmit(stateSize: x64).hydraulic().pointsRender().write(o0)\nrender(o0)",
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true
+    },
+    "claimedEffects": [
+      "synth/noise",
+      "render/pointsEmit",
+      "points/hydraulic",
+      "render/pointsRender"
+    ]
+  },
+  {
+    "id": "upstream/points/lenia",
+    "family": "upstream",
+    "source": "search synth, points, render\n\nnoise(seed: 1).pointsEmit(stateSize: x64).lenia().pointsRender().write(o0)\nrender(o0)",
+    "sourceSha256": "85c176f291cf1b30e0d6aee615c28cca461686bf3fd070ddd503d5c32e35a07e",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/points/lenia/parity-case.json",
+      "sha256": "d5226ec35c0af9acb1436700983b698b774eb88c8f27c6c7b5439e39c4336143"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "effects": [
+        "synth/noise",
+        "render/pointsEmit",
+        "points/lenia",
+        "render/pointsRender"
+      ],
+      "dsl": "search synth, points, render\n\nnoise(seed: 1).pointsEmit(stateSize: x64).lenia().pointsRender().write(o0)\nrender(o0)",
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true
+    },
+    "claimedEffects": [
+      "synth/noise",
+      "render/pointsEmit",
+      "points/lenia",
+      "render/pointsRender"
+    ]
+  },
+  {
+    "id": "upstream/points/life",
+    "family": "upstream",
+    "source": "search synth, points, render\n\nnoise(seed: 1).pointsEmit(stateSize: x64).life().pointsRender().write(o0)\nrender(o0)",
+    "sourceSha256": "46425c1a0a622e43e29ab9cbb4f69fcf0a3e0d6b7b1f9103b0acc412087bb132",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/points/life/parity-case.json",
+      "sha256": "72a3dac8e5d6b086791edd66a0f9f067d3bd9446811c2b19539014db18983057"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "effects": [
+        "synth/noise",
+        "render/pointsEmit",
+        "points/life",
+        "render/pointsRender"
+      ],
+      "dsl": "search synth, points, render\n\nnoise(seed: 1).pointsEmit(stateSize: x64).life().pointsRender().write(o0)\nrender(o0)",
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true
+    },
+    "claimedEffects": [
+      "synth/noise",
+      "render/pointsEmit",
+      "points/life",
+      "render/pointsRender"
+    ]
+  },
+  {
+    "id": "upstream/points/physarum",
+    "family": "upstream",
+    "source": "search synth, points, render\n\nnoise(seed: 1).pointsEmit(stateSize: x64).physarum().pointsRender().write(o0)\nrender(o0)",
+    "sourceSha256": "aec09f6c3ab4be1453029c34ec5e3864ca9917fcc0f896bb5c2acb0853b8ac5a",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/points/physarum/parity-case.json",
+      "sha256": "c50d74886a70cdbdebc4b40f945cfc918056ba9fee0a61a08169c834ab2bc6e7"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "effects": [
+        "synth/noise",
+        "render/pointsEmit",
+        "points/physarum",
+        "render/pointsRender"
+      ],
+      "dsl": "search synth, points, render\n\nnoise(seed: 1).pointsEmit(stateSize: x64).physarum().pointsRender().write(o0)\nrender(o0)",
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true
+    },
+    "claimedEffects": [
+      "synth/noise",
+      "render/pointsEmit",
+      "points/physarum",
+      "render/pointsRender"
+    ]
+  },
+  {
+    "id": "upstream/points/physical",
+    "family": "upstream",
+    "source": "search synth, points, render\n\nnoise(seed: 1, speed: 0).pointsEmit(stateSize: x64).physical().pointsRender(density: 0, inputIntensity: 100, intensity: 0).write(o0)\nrender(o0)",
+    "sourceSha256": "2ec5ebf0271df90455a9ce392e894391754f55272cc6743b1ffba909166a3607",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/points/physical/parity-case.json",
+      "sha256": "f8619924ac1e34b0f6330b8220aed8a18439f5f7b0480bfc754314eb70f11551"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true,
+      "effects": [
+        "synth/noise",
+        "render/pointsEmit",
+        "points/physical",
+        "render/pointsRender"
+      ],
+      "dsl": "search synth, points, render\n\nnoise(seed: 1, speed: 0).pointsEmit(stateSize: x64).physical().pointsRender(density: 0, inputIntensity: 100, intensity: 0).write(o0)\nrender(o0)"
+    },
+    "claimedEffects": [
+      "synth/noise",
+      "render/pointsEmit",
+      "points/physical",
+      "render/pointsRender"
+    ]
+  },
+  {
+    "id": "upstream/render/meshRender",
+    "family": "upstream",
+    "source": "search render\n\nmeshLoader().meshRender(offsetX: 0.4, offsetY: -0.3, offsetZ: 0.5, rotateX: 40, rotateY: 30).write(o0)\nrender(o0)",
+    "sourceSha256": "fd9ab26dc8825e6cc161982b9e111715df59a90333f73f3aff2ade6f3452eb7d",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/render/meshRender/parity-case.json",
+      "sha256": "0e9336facb94c72d7625bd6d1e8e2773f57db0ea7f67202f90a605e7c73e3bf6"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "effects": [
+        "render/meshLoader",
+        "render/meshRender"
+      ],
+      "dsl": "search render\n\nmeshLoader().meshRender(offsetX: 0.4, offsetY: -0.3, offsetZ: 0.5, rotateX: 40, rotateY: 30).write(o0)\nrender(o0)",
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "settleMs": 2000,
+      "epsilon": 0,
+      "requireColorVariation": true,
+      "meshInputs": [
+        {
+          "mesh": "mesh0",
+          "path": "share/meshes/cube.obj"
+        }
+      ]
+    },
+    "claimedEffects": [
+      "render/meshLoader",
+      "render/meshRender"
+    ]
+  },
+  {
+    "id": "upstream/render/pointsBillboardRender",
+    "family": "upstream",
+    "source": "search synth, points, render\ntestPattern(pattern: gradient).write(o1)\ntestPattern(pattern: colorBars).write(o2)\nsolid().pointsEmit(stateSize: x64).heightGrid(heightTex: read(o1), diffuseTex: read(o2), gridScale: 80, heightScale: 25).pointsBillboardRender(blendMode: alpha, depositOpacity: 100, viewMode: ortho, shapeMode: star, rotateX: 0.55, posY: -12, posZ: 10, pointSize: 2, density: 100, intensity: 0, inputIntensity: 0, sizeDistance: 160, brightnessDistance: 200, aperture: 0.5, focalDistance: 80).write(o0)\nrender(o0)",
+    "sourceSha256": "da055734fc6c94f4ac6876f5a915593f317fe71b1b094cf73d27a782b5a4b2f3",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/render/pointsBillboardRender/parity-case.json",
+      "sha256": "bf319272e7021493f6b405b05129df17a11d30a06b366a7d8ac9e312c5f5001f"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        96,
+        80
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "surface": "o0",
+      "resolution": [
+        96,
+        80
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true,
+      "effects": [
+        "synth/testPattern",
+        "synth/solid",
+        "render/pointsEmit",
+        "points/heightGrid",
+        "render/pointsBillboardRender"
+      ],
+      "dsl": "search synth, points, render\ntestPattern(pattern: gradient).write(o1)\ntestPattern(pattern: colorBars).write(o2)\nsolid().pointsEmit(stateSize: x64).heightGrid(heightTex: read(o1), diffuseTex: read(o2), gridScale: 80, heightScale: 25).pointsBillboardRender(blendMode: alpha, depositOpacity: 100, viewMode: ortho, shapeMode: star, rotateX: 0.55, posY: -12, posZ: 10, pointSize: 2, density: 100, intensity: 0, inputIntensity: 0, sizeDistance: 160, brightnessDistance: 200, aperture: 0.5, focalDistance: 80).write(o0)\nrender(o0)"
+    },
+    "claimedEffects": [
+      "synth/testPattern",
+      "synth/solid",
+      "render/pointsEmit",
+      "points/heightGrid",
+      "render/pointsBillboardRender"
+    ]
+  },
+  {
+    "id": "upstream/render/pointsEmit",
+    "family": "upstream",
+    "source": "search synth, render\n\nnoise(seed: 1, speed: 0).pointsEmit(stateSize: x64).pointsRender(density: 0, inputIntensity: 100, intensity: 0).write(o0)\nrender(o0)",
+    "sourceSha256": "0e98894b8a568a31139bb9734b278de0d46c715f67d45389958e23a5ab28e4ea",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/render/pointsEmit/parity-case.json",
+      "sha256": "ef0356bbbf2083c57a361be75ac710ea350d43655850045794374032913edc7f"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true,
+      "effects": [
+        "synth/noise",
+        "render/pointsEmit",
+        "render/pointsRender"
+      ],
+      "dsl": "search synth, render\n\nnoise(seed: 1, speed: 0).pointsEmit(stateSize: x64).pointsRender(density: 0, inputIntensity: 100, intensity: 0).write(o0)\nrender(o0)"
+    },
+    "claimedEffects": [
+      "synth/noise",
+      "render/pointsEmit",
+      "render/pointsRender"
+    ]
+  },
+  {
+    "id": "upstream/render/pointsRender",
+    "family": "upstream",
+    "source": "search synth, points, render\ntestPattern(pattern: gradient).write(o1)\ntestPattern(pattern: colorBars).write(o2)\nsolid().pointsEmit(stateSize: x64).heightGrid(heightTex: read(o1), diffuseTex: read(o2), gridScale: 64, heightScale: 18).pointsRender(viewMode: perspective, rotateX: 0.55, posY: -10, posZ: 12, fieldOfView: 75, density: 100, intensity: 0, inputIntensity: 0, matteOpacity: 0).write(o0)\nrender(o0)",
+    "sourceSha256": "d0526d9f31d2ac64abe19b82624f2b8b75ec9786f1aa483f981decea74e2a05f",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/render/pointsRender/parity-case.json",
+      "sha256": "b72527498263fc8f2cff744475e6f2cae33578149f65aa515f8239a9fbb8cf6a"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        160,
+        144
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "surface": "o0",
+      "resolution": [
+        160,
+        144
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true,
+      "effects": [
+        "synth/testPattern",
+        "synth/solid",
+        "render/pointsEmit",
+        "points/heightGrid",
+        "render/pointsRender"
+      ],
+      "dsl": "search synth, points, render\ntestPattern(pattern: gradient).write(o1)\ntestPattern(pattern: colorBars).write(o2)\nsolid().pointsEmit(stateSize: x64).heightGrid(heightTex: read(o1), diffuseTex: read(o2), gridScale: 64, heightScale: 18).pointsRender(viewMode: perspective, rotateX: 0.55, posY: -10, posZ: 12, fieldOfView: 75, density: 100, intensity: 0, inputIntensity: 0, matteOpacity: 0).write(o0)\nrender(o0)"
+    },
+    "claimedEffects": [
+      "synth/testPattern",
+      "synth/solid",
+      "render/pointsEmit",
+      "points/heightGrid",
+      "render/pointsRender"
+    ]
+  },
+  {
+    "id": "upstream/render/renderLandscape3d",
+    "family": "upstream",
+    "source": "search synth, synth3d, render\nheightmap3d(heightTex: testPattern(pattern: gradient), tex: testPattern(pattern: colorBars), volumeSize: x32, heightScale: 0.6, baseHeight: 0.1).renderLandscape3d(filtering: isosurface, viewMode: perspective, rotateX: 0.62, rotateY: 0.5, posY: 12).write(o0)\nrender(o0)",
+    "sourceSha256": "5a93d5e6b7e8ae2372d2f6e824a7e72d128297cfc70d018fc1b2fe3611809906",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/render/renderLandscape3d/parity-case.json",
+      "sha256": "52b5c5b1c922e9bc1479c4396a9c51b76a6caffb337473988dc2e1eaad1c0257"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        96,
+        80
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "surface": "o0",
+      "resolution": [
+        96,
+        80
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true,
+      "effects": [
+        "synth/testPattern",
+        "synth3d/heightmap3d",
+        "render/renderLandscape3d"
+      ],
+      "dsl": "search synth, synth3d, render\nheightmap3d(heightTex: testPattern(pattern: gradient), tex: testPattern(pattern: colorBars), volumeSize: x32, heightScale: 0.6, baseHeight: 0.1).renderLandscape3d(filtering: isosurface, viewMode: perspective, rotateX: 0.62, rotateY: 0.5, posY: 12).write(o0)\nrender(o0)"
+    },
+    "claimedEffects": [
+      "synth/testPattern",
+      "synth3d/heightmap3d",
+      "render/renderLandscape3d"
+    ]
+  },
+  {
+    "id": "upstream/render/renderLit3d",
+    "family": "upstream",
+    "source": "search synth3d, render\n\nnoise3d(volumeSize: x32).renderLit3d(specularIntensity: 2, shininess: 64).write(o0)\nrender(o0)",
+    "sourceSha256": "bbb10adcc5349c7b29ab3fc4a435df5b862d9802606cd398c86104bf19b2cef7",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/render/renderLit3d/parity-case.json",
+      "sha256": "5d178659a5d786d796d0aa652e9b3113154979770a8cbaa95fac3074965fb8b0"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "effects": [
+        "synth3d/noise3d",
+        "render/renderLit3d"
+      ],
+      "dsl": "search synth3d, render\n\nnoise3d(volumeSize: x32).renderLit3d(specularIntensity: 2, shininess: 64).write(o0)\nrender(o0)",
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "settleMs": 2000,
+      "epsilon": 0,
+      "requireColorVariation": true
+    },
+    "claimedEffects": [
+      "synth3d/noise3d",
+      "render/renderLit3d"
+    ]
+  },
+  {
+    "id": "upstream/synth3d/flythrough3d",
+    "family": "upstream",
+    "source": "search synth3d, render\n\nflythrough3d(volumeSize: x32).renderLit3d().write(o0)\nrender(o0)",
+    "sourceSha256": "56dba8a77591e674c6156e1f4ffc4c93d5e89ab2fd1ff465c041d20b2c496ce6",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/synth3d/flythrough3d/parity-case.json",
+      "sha256": "b76693cac2cdc17168e5893ac8831c169cd5fa416c6a2e41d5c63573cf32af00"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "effects": [
+        "synth3d/flythrough3d",
+        "render/renderLit3d"
+      ],
+      "dsl": "search synth3d, render\n\nflythrough3d(volumeSize: x32).renderLit3d().write(o0)\nrender(o0)",
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "settleMs": 2000,
+      "epsilon": 0,
+      "requireColorVariation": true
+    },
+    "claimedEffects": [
+      "synth3d/flythrough3d",
+      "render/renderLit3d"
+    ]
+  },
+  {
+    "id": "upstream/synth3d/fractal3d",
+    "family": "upstream",
+    "source": "search synth3d, render\n\nfractal3d(volumeSize: x32).renderLit3d().write(o0)\nrender(o0)",
+    "sourceSha256": "d40b9b0fc74e88faab64a4f0d02d0249d8dd7b7a6e7e23a92fe9bf828c0f3b83",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/synth3d/fractal3d/parity-case.json",
+      "sha256": "94a9d1d9ba827561600e2d7476300b5491662ebe0b456cf86017ee5f92f2b24b"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        64,
+        64
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "effects": [
+        "synth3d/fractal3d",
+        "render/renderLit3d"
+      ],
+      "dsl": "search synth3d, render\n\nfractal3d(volumeSize: x32).renderLit3d().write(o0)\nrender(o0)",
+      "surface": "o0",
+      "resolution": [
+        64,
+        64
+      ],
+      "settleMs": 2000,
+      "epsilon": 0,
+      "requireColorVariation": true,
+      "tiles": {
+        "size": [
+          32,
+          32
+        ],
+        "renderScale": 2
+      }
+    },
+    "claimedEffects": [
+      "synth3d/fractal3d",
+      "render/renderLit3d"
+    ]
+  },
+  {
+    "id": "upstream/synth3d/heightmap3d",
+    "family": "upstream",
+    "source": "search synth, synth3d, render\nheightmap3d(heightTex: testPattern(pattern: gradient), tex: testPattern(pattern: colorBars), volumeSize: x32, heightScale: 0.6, baseHeight: 0.1).renderLandscape3d(panY: -0.1, zoom: 1.1).write(o0)\nrender(o0)",
+    "sourceSha256": "b087101a748749d5065c51b83f60af668262408bc51c54fba3b1b632fb67428f",
+    "origin": {
+      "repository": "https://github.com/noisefactorllc/noisemaker",
+      "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
+      "path": "shaders/effects/synth3d/heightmap3d/parity-case.json",
+      "sha256": "74b4938614784c41d5923e61327c6e96858d5458bb14adba3304ba0e9ce5634c"
+    },
+    "assets": [],
+    "capture": {
+      "size": [
+        96,
+        80
+      ],
+      "normalizedTime": 0.25,
+      "deltaTime": 0,
+      "frames": 8,
+      "resetState": true,
+      "sample": "WebGPU presented surface",
+      "orientation": "top-down RGBA8 PNG"
+    },
+    "upstreamCase": {
+      "schemaVersion": 1,
+      "surface": "o0",
+      "resolution": [
+        96,
+        80
+      ],
+      "epsilon": 0,
+      "requireColorVariation": true,
+      "effects": [
+        "synth/testPattern",
+        "synth3d/heightmap3d",
+        "render/renderLandscape3d"
+      ],
+      "dsl": "search synth, synth3d, render\nheightmap3d(heightTex: testPattern(pattern: gradient), tex: testPattern(pattern: colorBars), volumeSize: x32, heightScale: 0.6, baseHeight: 0.1).renderLandscape3d(panY: -0.1, zoom: 1.1).write(o0)\nrender(o0)"
+    },
+    "claimedEffects": [
+      "synth/testPattern",
+      "synth3d/heightmap3d",
+      "render/renderLandscape3d"
+    ]
+  }
+]

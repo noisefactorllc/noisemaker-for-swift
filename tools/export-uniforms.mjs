@@ -13,8 +13,11 @@ try {
   const { WebGPUBackend } = await import(pathToFileURL(join(ref, 'shaders/src/runtime/backends/webgpu.js')).href)
   const { Pipeline } = await import(pathToFileURL(join(ref, 'shaders/src/runtime/pipeline.js')).href)
   const backend = Object.create(WebGPUBackend.prototype)
-  const frameState = {globalUniforms:{},width:257,height:129,frameIndex:7,externalState:{}}
-  Pipeline.prototype.updateGlobalUniforms.call(frameState,0.25,0)
+  const { ViewContext } = await import(pathToFileURL(join(ref, 'shaders/src/renderer/view-context.js')).href)
+  const frameState = Object.assign(Object.create(Pipeline.prototype), {
+    backend, viewContext: new ViewContext(), globalUniforms: {}, width: 257, height: 129, frameIndex: 7, externalState: {}
+  })
+  frameState.updateGlobalUniforms(0.25, 0)
   const cases = [
     {name:'mixed',slots:3, values:{gain:0.25,enabled:true,uv:[0.125,0.75],direction:[1,-2,3],alpha:0.6,color:[0.2,0.4,0.8,1]},
       layout:{gain:{slot:0,components:'x'},enabled:{slot:0,components:'y'},uv:{slot:0,components:'zw'},
@@ -24,6 +27,16 @@ try {
     {name:'global frame fallback',slots:1,values:{},globals:{time:0.25,resolution:[257,129],frame:7},
       layout:{time:{slot:0,components:'x'},resolution:{slot:0,components:'yz'},frame:{slot:0,components:'w'}}}
   ]
+  const view = new ViewContext()
+  const views = [[160, 144], [256, 256], [257, 129]].map(([width, height]) => {
+    view.latch(width, height)
+    const globals = view.writeGlobals({}, 'webgpu')
+    const bytes = Object.fromEntries(Object.entries(globals).map(([name, value]) => {
+      const floats = new Float32Array(Array.isArray(value) ? value : [value])
+      return [name, [...new Uint8Array(floats.buffer)]]
+    }))
+    return { width, height, bytes }
+  })
   const results = cases.map(fixture => ({...fixture, values:encode(fixture.values),layout:encode(fixture.layout),
     bytes:[...backend.packUniformsWithLayout({...fixture.globals,...fixture.values},fixture.layout)]}))
   const curl = (await import(pathToFileURL(join(ref,
@@ -128,6 +141,6 @@ try {
   })
   const output = resolve(process.argv[2] || join(root,'.build/reference/uniforms.json'))
   mkdirSync(dirname(output),{recursive:true})
-  writeFileSync(output,JSON.stringify({reference:lock,cases:results,derivedCases,directCases},null,2)+'\n')
+  writeFileSync(output,JSON.stringify({reference:lock,cases:results,views,derivedCases,directCases},null,2)+'\n')
   console.log(`Uniform oracle: ${results.length} explicit + ${derivedCases.length} derived + ${directCases.length} direct byte fixtures`)
 } finally { archive?.cleanup() }

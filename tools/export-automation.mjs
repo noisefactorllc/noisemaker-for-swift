@@ -35,7 +35,7 @@ try {
         target.clockCount = snap.clockCount
         target.mpeZones = {lower:snap.lowerZoneMembers,upper:snap.upperZoneMembers}
         for (const [n, value] of Object.entries(snap.channels)) {
-            const dest = target.getChannel(n)
+            const dest = target.getChannel(Number(n))
             for (const key of ['key','velocity','gate','time','pitchBend','pressure']) dest[key] = value[key]
             for (const key of ['cc','cc14','polyPressure']) for (const [k,v] of Object.entries(value[key])) dest[key][k] = v
             dest.nrpn = new Map(Object.entries(value.nrpn).map(([k,v]) => [+k,v]))

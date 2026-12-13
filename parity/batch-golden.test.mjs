@@ -6,7 +6,24 @@ import { mkdtempSync, readFileSync, writeFileSync, chmodSync, existsSync, rmSync
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { installAsyncInitTracker } from './batch-golden.mjs'
+import { colorBurnTextures, installAsyncInitTracker } from './batch-golden.mjs'
+
+test('colorBurn proof is limited to the pinned sources and expires with the authority', () => {
+  const pin = '83edbad6141c4f76184c9a22c8711ebe2365a1a3'
+  const policy = JSON.parse(readFileSync(new URL('./color-burn.json', import.meta.url)))
+  assert.equal(colorBurnTextures({ id: 'coverage/filter_refract' }, pin), null)
+  const selected = Object.entries(policy.cases).map(([id, { sourceSha256 }]) => {
+    const item = { id, sourceSha256 }
+    const textures = colorBurnTextures(item, pin)
+    assert.equal(colorBurnTextures(item, '0'.repeat(40)), null)
+    assert.throws(() => colorBurnTextures({ ...item, sourceSha256: '0'.repeat(64) }, pin), /source differs/)
+    return [item.id, textures]
+  })
+  assert.deepEqual(selected, [
+    ['coverage/filter_refract__blendMode_colorBurn', ['node_0_out', 'node_1_out', 'global_o0_read']],
+    ['coverage/mixer_coalesce__blendMode_colorBurn', ['global_o0_read', 'node_2_out', 'node_3_out', 'global_o1_read']]
+  ])
+})
 
 test('async init tracker waits for a delayed source pipeline before wrapping its prototype', { timeout: 5000 }, async () => {
   const window = { __noisemakerRenderingPipeline: null }

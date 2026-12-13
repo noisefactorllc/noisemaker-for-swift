@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const catalog = JSON.parse(readFileSync(join(root, 'Sources/Noisemaker/Resources/catalog.json'), 'utf8'))
 const corpus = JSON.parse(readFileSync(join(root, 'parity/corpus.json'), 'utf8'))
-const coverage = new Set(corpus.cases.filter(item => item.family === 'coverage').map(item => item.id))
+const coverage = new Set(corpus.cases.filter(item => item.family === 'coverage').map(item => item.view === 'default' ? item.derivedFrom : item.id))
 const ordered = value => value?.$type === 'object' ? Object.fromEntries(value.entries.map(([key, item]) => [key, ordered(item)]))
   : Array.isArray(value) ? value.map(ordered) : value
 const token = value => String(value).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'x'

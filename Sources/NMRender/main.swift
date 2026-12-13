@@ -59,7 +59,9 @@ func align(_ value: Int, to alignment: Int) -> Int {
     (value + alignment - 1) / alignment * alignment
 }
 
-func pngData(_ buffer: MTLBuffer, rowBytes: Int, size: RenderSize) throws -> Data {
+func pngData(_ buffer: MTLBuffer, rowBytes: Int, size: RenderSize,
+             evidence: ColorBurnCapture? = nil) throws -> Data {
+    let matchedInfinities = try evidence?.verify(surface: buffer)
     guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: size.width,
         pixelsHigh: size.height, bitsPerSample: 8, samplesPerPixel: 4,
         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
@@ -75,10 +77,14 @@ func pngData(_ buffer: MTLBuffer, rowBytes: Int, size: RenderSize) throws -> Dat
         let sourceY = size.height - 1 - y
         for x in 0..<size.width {
             for component in 0..<4 {
-                let half = source[sourceY * rowBytes / 2 + x * 4 + component]
-                let value = Float(Float16(bitPattern: half))
+                let index = sourceY * rowBytes / 2 + x * 4 + component
+                let value = Float(Float16(bitPattern: source[index]))
                 guard value.isFinite else {
-                    throw GraphDiagnostic.invalid("nonfinite render pixel at (\(x), \(y))")
+                    guard value == .infinity, matchedInfinities?.contains(index) == true else {
+                        throw GraphDiagnostic.invalid("nonfinite render pixel at (\(x), \(y))")
+                    }
+                    pixels[(y * size.width + x) * 4 + component] = 255
+                    continue
                 }
                 let scaled = max(0, min(1, value)) * 255
                 pixels[(y * size.width + x) * 4 + component] = UInt8(scaled.rounded())
@@ -94,6 +100,7 @@ func pngData(_ buffer: MTLBuffer, rowBytes: Int, size: RenderSize) throws -> Dat
 func renderFrame(_ renderer: NoisemakerRenderer, queue: MTLCommandQueue,
                  frame: FrameState, capture: Bool,
                  externalTextures: [String: MTLTexture] = [:],
+                 evidence: ColorBurnCapture? = nil,
                  onEncoded: ((OutputLease) -> Void)? = nil) throws -> Data? {
     let size = renderer.size
     guard let command = queue.makeCommandBuffer() else {
@@ -110,12 +117,13 @@ func renderFrame(_ renderer: NoisemakerRenderer, queue: MTLCommandQueue,
               let blit = command.makeBlitCommandEncoder() else {
             throw GraphDiagnostic.missing("Metal readback buffer or blit encoder")
         }
+        defer { blit.endEncoding() }
+        try evidence?.encode(lease, into: blit)
         blit.copy(from: lease.texture, sourceSlice: 0, sourceLevel: 0,
             sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
             sourceSize: MTLSize(width: size.width, height: size.height, depth: 1),
             to: buffer, destinationOffset: 0, destinationBytesPerRow: rowBytes,
             destinationBytesPerImage: rowBytes * size.height)
-        blit.endEncoding()
         readback = buffer
     }
     command.commit()
@@ -123,7 +131,7 @@ func renderFrame(_ renderer: NoisemakerRenderer, queue: MTLCommandQueue,
     guard command.status == .completed else {
         throw command.error ?? GraphDiagnostic.invalid("Metal command buffer did not complete")
     }
-    return try readback.map { try pngData($0, rowBytes: rowBytes, size: size) }
+    return try readback.map { try pngData($0, rowBytes: rowBytes, size: size, evidence: evidence) }
 }
 
 private func run() throws {

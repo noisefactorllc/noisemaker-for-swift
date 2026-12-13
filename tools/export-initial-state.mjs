@@ -29,17 +29,17 @@ function firstDifference(expected, actual, path = '$') {
   return null
 }
 const IDS = [
-  'curated/blender_bb_only', 'curated/babylonjs_target_particles',
+  'curated/blender_bb_only__defaultView', 'curated/babylonjs_target_particles__defaultView',
   'programs/funcStateValues', 'programs/coalesce',
   'coverage/synth3d_noise3d__volumeSize_x128',
-  'programs/funcBoolean', 'programs/funcHiddenFloat',
-  'programs/funcHiddenParam', 'programs/funcNumeric', 'programs/hero',
-  'curated/blender_int_nobl', 'curated/blender_int_ns',
+  'programs/funcBoolean', 'programs/funcHiddenFloat__defaultView',
+  'programs/funcHiddenParam', 'programs/funcNumeric', 'programs/hero__defaultView',
+  'curated/blender_int_nobl__defaultView', 'curated/blender_int_ns__defaultView',
   'curated/unity_v104_mandala_negative_fractional_speed',
-  'coverage/points_lenia', 'coverage/points_life',
-  'coverage/points_life__boundaryMode_bounce',
-  'coverage/points_life__symmetricForces_true',
-  'coverage/points_life__useTypeColor_true'
+  'coverage/points_lenia__defaultView', 'coverage/points_life__defaultView',
+  'coverage/points_life__boundaryMode_bounce__defaultView',
+  'coverage/points_life__symmetricForces_true__defaultView',
+  'coverage/points_life__useTypeColor_true__defaultView'
 ]
 
 function checkStatic(oracle, lock, corpus, stageOracle) {

@@ -96,6 +96,8 @@ def test_native_overlays_without_replay(root, renderer, temporary, corpus):
     for effect in ['fibers', 'scratches', 'strayHair']:
         source = next(item for item in corpus['cases'] if item['id'] == f'coverage/filter_{effect}')
         case = copy.deepcopy(source)
+        case['source'] = case['original'].replace('\n', '\nshaders 1\n', 1)
+        case['sourceSha256'] = hashlib.sha256(case['source'].encode()).hexdigest()
         fixture = next(item for item in oracle['cases'] if item['id'] == f'{effect}-coverage-256')
         upload = fixture['hostUpload']
         assert upload['sourceCaseId'] == case['id']
@@ -181,7 +183,7 @@ def test_dsl_prepares_native_inputs(root, renderer, temporary, corpus):
     """nm-render --dsl prepares the native overlays and the default mesh, as the corpus path does."""
     dsl_matches_corpus(root, renderer, temporary, corpus,
                        ['coverage/filter_fibers', 'coverage/filter_scratches',
-                        'coverage/filter_strayHair', 'programs/meshLoaderDefault'], 'native-inputs')
+                        'coverage/filter_strayHair', 'programs/meshLoaderDefault__defaultView'], 'native-inputs')
 
 
 def test_cli_errors_are_readable(root, renderer, temporary):
@@ -190,7 +192,7 @@ def test_cli_errors_are_readable(root, renderer, temporary):
         'search synth\nnoise(seed: 1.write(o0)\nrender(o0)\n':
             "nm-render: P002 error: Expect ')' at line 2 col 14\n",
         'search synth, filter\nnoiz(seed: 1).write(o0)\nrender(o0)\n':
-            "nm-render: S001 error: Unknown effect: 'noiz'; S005 error at line 2 col 15: "
+            "nm-render: S001 error at line 2 col 1: Unknown effect: 'noiz'; S005 error at line 2 col 15: "
             "write() requires an input - cannot be first in chain: '[Write]'\n",
     }
     program = temporary / 'invalid.dsl'
@@ -207,6 +209,55 @@ def test_cli_errors_are_readable(root, renderer, temporary):
     assert (result.returncode, result.stderr) == (
         1, 'nm-render: render size must be 1...16384 in each dimension\n'), result
     print('nm-render: parse, validator, usage and size errors print as readable text')
+
+
+def test_color_burn_admission(root, renderer, temporary, corpus):
+    """The native runner must not grant a raw comparison from a case ID alone."""
+    policy = json.loads((root / 'parity/color-burn.json').read_text())
+    pin = policy['authorityCommit']
+    path = root / 'parity/corpus.json'
+    name, rule = next(iter(policy['cases'].items()))
+    case = next(item for item in corpus['cases'] if item['id'] == name)
+    golden = {'id': name, 'sourceSha256': case['sourceSha256'], 'capture': case['capture'],
+              'backend': 'WebGPU', 'status': 'ok', 'capabilityProfile': {'maxTextureDimension2D': 8192},
+              'colorBurnAuthority': pin, 'presentedTexture': rule['surface'], 'intermediates': []}
+    for authority, message in [('0' * 40, 'expired colorBurn authority'),
+                               (pin, 'missing or invalid colorBurn raw evidence')]:
+        if json.loads((root / 'parity/reference.json').read_text())['commit'] != pin:
+            message = 'expired colorBurn authority'
+        ledger = temporary / 'burn-goldens.json'
+        ledger.write_text(json.dumps({'schemaVersion': 1, 'authority': {'commit': authority},
+            'corpusSha256': hashlib.sha256(path.read_bytes()).hexdigest(), 'expected': 1, 'cases': [golden]}))
+        output = temporary / ('burn-' + authority)
+        subprocess.run([str(renderer), '--corpus', str(path), '--goldens', str(ledger),
+                        '--out-dir', str(output), name], cwd=root, check=True)
+        row, = json.loads((output / 'candidates.json').read_text())['cases']
+        assert row['status'] == 'fail' and message in row['error'], row
+        assert not row.get('images'), row
+
+
+def test_midi_timeline(root, renderer, temporary, corpus):
+    roll = next(item for item in corpus['cases'] if item['id'] == 'upstream/synth/roll')
+    authority = roll['upstreamCase']
+    plan = {**authority['timeline'], 'midiMessages': authority['midiMessages']}
+    assert roll['capture']['timeline'] == plan
+    assert roll['capture']['frames'] == len(plan['frames']) + 1
+    quiet = copy.deepcopy(roll)
+    quiet['id'] = 'regression/roll-without-notes'
+    del quiet['capture']['timeline']['midiMessages']
+    path = temporary / 'midi-corpus.json'
+    output = temporary / 'midi-candidates'
+    path.write_text(json.dumps({'schemaVersion': 1, 'cases': [roll, quiet]}))
+    subprocess.run([str(renderer), '--corpus', str(path), '--out-dir', str(output)], cwd=root, check=True)
+    records = json.loads((output / 'candidates.json').read_text())['cases']
+    assert [entry['status'] for entry in records] == ['ok', 'ok'], records
+    pixels = []
+    for entry in records:
+        sample, = entry['images']
+        assert sample['frame'] == roll['capture']['frames']
+        with Image.open(output / sample['path']) as image:
+            pixels.append(image.convert('RGBA').tobytes())
+    assert pixels[0] != pixels[1], 'authored MIDI events did not reach the note grid'
 
 
 def main():
@@ -239,6 +290,8 @@ def main():
         test_dsl_matches_corpus_for_initial_state(root, renderer, temporary, corpus)
         test_dsl_prepares_native_inputs(root, renderer, temporary, corpus)
         test_cli_errors_are_readable(root, renderer, temporary)
+        test_midi_timeline(root, renderer, temporary, corpus)
+        test_color_burn_admission(root, renderer, temporary, corpus)
         corpus_path = temporary / 'corpus.json'
         output = temporary / 'candidates'
         corpus_path.write_text(json.dumps({'schemaVersion': 1, 'cases': [case]}))

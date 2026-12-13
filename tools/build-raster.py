@@ -175,6 +175,9 @@ def input_hashes():
              'parity/overlays/oracle.json']
     oracle = json.loads((ROOT / 'parity/overlays/oracle.json').read_text())
     lock = json.loads((ROOT / 'parity/reference.json').read_text())
+    legacy = json.loads((ROOT / 'Sources/Noisemaker/Resources/legacy_1x/editions.json').read_text())
+    if oracle.get('legacyRevision') != legacy['editions'][legacy['lineMap']['1']]['revision']:
+        raise RuntimeError('overlay oracle does not use the bundled legacy shader edition')
     if oracle['authority'] != {key: lock[key] for key in
                               ('repository', 'commit', 'sourceManifestSha256')} or \
             SPEC['chromiumTag'] not in oracle['browser']:
@@ -285,7 +288,7 @@ def build(archive_arg, verify_only):
         raise RuntimeError('existing Skia GN arguments differ from the pinned raster configuration')
     args_file.write_text(runtime_args)
     run(gn, 'gen', 'out/raster', cwd=SOURCE)
-    run('ninja', '-C', build_dir, 'skia', 'skcms')
+    run('ninja', '-j', '2', '-C', build_dir, 'skia', 'skcms')
     shim = WORK / 'NoisemakerRaster.o'
     run(compiler, '-std=c++17', '-O2', '-fvisibility=hidden', '-mmacosx-version-min=14.0',
         '-isysroot', sdk_path,

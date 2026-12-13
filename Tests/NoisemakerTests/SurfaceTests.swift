@@ -4,6 +4,37 @@ import Testing
 
 @Suite(.serialized)
 struct SurfaceTests {
+    @Test func simulationClockMatchesReference() throws {
+        let reference = ProcessInfo.processInfo.environment["NM_REFERENCE_EXPORT"].map(URL.init(fileURLWithPath:)) ??
+            URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().appendingPathComponent(".build/reference")
+        let oracle = try requireValue(JSONSerialization.jsonObject(with: Data(contentsOf: reference.appendingPathComponent("surfaces.json"))) as? [String: Any])
+        let clocks = try requireValue(oracle["clocks"] as? [[String: Any]])
+        expectEqual(clocks.count, 3)
+        for sample in clocks {
+            let duration = try requireValue(sample["duration"] as? Double)
+            let frames = try requireValue(sample["frames"] as? [[String: Any]])
+            var clock = SimulationClock()
+            for (index, item) in frames.enumerated() {
+                let time = try requireValue((item["time"] as? String).flatMap(Double.init))
+                var input = FrameState(time: time, delta: 0, frameIndex: UInt64(index))
+                input.loopDuration = duration
+                clock.editPending = try requireValue(item["edit"] as? Bool)
+                let result = clock.advance(input)
+                let expected = try requireValue(item["steps"] as? [[String: Any]])
+                expectEqual(result.draw.time, time)
+                expectEqual(result.draw.delta, try requireValue((item["deltaTime"] as? String).flatMap(Double.init)))
+                expectEqual(result.draw.frameIndex, UInt64(index))
+                expectEqual(result.steps.count, expected.count)
+                for (step, reference) in zip(result.steps, expected) {
+                    expectEqual(step.time, try requireValue((reference["time"] as? String).flatMap(Double.init)))
+                    expectEqual(step.delta, try requireValue((reference["delta"] as? String).flatMap(Double.init)))
+                    expectEqual(step.frameIndex, try requireValue(reference["frame"] as? UInt64))
+                }
+            }
+        }
+    }
+
     @Test func testSeedRepeatAndNextFrameMatchLockedUpstream() throws {
         let reference = ProcessInfo.processInfo.environment["NM_REFERENCE_EXPORT"].map(URL.init(fileURLWithPath:)) ??
             URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

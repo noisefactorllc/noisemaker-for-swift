@@ -4,6 +4,7 @@ extension BuiltinOverlay {
     /// Prepares every source CPU overlay once for this graph and render size.
     /// Hosts publish the resulting binary textures together at a frame boundary.
     public static func prepare(graph: RenderGraph, size: RenderSize) throws -> [String:OverlayPixels] {
+        guard graph.isLegacy1x else { return [:] }
         var result: [String:OverlayPixels] = [:]
         var specifications: [String:String] = [:]
         for pass in graph.passes {

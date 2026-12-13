@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
   "authority": {
-    "commit": "478f94eae7ebe34116dfc661ac52b373b884008b",
-    "sourceManifestSha256": "a335fe11b865dede6f01b5ee7a93d3436acaa94a3ff9006394079b240deb7f34"
+    "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+    "sourceManifestSha256": "1756fca31e9315091f5b0767c80817cb01a3466747125b074ebe90d6bc854b68"
   },
-  "corpusSha256": "fef29d85e5b7662ff7ff0ad0e51b2745661435be02f7409a8e2eea195926ed51",
+  "corpusSha256": "108013f5a6a1d7c7c4f58d92f2ec202ce99f12d08b844f28c1b3fff4f82bc830",
   "cases": [
     {
       "id": "coverage/filter_crt",
-      "sourceSha256": "01ec75de83775c746ff8abfbcf7586086f44dffe1d7863f6ee992502ac0d7efb",
+      "sourceSha256": "0090d0f77eb76258c894d0693dde874b684bfaa657392e840aaa575ad871d231",
       "graphPassCount": 3,
       "passes": [
         {
           "passId": "node_0_pass_0",
-          "programId": "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_10",
+          "programId": "node_0_noise__COLOR_MODE_1__LOOP_OFFSET_300__NOISE_TYPE_10",
           "selectedEntryPoint": "main",
           "isCompute": false,
-          "resolvedWgslSha256": "5c48b9c4c796d5509a5c49cb884d8ddad6081b3340d3c8c10f1486c75ae4d326",
+          "resolvedWgslSha256": "5e2a047d3a401cb2969db3a0e0939fef2e776f11ad21573f36b45f696c48b57b",
           "sourceHasBindings": true,
           "inputs": [],
           "outputs": [
@@ -240,7 +240,7 @@
     },
     {
       "id": "coverage/filter_fxaa",
-      "sourceSha256": "a5e266d507798d7309e9684b1949149a0fcf3500f95efe020a2cfa503d2b26e2",
+      "sourceSha256": "68aa8ae963e953f3567dbb0709fdf6b11a853ce206f91b0256df08c80e25273d",
       "graphPassCount": 3,
       "passes": [
         {
@@ -401,15 +401,15 @@
     },
     {
       "id": "coverage/filter_grain",
-      "sourceSha256": "c9f55d01ad5207587309e1487e12400387c9eb6bdaf67b41d27f9f8fa43cf21a",
+      "sourceSha256": "aadabe9eb72aa923576a1f0160b34bd1d70bee640b05b56aadab39beaf2b18d3",
       "graphPassCount": 3,
       "passes": [
         {
           "passId": "node_0_pass_0",
-          "programId": "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_10",
+          "programId": "node_0_noise__COLOR_MODE_1__LOOP_OFFSET_300__NOISE_TYPE_10",
           "selectedEntryPoint": "main",
           "isCompute": false,
-          "resolvedWgslSha256": "5c48b9c4c796d5509a5c49cb884d8ddad6081b3340d3c8c10f1486c75ae4d326",
+          "resolvedWgslSha256": "5e2a047d3a401cb2969db3a0e0939fef2e776f11ad21573f36b45f696c48b57b",
           "sourceHasBindings": true,
           "inputs": [],
           "outputs": [
@@ -582,15 +582,15 @@
     },
     {
       "id": "coverage/filter_historicPalette",
-      "sourceSha256": "136810216684dbddc793bfe30dd1c5a01a34526e2efedd66ab4d31b41e829b95",
+      "sourceSha256": "87a5764421e666bb88878f098690c83387bfcdfffba792fd327d3ea78a447933",
       "graphPassCount": 3,
       "passes": [
         {
           "passId": "node_0_pass_0",
-          "programId": "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_10",
+          "programId": "node_0_noise__COLOR_MODE_0__LOOP_OFFSET_300__NOISE_TYPE_10",
           "selectedEntryPoint": "main",
           "isCompute": false,
-          "resolvedWgslSha256": "5c48b9c4c796d5509a5c49cb884d8ddad6081b3340d3c8c10f1486c75ae4d326",
+          "resolvedWgslSha256": "dc6c9831b57efb760aecf9d028605e71f51717d267113e30239c744bb9bd51a3",
           "sourceHasBindings": true,
           "inputs": [],
           "outputs": [
@@ -759,15 +759,15 @@
     },
     {
       "id": "coverage/filter_osd",
-      "sourceSha256": "f2646e1c724a411e00e313b0358d37713352afd4a79c041fcd4a4e682014e36c",
+      "sourceSha256": "eb634d1d8fea26f6ccf7f35982d61e372665dd3d886666c4604f49e4398d65f5",
       "graphPassCount": 3,
       "passes": [
         {
           "passId": "node_0_pass_0",
-          "programId": "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_10",
+          "programId": "node_0_noise__COLOR_MODE_1__LOOP_OFFSET_300__NOISE_TYPE_10",
           "selectedEntryPoint": "main",
           "isCompute": false,
-          "resolvedWgslSha256": "5c48b9c4c796d5509a5c49cb884d8ddad6081b3340d3c8c10f1486c75ae4d326",
+          "resolvedWgslSha256": "5e2a047d3a401cb2969db3a0e0939fef2e776f11ad21573f36b45f696c48b57b",
           "sourceHasBindings": true,
           "inputs": [],
           "outputs": [
@@ -940,15 +940,15 @@
     },
     {
       "id": "coverage/filter_palette",
-      "sourceSha256": "e3b7d9d156533aa0d6be70a19252114317b1908ae12f06143583c042075cb3ec",
+      "sourceSha256": "a25d2b970c0725fe1b5440bd6799c1f81149b203d891e9e7554062b6c6094c51",
       "graphPassCount": 3,
       "passes": [
         {
           "passId": "node_0_pass_0",
-          "programId": "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_10",
+          "programId": "node_0_noise__COLOR_MODE_1__LOOP_OFFSET_300__NOISE_TYPE_10",
           "selectedEntryPoint": "main",
           "isCompute": false,
-          "resolvedWgslSha256": "5c48b9c4c796d5509a5c49cb884d8ddad6081b3340d3c8c10f1486c75ae4d326",
+          "resolvedWgslSha256": "5e2a047d3a401cb2969db3a0e0939fef2e776f11ad21573f36b45f696c48b57b",
           "sourceHasBindings": true,
           "inputs": [],
           "outputs": [
@@ -1117,15 +1117,15 @@
     },
     {
       "id": "coverage/filter_reindex",
-      "sourceSha256": "1ede9cd676cd900048831155efb38f18be82d4251e26c22c0585ba319ce109a2",
+      "sourceSha256": "c80aabd4163b57502fd731e449c1350a34ac3c8c2e33bcb7fd572c136e2adfaa",
       "graphPassCount": 5,
       "passes": [
         {
           "passId": "node_0_pass_0",
-          "programId": "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_10",
+          "programId": "node_0_noise__COLOR_MODE_1__LOOP_OFFSET_300__NOISE_TYPE_10",
           "selectedEntryPoint": "main",
           "isCompute": false,
-          "resolvedWgslSha256": "5c48b9c4c796d5509a5c49cb884d8ddad6081b3340d3c8c10f1486c75ae4d326",
+          "resolvedWgslSha256": "5e2a047d3a401cb2969db3a0e0939fef2e776f11ad21573f36b45f696c48b57b",
           "sourceHasBindings": true,
           "inputs": [],
           "outputs": [
@@ -1390,7 +1390,7 @@
     },
     {
       "id": "coverage/filter_smooth",
-      "sourceSha256": "7dae1ef43cb18302b460b615a8beaed113e077330601a629076487a2943d4610",
+      "sourceSha256": "2771e11c9024a724c548aff5a193250a8ad1c7eb91a8de0bd96b66d9b6401ed5",
       "graphPassCount": 4,
       "passes": [
         {
@@ -1651,15 +1651,15 @@
     },
     {
       "id": "coverage/filter_snow",
-      "sourceSha256": "79a7ec1b49bc90823b6eded86cfb4e1bac98574aa94de9ba3fd7593cd617f7a9",
+      "sourceSha256": "09d5e66f5004e893cacb691a10fb68771b6adc8dd53963fab8bca4b232b988ca",
       "graphPassCount": 3,
       "passes": [
         {
           "passId": "node_0_pass_0",
-          "programId": "node_0_noise__LOOP_OFFSET_300__NOISE_TYPE_10",
+          "programId": "node_0_noise__COLOR_MODE_1__LOOP_OFFSET_300__NOISE_TYPE_10",
           "selectedEntryPoint": "main",
           "isCompute": false,
-          "resolvedWgslSha256": "5c48b9c4c796d5509a5c49cb884d8ddad6081b3340d3c8c10f1486c75ae4d326",
+          "resolvedWgslSha256": "5e2a047d3a401cb2969db3a0e0939fef2e776f11ad21573f36b45f696c48b57b",
           "sourceHasBindings": true,
           "inputs": [],
           "outputs": [
@@ -1832,7 +1832,7 @@
     },
     {
       "id": "coverage/filter3d_palette3d",
-      "sourceSha256": "2b9ac11f6471832a5ef6715c469a54e3e5b0e2650a2b670e97cd51c800c89cd3",
+      "sourceSha256": "a65b9dd07b16a80ac5efa0ce2af18f635ab69b0bc68cf3858679509c4cc2ca4c",
       "graphPassCount": 4,
       "passes": [
         {
@@ -2015,11 +2015,10 @@
           "programId": "node_2_render3d__FILTERING_0__INVERT_false",
           "selectedEntryPoint": "main",
           "isCompute": false,
-          "resolvedWgslSha256": "61d6191e3b4c275fd633a22bf6f41f3f69c8474a64e15980c6275b63c297f593",
+          "resolvedWgslSha256": "98d655f30e9b0640e00ba149d73f98bbc1190e355db5a13b187dc48b51b5192c",
           "sourceHasBindings": true,
           "inputs": [
-            "volumeCache",
-            "analyticalGeo"
+            "volumeCache"
           ],
           "outputs": [
             "color",
@@ -2264,7 +2263,7 @@
     },
     {
       "id": "coverage/synth_cellularAutomata",
-      "sourceSha256": "564a514095cb4d5374ad707c7647e678021efcf6f007337fc893ed1ba3e8c01b",
+      "sourceSha256": "3b63c90730a793549b4d1d55bb7d4ed758d470ae698bad2d559f61ad25fbc459",
       "graphPassCount": 3,
       "passes": [
         {
@@ -2510,7 +2509,7 @@
     },
     {
       "id": "coverage/synth_mandelbrot",
-      "sourceSha256": "622662fd147e30ebd8fa49a093d9972e9155bccfa567124a5d81b8e40dbb17d8",
+      "sourceSha256": "ae00e894b81fb6ef5c54db6c16e64e0846f236d1ed2e0673ea9d9dae709bebac",
       "graphPassCount": 2,
       "passes": [
         {
@@ -2611,7 +2610,7 @@
     },
     {
       "id": "coverage/synth_newton",
-      "sourceSha256": "0969b0da627263ecb8c849e5552ee86abc840387e332f01e7a064101f2193b20",
+      "sourceSha256": "071af67c6b12d1c1e5d7cacd70e2155ea9cd6279dfc821656aae12edf109b094",
       "graphPassCount": 2,
       "passes": [
         {

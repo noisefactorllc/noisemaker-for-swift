@@ -12,6 +12,27 @@ struct SurfaceManager {
     private var surfaces: [String: Pair]
     private var frame: [String: Pair] = [:]
     private var frameActive = false
+    var clock = SimulationClock()
+    private var stepStart: [String: Pair] = [:]
+    private var drawStart: [String: Pair] = [:]
+    private var written = Set<String>()
+
+    mutating func resetSimulation() {
+        clock = SimulationClock()
+        stepStart.removeAll()
+        drawStart.removeAll()
+    }
+
+    mutating func beginPhase(surfaces names: Set<String>, step: Bool) {
+        for name in names where !Self.isStateSurface(name) && !persistentSurfaces.contains(name) {
+            if let prior = step ? stepStart[name] : drawStart[name] {
+                frame[name] = Pair(read: prior.write, write: prior.read)
+            }
+            if step { stepStart[name] = frame[name] }
+            else { drawStart[name] = frame[name] }
+        }
+    }
+
 
     init(surfaces names: [String], persistentSurfaces: Set<String> = []) throws {
         guard Set(names).count == names.count, names.allSatisfy({ !$0.isEmpty }) else {
@@ -28,7 +49,11 @@ struct SurfaceManager {
         names.flatMap { name in ["global_\(name)_read", "global_\(name)_write"] }
     }
 
-    mutating func beginFrame() { frame = surfaces; frameActive = true }
+    mutating func beginFrame() {
+        frame = surfaces
+        frameActive = true
+        written.removeAll(keepingCapacity: true)
+    }
 
     func readTarget(_ logical: String) throws -> String {
         guard logical.hasPrefix("global_") else { return logical }
@@ -60,14 +85,19 @@ struct SurfaceManager {
         for logical in outputs where logical.hasPrefix("global_") {
             let name = String(logical.dropFirst(7))
             guard let pair = frame[name] else { throw GraphDiagnostic.missing("global surface \(name)") }
+            written.insert(name)
             frame[name] = Pair(read: pair.write, write: pair.read)
             if repeated { surfaces[name] = frame[name] }
         }
     }
 
-    mutating func finishFrame() throws {
+    mutating func finishFrame(simulation: Bool = false) throws {
         guard frameActive else { throw GraphDiagnostic.invalid("surface frame has not begun") }
         frameActive = false
+        if simulation {
+            for name in written { surfaces[name] = frame[name] }
+            return
+        }
         for name in names {
             if Self.isStateSurface(name) || persistentSurfaces.contains(name), let final = frame[name] {
                 surfaces[name] = final

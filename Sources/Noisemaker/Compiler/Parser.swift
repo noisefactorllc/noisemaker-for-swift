@@ -201,7 +201,7 @@ public enum NoisemakerParser {
         let strictSubchainArguments: Bool
         var current = 0
         var searchOrder: [String]? = nil
-        var programShaders: ParserValue? = nil
+        var directives: [String: ParserValue] = [:]
 
         private var token: LexerToken { tokens[min(current, tokens.count - 1)] }
         private func look(_ distance: Int) -> LexerToken? {
@@ -282,8 +282,9 @@ public enum NoisemakerParser {
                     try parseSearchDirective()
                     continue
                 }
-                if isShadersDirectiveStart() {
-                    try parseShadersDirective(hasStatements: !plans.isEmpty || !vars.isEmpty || render != .null)
+                if token.type == "IDENT", let code = Self.headerCodes[token.lexeme],
+                   look(1)?.type != "LPAREN", look(1)?.type != "DOT" {
+                    try parseDirective(code: code, hasStatements: !plans.isEmpty || !vars.isEmpty || render != .null)
                     continue
                 }
                 if token.type == "RENDER" {
@@ -307,6 +308,9 @@ public enum NoisemakerParser {
                 throw error("P004", "Missing required 'search' directive. Every program must start with 'search <namespace>, ...' to specify namespace search order.", eof)
             }
             var fields: [(String, ParserValue)] = [("type", .string("Program")), ("plans", .array(plans)), ("render", render)]
+            for name in ["seed", "gamut", "migration", "shaders"] {
+                if let directive = directives[name] { fields.append((name, directive)) }
+            }
             if !vars.isEmpty { fields.append(("vars", .array(vars))) }
             if !trailingComments.isEmpty { fields.append(("trailingComments", .array(trailingComments.map { .string($0) }))) }
             let imports = searchOrder.map { name in
@@ -317,27 +321,47 @@ public enum NoisemakerParser {
                 ("searchOrder", .array(searchOrder.map { .string($0) }))
             ])
             fields.append(("namespace", namespace))
-            if let programShaders { fields.append(("shaders", programShaders)) }
             return .object(fields)
         }
 
-        private func isShadersDirectiveStart() -> Bool {
-            guard token.type == "IDENT" && token.lexeme == "shaders" else { return false }
-            let next = look(1)?.type
-            return next != "LPAREN" && next != "DOT"
-        }
+        private static let headerCodes = ["seed": "P011", "gamut": "P012", "migration": "P013", "shaders": "P014"]
 
-        private mutating func parseShadersDirective(hasStatements: Bool) throws {
+        private mutating func parseDirective(code: String, hasStatements: Bool) throws {
             let t = advance()
-            if programShaders != nil {
-                throw error("P014", "Only one shaders directive is allowed per program at line \(t.line) col \(t.col)", t)
+            let name = t.lexeme
+            if directives[name] != nil {
+                throw error(code, "Only one \(name) directive is allowed per program at line \(t.line) col \(t.col)", t)
             }
             if hasStatements {
-                throw error("P014", "'shaders' directive must appear before other statements at line \(t.line) col \(t.col)", t)
+                throw error(code, "'\(name)' directive must appear before other statements at line \(t.line) col \(t.col)", t)
             }
             if searchOrder == nil {
-                throw error("P014", "'shaders' directive must follow the search directive at line \(t.line) col \(t.col)", t)
+                throw error(code, "'\(name)' directive must follow the search directive at line \(t.line) col \(t.col)", t)
             }
+            let value: ParserValue
+            switch name {
+            case "shaders":
+                value = try parseShadersVersion(at: t)
+            case "gamut":
+                guard token.type == "IDENT", token.lexeme == "p3" else {
+                    throw error(code, "The gamut must be p3 at line \(token.line) col \(token.col)", token)
+                }
+                value = .string(advance().lexeme)
+            default:
+                let minimum: UInt32 = name == "seed" ? 0 : 1
+                guard token.type == "NUMBER", token.lexeme.utf8.allSatisfy({ (48...57).contains($0) }),
+                      let number = UInt32(token.lexeme), number >= minimum else {
+                    let label = name == "seed" ? name : "migration revision"
+                    throw error(code, "The \(label) must be a whole number from \(minimum) to 4294967295 at line \(token.line) col \(token.col)", token)
+                }
+                advance()
+                value = .number(Double(number))
+            }
+            directives[name] = .object([("value", value), ("loc", loc(t))])
+            while token.type == "SEMICOLON" { advance() }
+        }
+
+        private mutating func parseShadersVersion(at t: LexerToken) throws -> ParserValue {
             let first = token
             if first.type != "NUMBER" || first.line != t.line {
                 throw error("P014", "The shaders version must be a 1.x version (1, 1.0, or 1.0.353) at line \(first.line) col \(first.col)", first)
@@ -361,8 +385,7 @@ public enum NoisemakerParser {
             guard version.range(of: #"^1(?:\.(?:0|[1-9][0-9]*)){0,2}$"#, options: .regularExpression) != nil else {
                 throw error("P014", "The shaders version '\(version)' must be a 1.x version (1, 1.0, or 1.0.353) at line \(first.line) col \(first.col)", first)
             }
-            programShaders = .object([("value", .string(version)), ("loc", loc(t))])
-            while token.type == "SEMICOLON" { advance() }
+            return .string(version)
         }
 
         private mutating func parseSearchDirective() throws {
@@ -619,28 +642,21 @@ public enum NoisemakerParser {
             var args: [ParserValue] = []
             var kwargs: [(String, ParserValue)] = []
             var keyword = false
-            var positional = false
-            let allowMixed = nameToken.lexeme == "midi" || nameToken.lexeme == "audio"
             if token.type != "RPAREN" {
                 while true {
                     if token.type == "IDENT" && look(1)?.type == "COLON" {
-                        if positional && !allowMixed {
-                            throw error("P007", "Cannot mix positional and keyword arguments at line \(token.line) col \(token.col)", token)
-                        }
                         keyword = true
                         let key = advance().lexeme
                         try expect("COLON", "Expect ':'")
                         if !Self.expressionStarts.contains(token.type) {
                             throw error("P001", "Expected expression after '=' at line \(token.line) col \(token.col)", token)
                         }
-                        let value = try parseAdditive()
+                        let at = token
+                        var value = try parseAdditive()
+                        if key == "_id", value.field("loc") == nil { value = value.adding("loc", loc(at)) }
                         if let existing = kwargs.firstIndex(where: { $0.0 == key }) { kwargs[existing].1 = value }
                         else { kwargs.append((key, value)) }
                     } else {
-                        if keyword && !allowMixed {
-                            throw error("P007", "Cannot mix positional and keyword arguments at line \(token.line) col \(token.col)", token)
-                        }
-                        positional = true
                         args.append(try parseAdditive())
                     }
                     if token.type != "COMMA" { break }
@@ -650,7 +666,7 @@ public enum NoisemakerParser {
             }
             try expect("RPAREN", "Expect ')'")
             var fields: [(String, ParserValue)] = [("type", .string("Call")), ("name", .string(nameToken.lexeme)),
-                                                   ("args", .array(args))]
+                                                   ("args", .array(args)), ("loc", loc(nameToken))]
             if keyword { fields.append(("kwargs", .object(kwargs))) }
             let call = ParserValue.object(fields)
             if nameToken.lexeme == "from" { return try transformFrom(call, args, kwargs, nameToken) }
@@ -698,7 +714,7 @@ public enum NoisemakerParser {
                 let lhs = try toNumber(value)
                 let rhs = try toNumber(right)
                 value = .object([("type", .string("Number")),
-                                 ("value", .number(op == "PLUS" ? lhs + rhs : lhs - rhs))])
+                                 ("value", .number(op == "PLUS" ? lhs + rhs : lhs - rhs)), ("loc", value.field("loc") ?? .undefined)])
             }
             return value
         }
@@ -711,7 +727,7 @@ public enum NoisemakerParser {
                 let lhs = try toNumber(value)
                 let rhs = try toNumber(right)
                 value = .object([("type", .string("Number")),
-                                 ("value", .number(op == "STAR" ? lhs * rhs : lhs / rhs))])
+                                 ("value", .number(op == "STAR" ? lhs * rhs : lhs / rhs)), ("loc", value.field("loc") ?? .undefined)])
             }
             return value
         }
@@ -721,7 +737,7 @@ public enum NoisemakerParser {
             if token.type == "MINUS" {
                 advance()
                 let value = try parseUnary()
-                return .object([("type", .string("Number")), ("value", .number(-(try toNumber(value))))])
+                return .object([("type", .string("Number")), ("value", .number(-(try toNumber(value)))), ("loc", value.field("loc") ?? .undefined)])
             }
             return try parsePrimary()
         }
@@ -758,10 +774,10 @@ public enum NoisemakerParser {
                     throw ParserIncomplete("NUMBER token has an invalid numeric lexeme")
                 }
                 advance()
-                return .object([("type", .string("Number")), ("value", .number(value))])
+                return .object([("type", .string("Number")), ("value", .number(value)), ("loc", loc(found))])
             case "STRING":
                 advance()
-                return .object([("type", .string("String")), ("value", .string(found.lexeme))])
+                return .object([("type", .string("String")), ("value", .string(found.lexeme)), ("loc", loc(found))])
             case "HEX":
                 let hex = Array(found.lexeme.utf16)
                 guard [4, 7, 9].contains(hex.count), hex.first == 35,
@@ -786,7 +802,7 @@ public enum NoisemakerParser {
                 let blue = try pair(width * 2, width) / 255
                 return .object([("type", .string("Color")), ("value", .array([
                     .number(red), .number(green), .number(blue), .number(alpha)
-                ]))])
+                ])), ("loc", loc(found))])
             case "LBRACKET":
                 advance()
                 var elements: [ParserValue] = []
@@ -801,12 +817,12 @@ public enum NoisemakerParser {
                 return .object([("type", .string("ArrayLiteral")), ("elements", .array(elements)),
                                 ("loc", loc(found))], position: found.position)
             case "FUNC": advance(); return .object([("type", .string("Func")), ("src", .string(found.lexeme))])
-            case "TRUE": advance(); return .object([("type", .string("Boolean")), ("value", .bool(true))])
-            case "FALSE": advance(); return .object([("type", .string("Boolean")), ("value", .bool(false))])
+            case "TRUE": advance(); return .object([("type", .string("Boolean")), ("value", .bool(true)), ("loc", loc(found))])
+            case "FALSE": advance(); return .object([("type", .string("Boolean")), ("value", .bool(false)), ("loc", loc(found))])
             case "IDENT":
                 if found.lexeme == "Math" && look(1)?.type == "DOT" && look(2)?.lexeme == "PI" {
                     advance(); advance(); advance()
-                    return .object([("type", .string("Number")), ("value", .number(.pi))])
+                    return .object([("type", .string("Number")), ("value", .number(.pi)), ("loc", loc(found))])
                 }
                 if look(1)?.type == "LPAREN" || hasCallAfterDot(current) {
                     let chain = try parseChain(expression: true)
