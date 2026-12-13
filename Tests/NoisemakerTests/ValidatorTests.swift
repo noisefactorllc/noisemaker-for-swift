@@ -397,11 +397,17 @@ import Testing
         #expect(try arg(chained, op: "synth.noise", name: "scaleX") == .number(1))
         #expect(diagSummaries(chained).first?.message == "Argument out of range for 'scaleX' in noise() (got null, clamped to 1)")
 
-        // let-bound -0 JSON-clones to +0 (not -0)
+        // let-bound -0 on an int parameter canonicalizes to +0, while on a float parameter it keeps -0
         let letNegZeroSpeed = try validate("search synth\nlet z = -0\nnoise(speed: z).write(o0)\nrender(o0)\n")
         #expect(try arg(letNegZeroSpeed, op: "synth.noise", name: "speed") == .number(0.0))
         #expect(try arg(letNegZeroSpeed, op: "synth.noise", name: "speed") != .number(-0.0))
         #expect(diagSummaries(letNegZeroSpeed).isEmpty)
+
+        let letNegZeroFloat = try validate("search synth, filter\nlet z = -0\nnoise().adjust(rotation: z).write(o0)\nrender(o0)\n")
+        let letNegZeroFloatVal = try arg(letNegZeroFloat, op: "filter.adjust", name: "rotation")
+        #expect(letNegZeroFloatVal == .number(-0.0))
+        #expect(letNegZeroFloatVal.number?.sign == .minus)
+        #expect(diagSummaries(letNegZeroFloat).isEmpty)
 
         // Controls: let-bound non-finite on boolean (null !== 0 -> true) and color (fallback + S002)
         let letBool = try validate("search synth\nlet s = 1 / 0\nnoise(ridges: s).write(o0)\nrender(o0)\n")
@@ -412,13 +418,13 @@ import Testing
         #expect(diagSummaries(letColor).first?.code == "S002")
         #expect(diagSummaries(letColor).first?.identifier == "[Number]")
 
-        // let-bound vec2/vec3 with non-finite and -0 preserve JSON-cloned null and +0
+        // let-bound vec2/vec3 with non-finite and -0 preserve JSON-cloned null and -0
         let letVec2 = try validate("search synth\nlet v = vec2(1 / 0, -0)\nmedia(imageSize: v).write(o0)\nrender(o0)\n")
-        #expect(try arg(letVec2, op: "synth.media", name: "imageSize") == .array([.null, .number(0.0)]))
+        #expect(try arg(letVec2, op: "synth.media", name: "imageSize") == .array([.null, .number(-0.0)]))
         #expect(diagSummaries(letVec2).isEmpty)
 
         let letVec3 = try validate("search classicNoisedeck\nshaders 1\nlet v = vec3(1 / 0, -0, 3)\ncellNoise(paletteOffset: v).write(o0)\nrender(o0)\n")
-        #expect(try arg(letVec3, op: "classicNoisedeck.cellNoise", name: "paletteOffset") == .array([.null, .number(0.0), .number(3.0)]))
+        #expect(try arg(letVec3, op: "classicNoisedeck.cellNoise", name: "paletteOffset") == .array([.null, .number(-0.0), .number(3.0)]))
         #expect(diagSummaries(letVec3).isEmpty)
 
         // Direct and let-bound numeric array literals with non-finite values and -0.
@@ -431,20 +437,20 @@ import Testing
 
         let letTex = try validate("search synth, mixer\nlet a = [1 / 0, -0]\nnoise().blendMode(blendTex: a).write(o0)\nrender(o0)\n")
         let letTexVal = try arg(letTex, op: "mixer.blendMode", name: "blendTex")
-        #expect(letTexVal == .array([.null, .number(0.0)]))
-        #expect(letTexVal.elements?[1].number?.sign == .plus)
+        #expect(letTexVal == .array([.null, .number(-0.0)]))
+        #expect(letTexVal.elements?[1].number?.sign == .minus)
         #expect(diagSummaries(letTex).isEmpty)
 
         let letColorArray = try validate("search synth\nlet a = [1 / 0, 0 / 0, -1 / 0, -0]\nsolid(color: a).write(o0)\nrender(o0)\n")
         let letColorArrayVal = try arg(letColorArray, op: "synth.solid", name: "color")
-        #expect(letColorArrayVal == .array([.null, .null, .null, .number(0.0)]))
-        #expect(letColorArrayVal.elements?[3].number?.sign == .plus)
+        #expect(letColorArrayVal == .array([.null, .null, .null, .number(-0.0)]))
+        #expect(letColorArrayVal.elements?[3].number?.sign == .minus)
         #expect(diagSummaries(letColorArray).isEmpty)
 
         let letImageSize = try validate("search synth\nlet a = [1 / 0, -0]\nmedia(imageSize: a).write(o0)\nrender(o0)\n")
         let letImageSizeVal = try arg(letImageSize, op: "synth.media", name: "imageSize")
-        #expect(letImageSizeVal == .array([.null, .number(0.0)]))
-        #expect(letImageSizeVal.elements?[1].number?.sign == .plus)
+        #expect(letImageSizeVal == .array([.null, .number(-0.0)]))
+        #expect(letImageSizeVal.elements?[1].number?.sign == .minus)
         #expect(diagSummaries(letImageSize).isEmpty)
 
         // Non-Number array elements coerce to 0 with S002 while let-cloned numeric nulls keep null.

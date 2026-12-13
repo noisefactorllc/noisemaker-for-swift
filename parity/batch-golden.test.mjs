@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { colorBurnTextures, installAsyncInitTracker } from './batch-golden.mjs'
 
 test('colorBurn proof is limited to the pinned sources and expires with the authority', () => {
-  const pin = '83edbad6141c4f76184c9a22c8711ebe2365a1a3'
+  const pin = '50d8877f11a9870994274e0213eebb9b06729733'
   const policy = JSON.parse(readFileSync(new URL('./color-burn.json', import.meta.url)))
   assert.equal(colorBurnTextures({ id: 'coverage/filter_refract' }, pin), null)
   const selected = Object.entries(policy.cases).map(([id, { sourceSha256 }]) => {

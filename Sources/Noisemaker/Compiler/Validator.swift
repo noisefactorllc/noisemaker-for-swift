@@ -1315,13 +1315,12 @@ public enum NoisemakerValidator {
             return value
         }
 
-        /// Mirrors upstream validator.js `clone(node)` (`JSON.parse(JSON.stringify(node))`):
-        /// non-finite numbers become `null`, `-0` becomes `0`, `undefined` object fields are
+        /// Mirrors upstream validator.js `clone(node)` (`withNegativeZeros(node, JSON.parse(JSON.stringify(node)))`):
+        /// non-finite numbers become `null`, `-0` keeps its sign, `undefined` object fields are
         /// omitted, and `undefined` array elements become `null`.
         private func jsonClone(_ node: ParserValue) -> ParserValue {
             if let number = node.number {
                 if !number.isFinite { return .null }
-                if number == 0 && number.sign == .minus { return .number(0) }
                 return node
             }
             if let elements = node.elements {

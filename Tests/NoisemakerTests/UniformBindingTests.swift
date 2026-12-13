@@ -184,7 +184,7 @@ struct UniformBindingTests {
         expectEqual(letBytes.count, 4_400)
         let boundsSlot = try #require(letLayout?.field("zone0_bounds")?.field("slot")?.numberValue)
         let boundsOffset = Int(boundsSlot) * 16
-        let expectedBounds: [UInt8] = [Float(0), Float(0), Float(3), Float(4)].flatMap { value in
+        let expectedBounds: [UInt8] = [Float(0), Float(-0.0), Float(3), Float(4)].flatMap { value in
             withUnsafeBytes(of: value.bitPattern.littleEndian) { Array($0) }
         }
         expectEqual(Array(letBytes[boundsOffset..<(boundsOffset + 16)]), expectedBounds)
@@ -206,7 +206,7 @@ struct UniformBindingTests {
             pass: solidPass, frame: .zero, size: try RenderSize(width: 64, height: 64),
             colorUniforms: ["color"])
         expectEqual(solidBytes.count, 16)
-        let expectedSolid: [UInt8] = [Float(0), Float(0), Float(0.5)].flatMap { value in
+        let expectedSolid: [UInt8] = [Float(0), Float(-0.0), Float(0.5)].flatMap { value in
             withUnsafeBytes(of: value.bitPattern.littleEndian) { Array($0) }
         }
         expectEqual(Array(solidBytes.prefix(12)), expectedSolid)
@@ -245,7 +245,10 @@ struct UniformBindingTests {
         let structNull = try UniformPlan.structure([
             UniformField(name: "color", type: .vector(.f32, count: 4))
         ]).encode(name: "u", pass: nullPass, frame: .zero, size: size)
-        expectEqual(Array(structNull), expectedBounds)
+        let expectedStructNull: [UInt8] = [Float(0), Float(0), Float(3), Float(4)].flatMap { value in
+            withUnsafeBytes(of: value.bitPattern.littleEndian) { Array($0) }
+        }
+        expectEqual(Array(structNull), expectedStructNull)
 
         // Genuinely nonnumeric array members in packed uniforms still fail.
         let badPass = GraphPass(id: "badPacked", program: "test", raw: .object([]),

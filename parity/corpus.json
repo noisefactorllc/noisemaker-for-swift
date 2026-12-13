@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "sourceManifestSha256": "1756fca31e9315091f5b0767c80817cb01a3466747125b074ebe90d6bc854b68",
+  "sourceManifestSha256": "04e8e3d7351f2bc61edf860ac9ce40c30a1bfd59ee628243fb58b841ac50113a",
   "imports": {
     "rustCommit": "52be689b86f52a50adc32854cd97d2a0434bd78b",
     "qtCommit": "a572b7c4902918d4f68def112146f312cc689ff9",
-    "upstreamCommit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3"
+    "upstreamCommit": "50d8877f11a9870994274e0213eebb9b06729733"
   },
   "witnesses": [
     {
@@ -10332,7 +10332,7 @@
       "originalSha256": "b84289ac0f7cfbffd28be1d4e8a8fc9f189f68584043d021485f0e3e34fb9dce",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/points/heightGrid/parity-case.json",
         "sha256": "48146d211bf9daf30c705c331b4777df7a601cc0f8d5014a785840d5fb8785c4"
       },
@@ -10373,7 +10373,7 @@
       "originalSha256": "ab76d74be9734741559b09033de0032fe9637a113086b9abafd3786a178c9d94",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/meshRender/parity-case.json",
         "sha256": "db1f6363c93edbab1a0897951016166eb40aecb44584c57cb6d8f9d9d62ad18a"
       },
@@ -10414,7 +10414,7 @@
       "originalSha256": "df55f966d67cc6c74a05880a49acfb8b872500cd3fac5afb31b3620bc318e4ac",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/pointsBillboardRender/parity-case.json",
         "sha256": "bcf207d2b67b0afc716046e7f9864a7f84c2dadcb7bc832420b65ada226334df"
       },
@@ -10455,7 +10455,7 @@
       "originalSha256": "53f1a090edc1a687feb35a5bdbe7d06aa08a210fcb7f682b9ac663e0f5d3287f",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/pointsRender/parity-case.json",
         "sha256": "fcea0ba9c09998b3f32692a93fdb28cc8fe6f3a7419fd31aa47d3af804c2ddc8"
       },
@@ -10496,7 +10496,7 @@
       "originalSha256": "355ba5fbc6d9a11d6b4d0284d3c069a696c4b6c97dc521a16c895c34f1fe2b5e",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/renderLandscape3d/parity-case.json",
         "sha256": "8cf877a48ee9c404933f5707a5ac579ef1bf943d73cdb8cdaa7f900cba31f64a"
       },
@@ -10537,7 +10537,7 @@
       "originalSha256": "963be8eea4c08976be0def67dc6b3dcc0e1f7d13f19a990073c5053c2b07a63d",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth3d/heightmap3d/parity-case.json",
         "sha256": "db8e8268aa17d1d23d38a983b5e360acfa71524c41762b383e35cff2fa265645"
       },
@@ -39116,7 +39116,7 @@
       "sourceSha256": "82c30f9c9ccef6066e82379403b827de8807bc8be49bcfcb760f39eb3ecd2400",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter3d/flow3d/definition.json",
         "sha256": "9ebd112d42fe957c8408a5829803aa98412746656569a5fe9c15a83a4cf88e3e",
         "generator": "locked choice/boolean coverage"
@@ -39145,7 +39145,7 @@
       "sourceSha256": "6e9c61d0497eae6b5d742af269694186d6954ae5c92159a98875434514f35db1",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter3d/flow3d/definition.json",
         "sha256": "9ebd112d42fe957c8408a5829803aa98412746656569a5fe9c15a83a4cf88e3e",
         "generator": "locked choice/boolean coverage"
@@ -39314,7 +39314,7 @@
       "sourceSha256": "50445140702aa028dd067d43337dc7cad33a5f6bfd8865b1dee118b872b1d661",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter3d/palette3d/definition.json",
         "sha256": "fddc8881d7177c0d0148698bd3a88eb14dd27388ad5df9f36ecf0a816800c43a",
         "generator": "locked choice/boolean coverage"
@@ -39343,7 +39343,7 @@
       "sourceSha256": "17e3ca6177bebf82a5ef37bbf95ccf2a7386efd1ab3a9b2411ee00c500b96f4c",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter3d/palette3d/definition.json",
         "sha256": "fddc8881d7177c0d0148698bd3a88eb14dd27388ad5df9f36ecf0a816800c43a",
         "generator": "locked choice/boolean coverage"
@@ -39372,7 +39372,7 @@
       "sourceSha256": "6eca751b6ec06d24a3a3588cdc084224bfba1f79dfd3853c12e3af0f64fb877b",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter3d/palette3d/definition.json",
         "sha256": "fddc8881d7177c0d0148698bd3a88eb14dd27388ad5df9f36ecf0a816800c43a",
         "generator": "locked choice/boolean coverage"
@@ -54717,7 +54717,7 @@
       "sourceSha256": "458635efd817f07fcc5912bd922c233a7a5813dce3c56d5a182b45b83ef7a927",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/text/definition.json",
         "sha256": "cb26331aaa2e7d6bc158d26effa528cd2adb5fb7a47fecbd154484f3a2d22959",
         "generator": "locked choice/boolean coverage"
@@ -54746,7 +54746,7 @@
       "sourceSha256": "ea111064faa47ad096bc2377b30926382e0f6d7223c0656ff938de7477d8ab95",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/text/definition.json",
         "sha256": "cb26331aaa2e7d6bc158d26effa528cd2adb5fb7a47fecbd154484f3a2d22959",
         "generator": "locked choice/boolean coverage"
@@ -54775,7 +54775,7 @@
       "sourceSha256": "203ae617d532d15461a75d3f79807ada227f41ae1af8283a6a1b5adff9c7435d",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/text/definition.json",
         "sha256": "cb26331aaa2e7d6bc158d26effa528cd2adb5fb7a47fecbd154484f3a2d22959",
         "generator": "locked choice/boolean coverage"
@@ -54804,7 +54804,7 @@
       "sourceSha256": "b872d7b3ed792f8d79c43249e96681b74bc6fb7e870591eae036ccc9f990ff79",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/text/definition.json",
         "sha256": "cb26331aaa2e7d6bc158d26effa528cd2adb5fb7a47fecbd154484f3a2d22959",
         "generator": "locked choice/boolean coverage"
@@ -54833,7 +54833,7 @@
       "sourceSha256": "e19b0fc4233bfbcd1d478b7b5cb8c047cfcdcc183bbce4a3345cd7241dbb23e4",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/text/definition.json",
         "sha256": "cb26331aaa2e7d6bc158d26effa528cd2adb5fb7a47fecbd154484f3a2d22959",
         "generator": "locked choice/boolean coverage"
@@ -54862,7 +54862,7 @@
       "sourceSha256": "d448d0cd52229ba6a7b6806ec2b763e0eabe997694065980a4d11c93a15f6239",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/text/definition.json",
         "sha256": "cb26331aaa2e7d6bc158d26effa528cd2adb5fb7a47fecbd154484f3a2d22959",
         "generator": "locked choice/boolean coverage"
@@ -54891,7 +54891,7 @@
       "sourceSha256": "34add9ce13b4b30576ba48b7876c7779fe43745c153f15422574b058c9f4345b",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/text/definition.json",
         "sha256": "cb26331aaa2e7d6bc158d26effa528cd2adb5fb7a47fecbd154484f3a2d22959",
         "generator": "locked choice/boolean coverage"
@@ -66199,7 +66199,7 @@
       "sourceSha256": "d03937b400c94a1e24de7ad5d7ac98741f1427fc6a2ebb8261f87e4bcf33cebf",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/render3d/definition.json",
         "sha256": "06f7be11802ed5dbb0f6235812ffb1d5f981b3c9788d38fa5f99a52a5ff46d38",
         "generator": "locked choice/boolean coverage"
@@ -66228,7 +66228,7 @@
       "sourceSha256": "c60220a285589e97e099988a11aff0ffcc47391e33c4022f730cb3dfc8c13420",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/render3d/definition.json",
         "sha256": "06f7be11802ed5dbb0f6235812ffb1d5f981b3c9788d38fa5f99a52a5ff46d38",
         "generator": "locked choice/boolean coverage"
@@ -66257,7 +66257,7 @@
       "sourceSha256": "3db037da154ed129502444701463dea57a1965458f88475db442489ff097d499",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/render3d/definition.json",
         "sha256": "06f7be11802ed5dbb0f6235812ffb1d5f981b3c9788d38fa5f99a52a5ff46d38",
         "generator": "locked choice/boolean coverage"
@@ -66391,7 +66391,7 @@
       "sourceSha256": "be568a7fda1c5a2845f5db8417b2543d1d0a53150fd74d647af07a2fc6728050",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/renderCubemap3d/definition.json",
         "sha256": "b2a7ba161688a9d1aea67c041817f71072ed1a1fec6ec098fae5f3798349ba8f",
         "generator": "locked choice/boolean coverage"
@@ -66420,7 +66420,7 @@
       "sourceSha256": "55ef0940be0611cbc6fe59132146dc6ec2e1a12685b69c1117765ce873ad89b9",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/renderCubemap3d/definition.json",
         "sha256": "b2a7ba161688a9d1aea67c041817f71072ed1a1fec6ec098fae5f3798349ba8f",
         "generator": "locked choice/boolean coverage"
@@ -66449,7 +66449,7 @@
       "sourceSha256": "2bbbae03de0cf9d64f82b27d38aa4602924af3a0ad7fec0fac69aac0042ca2ad",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/renderCubemap3d/definition.json",
         "sha256": "b2a7ba161688a9d1aea67c041817f71072ed1a1fec6ec098fae5f3798349ba8f",
         "generator": "locked choice/boolean coverage"
@@ -66513,7 +66513,7 @@
       "sourceSha256": "cca2e5dbc069aecf3a7279f77bc128774ce391ee9691f36fe0e8f4e4458f9a22",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/renderCubemapSurface/definition.json",
         "sha256": "7858a5f6d120b9ca556002daaf5e846d3e328d43f13bd13b7e7b21464c8e9342",
         "generator": "locked choice/boolean coverage"
@@ -66542,7 +66542,7 @@
       "sourceSha256": "63438253810288652b14689e970bf1a970120420c5a7c7f69a791f0f547bac28",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/renderCubemapSurface/definition.json",
         "sha256": "7858a5f6d120b9ca556002daaf5e846d3e328d43f13bd13b7e7b21464c8e9342",
         "generator": "locked choice/boolean coverage"
@@ -66571,7 +66571,7 @@
       "sourceSha256": "dd013a1bbe111239c39b84fa37f4e5d430f8116b38aa66264289350128306ad1",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/renderCubemapSurface/definition.json",
         "sha256": "7858a5f6d120b9ca556002daaf5e846d3e328d43f13bd13b7e7b21464c8e9342",
         "generator": "locked choice/boolean coverage"
@@ -66849,7 +66849,7 @@
       "sourceSha256": "4ff9cd468250b28323289b635ab5db9eeef33a58214024d56c8785ea2985d09f",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/renderLit3d/definition.json",
         "sha256": "a0fb71c1920b5573cf5a95a663fca1c1d67b35e8cec24f7275aed298c7fdae03",
         "generator": "locked choice/boolean coverage"
@@ -66920,7 +66920,7 @@
       "sourceSha256": "dd0a12ccd29d9f19b2e2d19d0794cb5e9e0724beecc97616559c135e57580511",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/renderLit3d/definition.json",
         "sha256": "a0fb71c1920b5573cf5a95a663fca1c1d67b35e8cec24f7275aed298c7fdae03",
         "generator": "locked choice/boolean coverage"
@@ -66991,7 +66991,7 @@
       "sourceSha256": "a9ecac5a0dba92fbcce7fc7c5a7e8d17044481b2b8392b32b95de37d50f3d4fd",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/renderLit3d/definition.json",
         "sha256": "a0fb71c1920b5573cf5a95a663fca1c1d67b35e8cec24f7275aed298c7fdae03",
         "generator": "locked choice/boolean coverage"
@@ -76570,7 +76570,7 @@
       "sourceSha256": "8e195c5e02ed6df8a4854381ab754d9917429308535b080e171f9018a9eb41a5",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/noise/definition.json",
         "sha256": "8ea1410d82b1a551e8a3c531984d77abd81c9bcecd248e6db5cc4d26e0617507",
         "generator": "locked choice/boolean coverage"
@@ -76634,7 +76634,7 @@
       "sourceSha256": "ad95e23c36f3e15e2dcda08288101ce580d24e61d65573c158abc57d13acbce1",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/noise/definition.json",
         "sha256": "8ea1410d82b1a551e8a3c531984d77abd81c9bcecd248e6db5cc4d26e0617507",
         "generator": "locked choice/boolean coverage"
@@ -76663,7 +76663,7 @@
       "sourceSha256": "66549aac9bc0242a2b5203728709429bf2c26d57f572b61a7b83ef6c59640cb5",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/noise/definition.json",
         "sha256": "8ea1410d82b1a551e8a3c531984d77abd81c9bcecd248e6db5cc4d26e0617507",
         "generator": "locked choice/boolean coverage"
@@ -80458,8 +80458,8 @@
       "assets": [
         {
           "path": "parity/inputs/audio-v1.json",
-          "sha256": "4d060263ef9c06a3dc58710e818b27ecfb1d48cfd45c58d7ae87da07c3e25031",
-          "text": "{\n  \"schemaVersion\": 1,\n  \"authority\": {\n    \"repository\": \"https://github.com/noisefactorllc/noisemaker\",\n    \"commit\": \"83edbad6141c4f76184c9a22c8711ebe2365a1a3\",\n    \"sourceManifestSha256\": \"1756fca31e9315091f5b0767c80817cb01a3466747125b074ebe90d6bc854b68\"\n  },\n  \"sourceAPI\": \"AudioState.setWaveform/setSpectrum\",\n  \"frame\": 0,\n  \"updatePolicy\": \"static-before-frame-1\",\n  \"inputFormat\": \"analyser-uint8\",\n  \"shaderFormat\": \"array<vec4<f32>,32>\",\n  \"sampleCount\": 128,\n  \"normalization\": \"locked AudioState byte/255 rounded to float32\",\n  \"waveformBytes\": [\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203,\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203\n  ],\n  \"spectrumBytes\": [\n    224,\n    222,\n    220,\n    219,\n    217,\n    216,\n    214,\n    213,\n    211,\n    210,\n    208,\n    207,\n    205,\n    204,\n    202,\n    201,\n    199,\n    198,\n    196,\n    195,\n    193,\n    192,\n    190,\n    189,\n    187,\n    186,\n    184,\n    183,\n    181,\n    180,\n    178,\n    177,\n    175,\n    174,\n    172,\n    171,\n    169,\n    168,\n    166,\n    165,\n    163,\n    162,\n    160,\n    158,\n    157,\n    155,\n    154,\n    152,\n    151,\n    149,\n    148,\n    146,\n    145,\n    143,\n    142,\n    140,\n    139,\n    137,\n    136,\n    134,\n    133,\n    131,\n    130,\n    128,\n    127,\n    125,\n    124,\n    122,\n    121,\n    119,\n    118,\n    116,\n    115,\n    113,\n    112,\n    110,\n    109,\n    107,\n    106,\n    104,\n    103,\n    101,\n    100,\n    98,\n    97,\n    95,\n    93,\n    92,\n    90,\n    89,\n    87,\n    86,\n    84,\n    83,\n    81,\n    80,\n    78,\n    77,\n    75,\n    74,\n    72,\n    71,\n    69,\n    68,\n    66,\n    65,\n    63,\n    62,\n    60,\n    59,\n    57,\n    56,\n    54,\n    53,\n    51,\n    50,\n    48,\n    47,\n    45,\n    44,\n    42,\n    41,\n    39,\n    38,\n    36,\n    35,\n    33,\n    32\n  ],\n  \"waveformF32\": {\n    \"path\": \"audio-v1.waveform.f32le\",\n    \"sha256\": \"1c2dea75185bcd84c97759bda473676620a501adebf6a5e08ff0324a8265df12\",\n    \"bytes\": 512\n  },\n  \"spectrumF32\": {\n    \"path\": \"audio-v1.spectrum.f32le\",\n    \"sha256\": \"0220ad887002ebc284d1ef6beaa3e6a498e47c5eb752001759a67413f1ded501\",\n    \"bytes\": 512\n  }\n}\n"
+          "sha256": "c94514b21a80db819a6116ef9172f866738f38f6bb53cf58806d194f333fc9e4",
+          "text": "{\n  \"schemaVersion\": 1,\n  \"authority\": {\n    \"repository\": \"https://github.com/noisefactorllc/noisemaker\",\n    \"commit\": \"50d8877f11a9870994274e0213eebb9b06729733\",\n    \"sourceManifestSha256\": \"04e8e3d7351f2bc61edf860ac9ce40c30a1bfd59ee628243fb58b841ac50113a\"\n  },\n  \"sourceAPI\": \"AudioState.setWaveform/setSpectrum\",\n  \"frame\": 0,\n  \"updatePolicy\": \"static-before-frame-1\",\n  \"inputFormat\": \"analyser-uint8\",\n  \"shaderFormat\": \"array<vec4<f32>,32>\",\n  \"sampleCount\": 128,\n  \"normalization\": \"locked AudioState byte/255 rounded to float32\",\n  \"waveformBytes\": [\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203,\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203\n  ],\n  \"spectrumBytes\": [\n    224,\n    222,\n    220,\n    219,\n    217,\n    216,\n    214,\n    213,\n    211,\n    210,\n    208,\n    207,\n    205,\n    204,\n    202,\n    201,\n    199,\n    198,\n    196,\n    195,\n    193,\n    192,\n    190,\n    189,\n    187,\n    186,\n    184,\n    183,\n    181,\n    180,\n    178,\n    177,\n    175,\n    174,\n    172,\n    171,\n    169,\n    168,\n    166,\n    165,\n    163,\n    162,\n    160,\n    158,\n    157,\n    155,\n    154,\n    152,\n    151,\n    149,\n    148,\n    146,\n    145,\n    143,\n    142,\n    140,\n    139,\n    137,\n    136,\n    134,\n    133,\n    131,\n    130,\n    128,\n    127,\n    125,\n    124,\n    122,\n    121,\n    119,\n    118,\n    116,\n    115,\n    113,\n    112,\n    110,\n    109,\n    107,\n    106,\n    104,\n    103,\n    101,\n    100,\n    98,\n    97,\n    95,\n    93,\n    92,\n    90,\n    89,\n    87,\n    86,\n    84,\n    83,\n    81,\n    80,\n    78,\n    77,\n    75,\n    74,\n    72,\n    71,\n    69,\n    68,\n    66,\n    65,\n    63,\n    62,\n    60,\n    59,\n    57,\n    56,\n    54,\n    53,\n    51,\n    50,\n    48,\n    47,\n    45,\n    44,\n    42,\n    41,\n    39,\n    38,\n    36,\n    35,\n    33,\n    32\n  ],\n  \"waveformF32\": {\n    \"path\": \"audio-v1.waveform.f32le\",\n    \"sha256\": \"1c2dea75185bcd84c97759bda473676620a501adebf6a5e08ff0324a8265df12\",\n    \"bytes\": 512\n  },\n  \"spectrumF32\": {\n    \"path\": \"audio-v1.spectrum.f32le\",\n    \"sha256\": \"0220ad887002ebc284d1ef6beaa3e6a498e47c5eb752001759a67413f1ded501\",\n    \"bytes\": 512\n  }\n}\n"
         }
       ],
       "capture": {
@@ -80475,7 +80475,7 @@
         "orientation": "top-down RGBA8 PNG",
         "audioInput": {
           "assetPath": "parity/inputs/audio-v1.json",
-          "assetSha256": "4d060263ef9c06a3dc58710e818b27ecfb1d48cfd45c58d7ae87da07c3e25031",
+          "assetSha256": "c94514b21a80db819a6116ef9172f866738f38f6bb53cf58806d194f333fc9e4",
           "frame": 0,
           "updatePolicy": "static-before-frame-1"
         }
@@ -82290,8 +82290,8 @@
       "assets": [
         {
           "path": "parity/inputs/audio-v1.json",
-          "sha256": "4d060263ef9c06a3dc58710e818b27ecfb1d48cfd45c58d7ae87da07c3e25031",
-          "text": "{\n  \"schemaVersion\": 1,\n  \"authority\": {\n    \"repository\": \"https://github.com/noisefactorllc/noisemaker\",\n    \"commit\": \"83edbad6141c4f76184c9a22c8711ebe2365a1a3\",\n    \"sourceManifestSha256\": \"1756fca31e9315091f5b0767c80817cb01a3466747125b074ebe90d6bc854b68\"\n  },\n  \"sourceAPI\": \"AudioState.setWaveform/setSpectrum\",\n  \"frame\": 0,\n  \"updatePolicy\": \"static-before-frame-1\",\n  \"inputFormat\": \"analyser-uint8\",\n  \"shaderFormat\": \"array<vec4<f32>,32>\",\n  \"sampleCount\": 128,\n  \"normalization\": \"locked AudioState byte/255 rounded to float32\",\n  \"waveformBytes\": [\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203,\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203\n  ],\n  \"spectrumBytes\": [\n    224,\n    222,\n    220,\n    219,\n    217,\n    216,\n    214,\n    213,\n    211,\n    210,\n    208,\n    207,\n    205,\n    204,\n    202,\n    201,\n    199,\n    198,\n    196,\n    195,\n    193,\n    192,\n    190,\n    189,\n    187,\n    186,\n    184,\n    183,\n    181,\n    180,\n    178,\n    177,\n    175,\n    174,\n    172,\n    171,\n    169,\n    168,\n    166,\n    165,\n    163,\n    162,\n    160,\n    158,\n    157,\n    155,\n    154,\n    152,\n    151,\n    149,\n    148,\n    146,\n    145,\n    143,\n    142,\n    140,\n    139,\n    137,\n    136,\n    134,\n    133,\n    131,\n    130,\n    128,\n    127,\n    125,\n    124,\n    122,\n    121,\n    119,\n    118,\n    116,\n    115,\n    113,\n    112,\n    110,\n    109,\n    107,\n    106,\n    104,\n    103,\n    101,\n    100,\n    98,\n    97,\n    95,\n    93,\n    92,\n    90,\n    89,\n    87,\n    86,\n    84,\n    83,\n    81,\n    80,\n    78,\n    77,\n    75,\n    74,\n    72,\n    71,\n    69,\n    68,\n    66,\n    65,\n    63,\n    62,\n    60,\n    59,\n    57,\n    56,\n    54,\n    53,\n    51,\n    50,\n    48,\n    47,\n    45,\n    44,\n    42,\n    41,\n    39,\n    38,\n    36,\n    35,\n    33,\n    32\n  ],\n  \"waveformF32\": {\n    \"path\": \"audio-v1.waveform.f32le\",\n    \"sha256\": \"1c2dea75185bcd84c97759bda473676620a501adebf6a5e08ff0324a8265df12\",\n    \"bytes\": 512\n  },\n  \"spectrumF32\": {\n    \"path\": \"audio-v1.spectrum.f32le\",\n    \"sha256\": \"0220ad887002ebc284d1ef6beaa3e6a498e47c5eb752001759a67413f1ded501\",\n    \"bytes\": 512\n  }\n}\n"
+          "sha256": "c94514b21a80db819a6116ef9172f866738f38f6bb53cf58806d194f333fc9e4",
+          "text": "{\n  \"schemaVersion\": 1,\n  \"authority\": {\n    \"repository\": \"https://github.com/noisefactorllc/noisemaker\",\n    \"commit\": \"50d8877f11a9870994274e0213eebb9b06729733\",\n    \"sourceManifestSha256\": \"04e8e3d7351f2bc61edf860ac9ce40c30a1bfd59ee628243fb58b841ac50113a\"\n  },\n  \"sourceAPI\": \"AudioState.setWaveform/setSpectrum\",\n  \"frame\": 0,\n  \"updatePolicy\": \"static-before-frame-1\",\n  \"inputFormat\": \"analyser-uint8\",\n  \"shaderFormat\": \"array<vec4<f32>,32>\",\n  \"sampleCount\": 128,\n  \"normalization\": \"locked AudioState byte/255 rounded to float32\",\n  \"waveformBytes\": [\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203,\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203\n  ],\n  \"spectrumBytes\": [\n    224,\n    222,\n    220,\n    219,\n    217,\n    216,\n    214,\n    213,\n    211,\n    210,\n    208,\n    207,\n    205,\n    204,\n    202,\n    201,\n    199,\n    198,\n    196,\n    195,\n    193,\n    192,\n    190,\n    189,\n    187,\n    186,\n    184,\n    183,\n    181,\n    180,\n    178,\n    177,\n    175,\n    174,\n    172,\n    171,\n    169,\n    168,\n    166,\n    165,\n    163,\n    162,\n    160,\n    158,\n    157,\n    155,\n    154,\n    152,\n    151,\n    149,\n    148,\n    146,\n    145,\n    143,\n    142,\n    140,\n    139,\n    137,\n    136,\n    134,\n    133,\n    131,\n    130,\n    128,\n    127,\n    125,\n    124,\n    122,\n    121,\n    119,\n    118,\n    116,\n    115,\n    113,\n    112,\n    110,\n    109,\n    107,\n    106,\n    104,\n    103,\n    101,\n    100,\n    98,\n    97,\n    95,\n    93,\n    92,\n    90,\n    89,\n    87,\n    86,\n    84,\n    83,\n    81,\n    80,\n    78,\n    77,\n    75,\n    74,\n    72,\n    71,\n    69,\n    68,\n    66,\n    65,\n    63,\n    62,\n    60,\n    59,\n    57,\n    56,\n    54,\n    53,\n    51,\n    50,\n    48,\n    47,\n    45,\n    44,\n    42,\n    41,\n    39,\n    38,\n    36,\n    35,\n    33,\n    32\n  ],\n  \"waveformF32\": {\n    \"path\": \"audio-v1.waveform.f32le\",\n    \"sha256\": \"1c2dea75185bcd84c97759bda473676620a501adebf6a5e08ff0324a8265df12\",\n    \"bytes\": 512\n  },\n  \"spectrumF32\": {\n    \"path\": \"audio-v1.spectrum.f32le\",\n    \"sha256\": \"0220ad887002ebc284d1ef6beaa3e6a498e47c5eb752001759a67413f1ded501\",\n    \"bytes\": 512\n  }\n}\n"
         }
       ],
       "capture": {
@@ -82307,7 +82307,7 @@
         "orientation": "top-down RGBA8 PNG",
         "audioInput": {
           "assetPath": "parity/inputs/audio-v1.json",
-          "assetSha256": "4d060263ef9c06a3dc58710e818b27ecfb1d48cfd45c58d7ae87da07c3e25031",
+          "assetSha256": "c94514b21a80db819a6116ef9172f866738f38f6bb53cf58806d194f333fc9e4",
           "frame": 0,
           "updatePolicy": "static-before-frame-1"
         }
@@ -97112,8 +97112,8 @@
       "assets": [
         {
           "path": "parity/inputs/audio-v1.json",
-          "sha256": "4d060263ef9c06a3dc58710e818b27ecfb1d48cfd45c58d7ae87da07c3e25031",
-          "text": "{\n  \"schemaVersion\": 1,\n  \"authority\": {\n    \"repository\": \"https://github.com/noisefactorllc/noisemaker\",\n    \"commit\": \"83edbad6141c4f76184c9a22c8711ebe2365a1a3\",\n    \"sourceManifestSha256\": \"1756fca31e9315091f5b0767c80817cb01a3466747125b074ebe90d6bc854b68\"\n  },\n  \"sourceAPI\": \"AudioState.setWaveform/setSpectrum\",\n  \"frame\": 0,\n  \"updatePolicy\": \"static-before-frame-1\",\n  \"inputFormat\": \"analyser-uint8\",\n  \"shaderFormat\": \"array<vec4<f32>,32>\",\n  \"sampleCount\": 128,\n  \"normalization\": \"locked AudioState byte/255 rounded to float32\",\n  \"waveformBytes\": [\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203,\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203\n  ],\n  \"spectrumBytes\": [\n    224,\n    222,\n    220,\n    219,\n    217,\n    216,\n    214,\n    213,\n    211,\n    210,\n    208,\n    207,\n    205,\n    204,\n    202,\n    201,\n    199,\n    198,\n    196,\n    195,\n    193,\n    192,\n    190,\n    189,\n    187,\n    186,\n    184,\n    183,\n    181,\n    180,\n    178,\n    177,\n    175,\n    174,\n    172,\n    171,\n    169,\n    168,\n    166,\n    165,\n    163,\n    162,\n    160,\n    158,\n    157,\n    155,\n    154,\n    152,\n    151,\n    149,\n    148,\n    146,\n    145,\n    143,\n    142,\n    140,\n    139,\n    137,\n    136,\n    134,\n    133,\n    131,\n    130,\n    128,\n    127,\n    125,\n    124,\n    122,\n    121,\n    119,\n    118,\n    116,\n    115,\n    113,\n    112,\n    110,\n    109,\n    107,\n    106,\n    104,\n    103,\n    101,\n    100,\n    98,\n    97,\n    95,\n    93,\n    92,\n    90,\n    89,\n    87,\n    86,\n    84,\n    83,\n    81,\n    80,\n    78,\n    77,\n    75,\n    74,\n    72,\n    71,\n    69,\n    68,\n    66,\n    65,\n    63,\n    62,\n    60,\n    59,\n    57,\n    56,\n    54,\n    53,\n    51,\n    50,\n    48,\n    47,\n    45,\n    44,\n    42,\n    41,\n    39,\n    38,\n    36,\n    35,\n    33,\n    32\n  ],\n  \"waveformF32\": {\n    \"path\": \"audio-v1.waveform.f32le\",\n    \"sha256\": \"1c2dea75185bcd84c97759bda473676620a501adebf6a5e08ff0324a8265df12\",\n    \"bytes\": 512\n  },\n  \"spectrumF32\": {\n    \"path\": \"audio-v1.spectrum.f32le\",\n    \"sha256\": \"0220ad887002ebc284d1ef6beaa3e6a498e47c5eb752001759a67413f1ded501\",\n    \"bytes\": 512\n  }\n}\n"
+          "sha256": "c94514b21a80db819a6116ef9172f866738f38f6bb53cf58806d194f333fc9e4",
+          "text": "{\n  \"schemaVersion\": 1,\n  \"authority\": {\n    \"repository\": \"https://github.com/noisefactorllc/noisemaker\",\n    \"commit\": \"50d8877f11a9870994274e0213eebb9b06729733\",\n    \"sourceManifestSha256\": \"04e8e3d7351f2bc61edf860ac9ce40c30a1bfd59ee628243fb58b841ac50113a\"\n  },\n  \"sourceAPI\": \"AudioState.setWaveform/setSpectrum\",\n  \"frame\": 0,\n  \"updatePolicy\": \"static-before-frame-1\",\n  \"inputFormat\": \"analyser-uint8\",\n  \"shaderFormat\": \"array<vec4<f32>,32>\",\n  \"sampleCount\": 128,\n  \"normalization\": \"locked AudioState byte/255 rounded to float32\",\n  \"waveformBytes\": [\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203,\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203\n  ],\n  \"spectrumBytes\": [\n    224,\n    222,\n    220,\n    219,\n    217,\n    216,\n    214,\n    213,\n    211,\n    210,\n    208,\n    207,\n    205,\n    204,\n    202,\n    201,\n    199,\n    198,\n    196,\n    195,\n    193,\n    192,\n    190,\n    189,\n    187,\n    186,\n    184,\n    183,\n    181,\n    180,\n    178,\n    177,\n    175,\n    174,\n    172,\n    171,\n    169,\n    168,\n    166,\n    165,\n    163,\n    162,\n    160,\n    158,\n    157,\n    155,\n    154,\n    152,\n    151,\n    149,\n    148,\n    146,\n    145,\n    143,\n    142,\n    140,\n    139,\n    137,\n    136,\n    134,\n    133,\n    131,\n    130,\n    128,\n    127,\n    125,\n    124,\n    122,\n    121,\n    119,\n    118,\n    116,\n    115,\n    113,\n    112,\n    110,\n    109,\n    107,\n    106,\n    104,\n    103,\n    101,\n    100,\n    98,\n    97,\n    95,\n    93,\n    92,\n    90,\n    89,\n    87,\n    86,\n    84,\n    83,\n    81,\n    80,\n    78,\n    77,\n    75,\n    74,\n    72,\n    71,\n    69,\n    68,\n    66,\n    65,\n    63,\n    62,\n    60,\n    59,\n    57,\n    56,\n    54,\n    53,\n    51,\n    50,\n    48,\n    47,\n    45,\n    44,\n    42,\n    41,\n    39,\n    38,\n    36,\n    35,\n    33,\n    32\n  ],\n  \"waveformF32\": {\n    \"path\": \"audio-v1.waveform.f32le\",\n    \"sha256\": \"1c2dea75185bcd84c97759bda473676620a501adebf6a5e08ff0324a8265df12\",\n    \"bytes\": 512\n  },\n  \"spectrumF32\": {\n    \"path\": \"audio-v1.spectrum.f32le\",\n    \"sha256\": \"0220ad887002ebc284d1ef6beaa3e6a498e47c5eb752001759a67413f1ded501\",\n    \"bytes\": 512\n  }\n}\n"
         }
       ],
       "capture": {
@@ -97129,7 +97129,7 @@
         "orientation": "top-down RGBA8 PNG",
         "audioInput": {
           "assetPath": "parity/inputs/audio-v1.json",
-          "assetSha256": "4d060263ef9c06a3dc58710e818b27ecfb1d48cfd45c58d7ae87da07c3e25031",
+          "assetSha256": "c94514b21a80db819a6116ef9172f866738f38f6bb53cf58806d194f333fc9e4",
           "frame": 0,
           "updatePolicy": "static-before-frame-1",
           "representation": "plain-array"
@@ -97150,8 +97150,8 @@
       "assets": [
         {
           "path": "parity/inputs/audio-v1.json",
-          "sha256": "4d060263ef9c06a3dc58710e818b27ecfb1d48cfd45c58d7ae87da07c3e25031",
-          "text": "{\n  \"schemaVersion\": 1,\n  \"authority\": {\n    \"repository\": \"https://github.com/noisefactorllc/noisemaker\",\n    \"commit\": \"83edbad6141c4f76184c9a22c8711ebe2365a1a3\",\n    \"sourceManifestSha256\": \"1756fca31e9315091f5b0767c80817cb01a3466747125b074ebe90d6bc854b68\"\n  },\n  \"sourceAPI\": \"AudioState.setWaveform/setSpectrum\",\n  \"frame\": 0,\n  \"updatePolicy\": \"static-before-frame-1\",\n  \"inputFormat\": \"analyser-uint8\",\n  \"shaderFormat\": \"array<vec4<f32>,32>\",\n  \"sampleCount\": 128,\n  \"normalization\": \"locked AudioState byte/255 rounded to float32\",\n  \"waveformBytes\": [\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203,\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203\n  ],\n  \"spectrumBytes\": [\n    224,\n    222,\n    220,\n    219,\n    217,\n    216,\n    214,\n    213,\n    211,\n    210,\n    208,\n    207,\n    205,\n    204,\n    202,\n    201,\n    199,\n    198,\n    196,\n    195,\n    193,\n    192,\n    190,\n    189,\n    187,\n    186,\n    184,\n    183,\n    181,\n    180,\n    178,\n    177,\n    175,\n    174,\n    172,\n    171,\n    169,\n    168,\n    166,\n    165,\n    163,\n    162,\n    160,\n    158,\n    157,\n    155,\n    154,\n    152,\n    151,\n    149,\n    148,\n    146,\n    145,\n    143,\n    142,\n    140,\n    139,\n    137,\n    136,\n    134,\n    133,\n    131,\n    130,\n    128,\n    127,\n    125,\n    124,\n    122,\n    121,\n    119,\n    118,\n    116,\n    115,\n    113,\n    112,\n    110,\n    109,\n    107,\n    106,\n    104,\n    103,\n    101,\n    100,\n    98,\n    97,\n    95,\n    93,\n    92,\n    90,\n    89,\n    87,\n    86,\n    84,\n    83,\n    81,\n    80,\n    78,\n    77,\n    75,\n    74,\n    72,\n    71,\n    69,\n    68,\n    66,\n    65,\n    63,\n    62,\n    60,\n    59,\n    57,\n    56,\n    54,\n    53,\n    51,\n    50,\n    48,\n    47,\n    45,\n    44,\n    42,\n    41,\n    39,\n    38,\n    36,\n    35,\n    33,\n    32\n  ],\n  \"waveformF32\": {\n    \"path\": \"audio-v1.waveform.f32le\",\n    \"sha256\": \"1c2dea75185bcd84c97759bda473676620a501adebf6a5e08ff0324a8265df12\",\n    \"bytes\": 512\n  },\n  \"spectrumF32\": {\n    \"path\": \"audio-v1.spectrum.f32le\",\n    \"sha256\": \"0220ad887002ebc284d1ef6beaa3e6a498e47c5eb752001759a67413f1ded501\",\n    \"bytes\": 512\n  }\n}\n"
+          "sha256": "c94514b21a80db819a6116ef9172f866738f38f6bb53cf58806d194f333fc9e4",
+          "text": "{\n  \"schemaVersion\": 1,\n  \"authority\": {\n    \"repository\": \"https://github.com/noisefactorllc/noisemaker\",\n    \"commit\": \"50d8877f11a9870994274e0213eebb9b06729733\",\n    \"sourceManifestSha256\": \"04e8e3d7351f2bc61edf860ac9ce40c30a1bfd59ee628243fb58b841ac50113a\"\n  },\n  \"sourceAPI\": \"AudioState.setWaveform/setSpectrum\",\n  \"frame\": 0,\n  \"updatePolicy\": \"static-before-frame-1\",\n  \"inputFormat\": \"analyser-uint8\",\n  \"shaderFormat\": \"array<vec4<f32>,32>\",\n  \"sampleCount\": 128,\n  \"normalization\": \"locked AudioState byte/255 rounded to float32\",\n  \"waveformBytes\": [\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203,\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203\n  ],\n  \"spectrumBytes\": [\n    224,\n    222,\n    220,\n    219,\n    217,\n    216,\n    214,\n    213,\n    211,\n    210,\n    208,\n    207,\n    205,\n    204,\n    202,\n    201,\n    199,\n    198,\n    196,\n    195,\n    193,\n    192,\n    190,\n    189,\n    187,\n    186,\n    184,\n    183,\n    181,\n    180,\n    178,\n    177,\n    175,\n    174,\n    172,\n    171,\n    169,\n    168,\n    166,\n    165,\n    163,\n    162,\n    160,\n    158,\n    157,\n    155,\n    154,\n    152,\n    151,\n    149,\n    148,\n    146,\n    145,\n    143,\n    142,\n    140,\n    139,\n    137,\n    136,\n    134,\n    133,\n    131,\n    130,\n    128,\n    127,\n    125,\n    124,\n    122,\n    121,\n    119,\n    118,\n    116,\n    115,\n    113,\n    112,\n    110,\n    109,\n    107,\n    106,\n    104,\n    103,\n    101,\n    100,\n    98,\n    97,\n    95,\n    93,\n    92,\n    90,\n    89,\n    87,\n    86,\n    84,\n    83,\n    81,\n    80,\n    78,\n    77,\n    75,\n    74,\n    72,\n    71,\n    69,\n    68,\n    66,\n    65,\n    63,\n    62,\n    60,\n    59,\n    57,\n    56,\n    54,\n    53,\n    51,\n    50,\n    48,\n    47,\n    45,\n    44,\n    42,\n    41,\n    39,\n    38,\n    36,\n    35,\n    33,\n    32\n  ],\n  \"waveformF32\": {\n    \"path\": \"audio-v1.waveform.f32le\",\n    \"sha256\": \"1c2dea75185bcd84c97759bda473676620a501adebf6a5e08ff0324a8265df12\",\n    \"bytes\": 512\n  },\n  \"spectrumF32\": {\n    \"path\": \"audio-v1.spectrum.f32le\",\n    \"sha256\": \"0220ad887002ebc284d1ef6beaa3e6a498e47c5eb752001759a67413f1ded501\",\n    \"bytes\": 512\n  }\n}\n"
         }
       ],
       "capture": {
@@ -97167,7 +97167,7 @@
         "orientation": "top-down RGBA8 PNG",
         "audioInput": {
           "assetPath": "parity/inputs/audio-v1.json",
-          "assetSha256": "4d060263ef9c06a3dc58710e818b27ecfb1d48cfd45c58d7ae87da07c3e25031",
+          "assetSha256": "c94514b21a80db819a6116ef9172f866738f38f6bb53cf58806d194f333fc9e4",
           "frame": 0,
           "updatePolicy": "static-before-frame-1",
           "representation": "plain-array"
@@ -120606,7 +120606,7 @@
       "sourceSha256": "0311dcb5b14505b6755086523d314d4874f21682fdbcbb806ab97ce828b54f47",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/classicNoisedeck/bitEffects/parity-case.json",
         "sha256": "57c87b3900e8788cd94475a684e33237ed1463a46c3492a677252bc5ed41fc2f"
       },
@@ -120712,7 +120712,7 @@
       "sourceSha256": "17ff4fc752867ee70877a67587063ce61a3fb193ded19eefabc8bf08b87fa6c6",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/classicNoisedeck/colorLab/parity-case.json",
         "sha256": "d4f9c005bcb2824c11bd86c39fe5fb6011d21289feba1ef41e2b38e1cd361786"
       },
@@ -120756,7 +120756,7 @@
       "sourceSha256": "8c0e1d631493603c536d3d5a334125a70676744a9bd253cc941fb482b137fe94",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/classicNoisedeck/effects/parity-case.json",
         "sha256": "efe11ebeab21e67af2387a92d78fe47c80c832829492df33c561f0cd27586576"
       },
@@ -120808,7 +120808,7 @@
       "sourceSha256": "b77ce304cb3376065df31e5810e82c96449efd36be314438c441c9a2c4d963b3",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/classicNoisedeck/fractal/parity-case.json",
         "sha256": "2b96fe797ad83975fc3da23129858ca6655de36f17182dfc45e83869c206bdaf"
       },
@@ -120850,7 +120850,7 @@
       "sourceSha256": "d7a75aab5917b82588044f566de00c46eb333b1f1b6e5cac7ca9aa218966e785",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/classicNoisedeck/glitch/parity-case.json",
         "sha256": "2ffeef361dfeb117132e7904798e7bf2bb7e32bdad0c9c8dea94a2344b828cb8"
       },
@@ -120894,7 +120894,7 @@
       "sourceSha256": "61ca4246c034cc975ea61562951a4b1f1c91ad48ddaecbd091c2ef97c71decc4",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/classicNoisedeck/lensDistortion/parity-case.json",
         "sha256": "843c3fe83cb3fe86b1410c448a6297f205ca759a6df63db599432e5069183144"
       },
@@ -121074,7 +121074,7 @@
       "sourceSha256": "66b82a3f577d8e097ab3636880c650f126a99480b9436b42aecb1d78e1d2d1d1",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/classicNoisedeck/shapeMixer/parity-case.json",
         "sha256": "1fdcb232368d737769b4f1b1d95c04e97de2ba017b7634cc9ebf65fcb9942a10"
       },
@@ -121127,7 +121127,7 @@
       "sourceSha256": "8a39c99c4b8c81aec4dea937baa5c20b93f85b44941c95c41b2e78e570181187",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/classicNoisedeck/shapes3d/parity-case.json",
         "sha256": "c3597b1652ff019ea292cb521cb273bb226323427da011b9201fd1e805042dba"
       },
@@ -121244,7 +121244,7 @@
       "sourceSha256": "5098f0c8a34de523952689bf221f553b23c1591a6ae274736b1cf3526d9a37f8",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/adjust/parity-case.json",
         "sha256": "57813e1e411f6b9e44b48a656ad6379d7df32185c9503ae445bee7951b1eb5c9"
       },
@@ -121292,7 +121292,7 @@
       "sourceSha256": "bdcc6590bf96f485de9f43f8a29893cc261628580e7cb1f5f565fce099446c0f",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/bloom/parity-case.json",
         "sha256": "cb0a40fcadecdbef6474e90e13b7e5dfd746b92474836a60f69e8383c8806560"
       },
@@ -121343,7 +121343,7 @@
       "sourceSha256": "1981715263fd84ff460c12c7a250f4ff429cf4e4d8adb54494d18089e98b3578",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/blur/parity-case.json",
         "sha256": "ddd67beac3cee136cf1d31ad2e21dda58a4ec901d93ce39def897b7652cb9bbd"
       },
@@ -121394,7 +121394,7 @@
       "sourceSha256": "431675a5a132c5ce5cd7a32d4b751d306aed96dcf005320dee4a026979c26ecf",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/bulge/parity-case.json",
         "sha256": "3d1110401d3bc061810deee24dec281674707021ffa94de8e80d007709212c26"
       },
@@ -121445,7 +121445,7 @@
       "sourceSha256": "68d747a097926b95fcaaf385809ddb3521a4740bf8ebec35274d7a392eed5b74",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/celShading/parity-case.json",
         "sha256": "0a6eb1c6eecbd4a9a4adbce24613fce4f8867933cca751600e491b4773225398"
       },
@@ -121489,7 +121489,7 @@
       "sourceSha256": "1e437c1bd854bcc7e03e58eac61076919f45c8712a10e4af908af67707168be2",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/cellRefract/parity-case.json",
         "sha256": "d7c28ab52a31a6475885af93a05835131174ebf91438e8ba6e0131f9480f4af8"
       },
@@ -121540,7 +121540,7 @@
       "sourceSha256": "0f208906ddc346bcb04708151fb3a6bf83cf7f37dd0cdd374c97b7a0e1ba2d08",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/channel/parity-case.json",
         "sha256": "b5799e22a89eae45fe4d0afe6a92de02dc33c2e152151a05fe76230cb597b378"
       },
@@ -121584,7 +121584,7 @@
       "sourceSha256": "6b24a68e0da78d129275b267ddacfda12dcfab2cae51ab63a5582d1eac1d0977",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/chroma/parity-case.json",
         "sha256": "e4c70fe0f26feb8e13e5f51d94e5cf9a571369ee1a54676dab5c03a428892c01"
       },
@@ -121628,7 +121628,7 @@
       "sourceSha256": "79fbf6b974a0951a2673e01dc73dfcfc0c926a672717d68506295946db74914a",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/chromaticAberration/parity-case.json",
         "sha256": "1ac3c865e17b199af621211eb66fb112bca681a1e6db58d1b0300e6cdb28e16f"
       },
@@ -121672,7 +121672,7 @@
       "sourceSha256": "35fb39755dba3d0bfb2ce6762988a14a348defa9051c42ffcacd65ead7392c3c",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/chrome/parity-case.json",
         "sha256": "e9ef13047b624517650fb043ef90d4aaae18ff8d419c460e61c3238bcd593599"
       },
@@ -121716,7 +121716,7 @@
       "sourceSha256": "967ce92240b99fe36843b8a5df699b85945b63878e1109aea36fe8165f7a7bf4",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/clouds/parity-case.json",
         "sha256": "9a5120ec7136b997a3cd16e62c16f248d524000d68b6a9cab17591c8e0614625"
       },
@@ -121760,7 +121760,7 @@
       "sourceSha256": "6902858e6b58a9e73a4ae307efde1911c272923ed1ff1a7e1e16978f43c0b293",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/colorReplace/parity-case.json",
         "sha256": "33e4042684a8192834f276c35383d073a0d199796676c98309db56d8832a25ae"
       },
@@ -121804,7 +121804,7 @@
       "sourceSha256": "bd5cecfe63e60fd9d984692f4a9a9e62775923b013175ce3dc2a57085acaa8f8",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/convolutionFeedback/parity-case.json",
         "sha256": "586361725974f7f559d65d619569e77b9073e338d9f870ca42131a56bdfa81ec"
       },
@@ -121855,7 +121855,7 @@
       "sourceSha256": "f78c4fe5574d361ebf294238984fd5072facf5fe9ab8a69bd6b6b005419c4feb",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/corrupt/parity-case.json",
         "sha256": "4e16af2b760930f5858f712ac0ae1e5e528c031b9eef9011da4342d501c87a43"
       },
@@ -121906,7 +121906,7 @@
       "sourceSha256": "ee1ad145a3f253d8eb83aecadd8cd1783327a35e189512fb94b2177ce6ebcbb0",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/craquelure/parity-case.json",
         "sha256": "505aa35674b8786ce32b08221b4299f15c613663783c1005873da5762abb18c2"
       },
@@ -121950,7 +121950,7 @@
       "sourceSha256": "0fef426af1d88d777fceb908945d283ba599285f517680464d14ce2babc68dca",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/crt/parity-case.json",
         "sha256": "1df7464d3d6bcf772bcb3e57abc6818302d854aa194793aa7cd516bc221bc196"
       },
@@ -122001,7 +122001,7 @@
       "sourceSha256": "60faaf9295402d29c19451d1f1ffbd3807f4cd1c8680d4e23800a8907a88515b",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/degauss/parity-case.json",
         "sha256": "9696d25ddbcc1fbcde7be187fb80517a2afe19b7c0aa21797b483b16eee99e8e"
       },
@@ -122045,7 +122045,7 @@
       "sourceSha256": "9c8f574dc9eed31afd1a583eca3e75de2df1f25cb746bc532d00b0addcd17d9f",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/deriv/parity-case.json",
         "sha256": "ad2a239a5ddb58936fef8ccb7a2ebd498b70f8f5b8bfe7a9964af24bb64e5f5b"
       },
@@ -122096,7 +122096,7 @@
       "sourceSha256": "1b7f9b9d6f0875e7af7c98e431cec72ffb25c4e569150188a23578947a3fb0e5",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/directionalBlur/parity-case.json",
         "sha256": "63e303ff1f469214a4383f317e15b3d9fd8686e648de1a61f16e4105440b68cc"
       },
@@ -122140,7 +122140,7 @@
       "sourceSha256": "a9529698706cfea829fe73e4bd8bb7176aef2c18dd6489a3f999a8884926733e",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/dither/parity-case.json",
         "sha256": "397c4fd5c40eba3758135083f5e71cf90bc4260d7e299512041708043d5bece1"
       },
@@ -122191,7 +122191,7 @@
       "sourceSha256": "0a3cf81f2f17a1ae8bd9b350833473f2449c39eee681d97e4b9b68522c522290",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/edge/parity-case.json",
         "sha256": "efb202cd732f1b29c7b7988d6885abe7d31417352df6c05f12e4011c7530ca9f"
       },
@@ -122235,7 +122235,7 @@
       "sourceSha256": "8af50677d659b297c37728efdd87405a8d5d15d4c89fbff0a6006ad246c5eb47",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/emboss/parity-case.json",
         "sha256": "ee21928e2b49bed90b8285d9269470b30bfad44fb3c1dac54f6a6e7b04ffdcf6"
       },
@@ -122279,7 +122279,7 @@
       "sourceSha256": "66713032ba14ef2749cd364cf5fecabdeaab7261b6f08c4c1595005a4fc929b3",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/extrude/parity-case.json",
         "sha256": "9c9d2d4c9dc5e2a7b0604c5224e2ce3e5ce53c5980d78ae66529855691f262e3"
       },
@@ -122323,7 +122323,7 @@
       "sourceSha256": "5095cecf5c76384b56e7d52ab35cb212ec0d49a76f1d222fdd1bca863ab4c983",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/feedback/parity-case.json",
         "sha256": "0d4bde373ddfeeb5d35368cb7bb2efd7533fbc64984a6028cf4cd1a3bd5b81cf"
       },
@@ -122367,7 +122367,7 @@
       "sourceSha256": "6d50093eb5fbbab85c2c1f4718406caba422bcc3ac386b48cd2506e8324e5576",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/fibers/parity-case.json",
         "sha256": "cac4c67ec5186aed3e796121103ec17e3601863ae2e10a0398233617d8680401"
       },
@@ -122412,7 +122412,7 @@
       "sourceSha256": "4259e846d3104ea7133a3e888c5050dbeb278ba06ccc7af08e566675ea80bf0a",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/flipMirror/parity-case.json",
         "sha256": "45013f3d22ba6bc7e1b8049ecfc4da411b37e1d9be8a04a3bd5d76af359bb742"
       },
@@ -122463,7 +122463,7 @@
       "sourceSha256": "f1b76bfa0330769a84d1f523e4f00e9a6a99a56b3ae625c60c4bd2f4b055174b",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/fxaa/parity-case.json",
         "sha256": "57d8034cb8d574cf590d06886a9580c3ae9083cfccc5c5fec75c15c4e1fc9c31"
       },
@@ -122508,7 +122508,7 @@
       "sourceSha256": "d665e5fb2d4349eedc189b87e37a7ef719695ed4c47cfbaa05d05ea74ab7cffb",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/glowingEdge/parity-case.json",
         "sha256": "1f9c5b0253ed46ed773e009545602239d1c7de09c5b31d540cbc54adae3fedf8"
       },
@@ -122559,7 +122559,7 @@
       "sourceSha256": "ae1d68513c110e63636f82855950aeb53f8a264c99bf3d57540bef895ee1dec1",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/glyphMap/parity-case.json",
         "sha256": "015c8a0d829f9807ee01a52a51892a8b8ab3cdc2324e8efc239744d37a990b78"
       },
@@ -122611,7 +122611,7 @@
       "sourceSha256": "8aba7bab1eba27b1617ece1a65f4c32f4cfe68c44e1587afd8c1869c7b6f1631",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/grade/parity-case.json",
         "sha256": "79d9f49d4880f91d5a72323735f2c34b707bf5274e5472bd5acadc7162bae9fa"
       },
@@ -122659,7 +122659,7 @@
       "sourceSha256": "31acf02b6299336d4b15a2b65b0f70a87395bf6db4b114b16969ceef3ea551fa",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/grain/parity-case.json",
         "sha256": "aae3544287a1e28136587fccfda15e500c7dfbe27858a904770f5f61e5f683b0"
       },
@@ -122703,7 +122703,7 @@
       "sourceSha256": "894951f7ce4291d6f98a947727c4dd6c49f5b3e7b21d1661ff4487674eabe6bb",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/grime/parity-case.json",
         "sha256": "f091635bfd4cadcec8ba5f401f8a7f124559f39fa42fb33a4a6cbfeea47e85c9"
       },
@@ -122747,7 +122747,7 @@
       "sourceSha256": "f231198e1f74bf94d02c8161f30d85abc48e8a5ee51ede39594fed55bcf5fa30",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/halftone/parity-case.json",
         "sha256": "42614c0a2a8437c7ca75a4cd25eb572be3b340ca5079b1878010e3ae3b343ca8"
       },
@@ -122791,7 +122791,7 @@
       "sourceSha256": "f1a5bb5f7f115a8625461b6077a4d220161e7ec9f359ed2974606b6fe872a2a4",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/hatch/parity-case.json",
         "sha256": "db5d9bf192326778858899ce3fa3ef94921243ae717d8d53a3898346451f845e"
       },
@@ -122835,7 +122835,7 @@
       "sourceSha256": "0d5ff5bd05bbf266ccdc1082f774587262fe2e55eed9c459cc616c7e9404078b",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/highPass/parity-case.json",
         "sha256": "edef5aca00a2e115bc29487307a584ad8155b408e734303bf01b84bc420c1a53"
       },
@@ -122879,7 +122879,7 @@
       "sourceSha256": "c7493a8d56f10ecc5c41f3ec93783ccd5009f9aa0b9e720fd1c138d8b4a44623",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/historicPalette/parity-case.json",
         "sha256": "3ae88c4cf3e9f198a9c2b0d3ba2505d0b3516c6deb971a1a785350b829206d9f"
       },
@@ -122923,7 +122923,7 @@
       "sourceSha256": "6da8f53db174695723593a4b4b03c5f135f823490ba60264b82a3b86e82e4e6d",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/invert/parity-case.json",
         "sha256": "a804945af28efc201573a7a6945ea0d245b59de0c1e05c3df1a5c32b484d3ff6"
       },
@@ -122971,7 +122971,7 @@
       "sourceSha256": "af73b33369f5322108642def65fa1d0f4f86a109867090ce0bc7153c8a8636b3",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/kaleido/parity-case.json",
         "sha256": "6ff497fc736e4204155a740f659db2c515d29870732f65973b60bed3e55816c1"
       },
@@ -123022,7 +123022,7 @@
       "sourceSha256": "b9d09c75c37adfd743360a7fdfb81d83c578c1600eaa6b2109c463a79c1b0ed8",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/lens/parity-case.json",
         "sha256": "570f7f27a9d39734d4c6b9380ae0de6f882698d29130c099913a6b7ef8329fab"
       },
@@ -123066,7 +123066,7 @@
       "sourceSha256": "236e065dcf4326be0115bbfda36568c3b156f054cd640491ac6653ea2b496d93",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/lensFlare/parity-case.json",
         "sha256": "00e4eafb9a75225f4ae06f84f5901c67782ed037c966b8cf96212ecb300aa043"
       },
@@ -123110,7 +123110,7 @@
       "sourceSha256": "60f7f4274cf5e686c4df55d7076e4c8195b97786df6ebe1f9bdc079cb89276e3",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/lensWarp/parity-case.json",
         "sha256": "d8dffaf1c273ba5766c05f0cf36053a657e973c555d26a761fbd6169efdc2a75"
       },
@@ -123154,7 +123154,7 @@
       "sourceSha256": "f77829f6495214af511921438c7514e5adabd330652601e8b02b94903fabb583",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/lightLeak/parity-case.json",
         "sha256": "d5a74da4af187d4deb4e9e3a330e22e66aee5c4422ac4a08cab6beeb42c0695c"
       },
@@ -123198,7 +123198,7 @@
       "sourceSha256": "3419b02a56fcab41d96ab8d10b5c944c6747a819bfca93cb4ded83e76a24137c",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/lighting/parity-case.json",
         "sha256": "fe9b76be39a4719b37bd9d405b8a8088e8fc62aa2412ceff21422661837ef921"
       },
@@ -123249,7 +123249,7 @@
       "sourceSha256": "5de37ca99b7518161ae03404cbdef68e420663cfa8c2a20c0e222d854aae5359",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/lowPoly/parity-case.json",
         "sha256": "91dc062f387c307508be80ff7260ee14605468110dceee3b1478232a4ef17a21"
       },
@@ -123293,7 +123293,7 @@
       "sourceSha256": "594a9f140eb18b68194615880ab047fa59908ee3048f74f9424e8b4738d51df4",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/median/parity-case.json",
         "sha256": "e36aa8d1d949baf5443b632f91366e66788d67bbbc382230b0192b3ea5edf7bf"
       },
@@ -123337,7 +123337,7 @@
       "sourceSha256": "30b3fe60cd9c0c0a7ca738a4f8d271ec23011cb8cf199e64fc4a75cf4ab70514",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/morphology/parity-case.json",
         "sha256": "f3529ff79b8363aab380cccb3ff723cbd334640e649e16237e92cb065eae380e"
       },
@@ -123381,7 +123381,7 @@
       "sourceSha256": "6c1157a04966b2ec23e208b7940a053304f85052d9599f8f73149d7c4594a1c1",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/mosaicTiles/parity-case.json",
         "sha256": "c0698d598a8464501ea03b63ea046d3c14d28ea33ac4a23aa7b70de086bc914e"
       },
@@ -123425,7 +123425,7 @@
       "sourceSha256": "ad83fbc68d3b9f1abac4f54dbd1357233cb91e7cdcde0262de6fb39dc19bf794",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/motionBlur/parity-case.json",
         "sha256": "0ba6bd40369a003a260f35eb1d90ba4af2dce1c8e116eca9ac28a7e2468072e7"
       },
@@ -123495,7 +123495,7 @@
       "sourceSha256": "d458b815f88396f4b94a28e8d0f9f6b0ca2c4672669097ed6f2102a02199b98b",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/normalMap/parity-case.json",
         "sha256": "01b4bcd4aeb09273e6c21d9e6ad8a1792b6cbd70c179c97f92f8bc8fec6572d1"
       },
@@ -123540,7 +123540,7 @@
       "sourceSha256": "2fcaca4b9c985f4a38d8b1e05a3e26c3c6191e922adc369fe82c810af34debe0",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/normalize/parity-case.json",
         "sha256": "3b4e297ccd049c96985191b7657039dc92fff3d1a672d8ed5b97344dd6857db9"
       },
@@ -123585,7 +123585,7 @@
       "sourceSha256": "0538cc5f30375cc1125b6aeb5a3dd631de9f5f9f05ddcb10a628716cda8e5aba",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/octaveWarp/parity-case.json",
         "sha256": "f45beee336d3db80cf866f434e3c43b28dafecbfcd20ec01b81f74d5d8dd71b9"
       },
@@ -123636,7 +123636,7 @@
       "sourceSha256": "760475d3beabc9b2989f8aa51c2175b453e6f93afed3c3f10dfe04c4e4158a9c",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/oilPaint/parity-case.json",
         "sha256": "26929e12a8c888a6130a259e0229c852f5060e15a356672a531d838326dd2655"
       },
@@ -123680,7 +123680,7 @@
       "sourceSha256": "faf74c82489f47f9945f7c19519bfb5f55eabf30881768c944f720d5c6cc4fd3",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/osd/parity-case.json",
         "sha256": "07fecf681cad3cfc6efa041151cd1a27e8b1f6de6bb79e26077d503793e38085"
       },
@@ -123724,7 +123724,7 @@
       "sourceSha256": "61b461dd0bb808fe3010e392e49ca6fbe0c1050568ceac9055dcc100b12af110",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/outline/parity-case.json",
         "sha256": "12467bd04678fd8eed378dd77329d668e4e43e110da0baca0b73a2835efacf5d"
       },
@@ -123768,7 +123768,7 @@
       "sourceSha256": "2018c21cfede5e7b38ba1d2239e3710b8b44f706cd2bb0c48564e2011d453b2e",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/palette/parity-case.json",
         "sha256": "fca8de8d3d1d9b5ff9996a28f44dfd0c48b3e040caa3e2746101e451c2991fb4"
       },
@@ -123812,7 +123812,7 @@
       "sourceSha256": "8fde9e9464efcaba11ccee7d896b5c0fcb0ba1286810be6d2fe2b07ec0c0a27f",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/parallax/parity-case.json",
         "sha256": "0e2cb890db9ce75d23631f27752be92b5a1c61ce1be0344e91c4dbda0a32287b"
       },
@@ -123856,7 +123856,7 @@
       "sourceSha256": "c0f5190d889e586013901775d733c4e5f17ad97ce081c86be72d361d3ba1aa9c",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/patchwork/parity-case.json",
         "sha256": "1adf6b5d8f138cd019da660b867d91adf6de97fa0163e2d88ab5c9c2f088a611"
       },
@@ -123900,7 +123900,7 @@
       "sourceSha256": "500442ea3089b6db2a4f0772d9deaf8e7258ec8a6dc5384edddd94822fac1096",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/photocopy/parity-case.json",
         "sha256": "40bae621fe6302cbc13997351a911ff482b70d593f849ca7f724268124cba50f"
       },
@@ -123944,7 +123944,7 @@
       "sourceSha256": "dd151a35edcd49dfc6d127cebb78f40b7a656f70c2379857a9eb250adb60ffc0",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/pinch/parity-case.json",
         "sha256": "1c23b4e294f8102aa259f124e8495afe49878f71bf3d3bb3e01c9f189fb3d0bf"
       },
@@ -123995,7 +123995,7 @@
       "sourceSha256": "86c414959d2bb6797ce03d37a6e08e1a3669622434b0ce73cf7279853612197e",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/pixelSort/parity-case.json",
         "sha256": "cb965f4d909af9460af20177368548d85b2505231c39a026e7c00c1286e8e5ea"
       },
@@ -124039,7 +124039,7 @@
       "sourceSha256": "8e4f697abd097a9d54b78c3f37f93e9e3d0c65a0c7725981bea35c151b0ff8e2",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/pixels/parity-case.json",
         "sha256": "acf9881e56f66b76eccbc241a639a60e81683a0087818342eddfbf561c0ca760"
       },
@@ -124083,7 +124083,7 @@
       "sourceSha256": "5d14a2d2be1aa93634053ef7829034e5c226018d0e3530998cd21cffcd5eca1d",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/plasticWrap/parity-case.json",
         "sha256": "0c016e2137a7c2acc39109d6e4f965ae21c6f348e33b6a42beb5318f944eb283"
       },
@@ -124127,7 +124127,7 @@
       "sourceSha256": "50f3824357008fe395b940b5f10447784900848cc2d7cc570d17394fb8474092",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/polar/parity-case.json",
         "sha256": "c7d0b54aefc311238cc1a3c23bd4130af0195aa70f8a59531f45532994caf9f8"
       },
@@ -124178,7 +124178,7 @@
       "sourceSha256": "85e16d7fd7d79133f9eee7c02ebfb5a01096ebd700a5a645fdd5def58ff53c30",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/pondRipples/parity-case.json",
         "sha256": "2f57c46182b52cc4f9c63033f6315a3e4d82f1f24203e3e9b755186ad1e552c3"
       },
@@ -124222,7 +124222,7 @@
       "sourceSha256": "c5efe87c78afe699d0e646186d4baf5223cdab2019077e83d0e7fd02fcaba1d7",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/posterize/parity-case.json",
         "sha256": "1aa7497d54902b451196118344d3bcaa20caf5b89f9414099ada607b3e2ee9e7"
       },
@@ -124266,7 +124266,7 @@
       "sourceSha256": "7b5a28460dfe1fe28cde80ae79efb056ac8d7d2f15384d2423e5de32e22c1155",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/prismaticAberration/parity-case.json",
         "sha256": "a5cd71d249d16b168322727a26dd169cc22582080ae879ccbdef5bbd865bd845"
       },
@@ -124311,7 +124311,7 @@
       "sourceSha256": "f8480fd0e8fba6bbb0467a4b587f054a4c72d3c4dd06818487972b9c3dcc91fe",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/refract/parity-case.json",
         "sha256": "d63d7249992bc22062f0ebdc6c245fe4df04fab27463c67fcdd824296a51498f"
       },
@@ -124362,7 +124362,7 @@
       "sourceSha256": "1a71ec8b8404eb154f3b43aea6cebe49ab368210e07245e143e85c6acbc52903",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/reindex/parity-case.json",
         "sha256": "ce71ee30c90769d245aa08cfbe7f55e61fc0a45a0968d2806047abd40abc3f40"
       },
@@ -124406,7 +124406,7 @@
       "sourceSha256": "48aac18344359fb42236adc1330e64e210de22218dd4c579eff91f28a616bdbb",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/relief/parity-case.json",
         "sha256": "4f97c64dd341d5b5788084c86f5114273368c6f0b20fcd734c29ac3855354fd7"
       },
@@ -124450,7 +124450,7 @@
       "sourceSha256": "041c1f00dd10ef3e73907faccc2d389efcafde105a706d66931bb665a8152a22",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/repeat/parity-case.json",
         "sha256": "b6d23b612c4db88de13f632d63850f3dfa6a4f8b9c5020183314cf998d919f09"
       },
@@ -124494,7 +124494,7 @@
       "sourceSha256": "b5579662b878308ed0b79b5edb3882bc19b19be731cc7af4b8018149ef835539",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/reverb/parity-case.json",
         "sha256": "423fe31218bc0d3b083334913bdeaec29c46c475ddcc0fa7427cf6d679c7b01e"
       },
@@ -124538,7 +124538,7 @@
       "sourceSha256": "8896716f43cec54c4fda00b92ce21389c8ea158a23a4ee5d847619bd599ec584",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/ridge/parity-case.json",
         "sha256": "b6289249a050e5a02c47f0643dfeed29139442d5c282672da0d981715385cad3"
       },
@@ -124582,7 +124582,7 @@
       "sourceSha256": "0191da1cb57a311801bb9859b331f7cafa4253165acaef773ba3665f31d8140d",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/rotate/parity-case.json",
         "sha256": "cc3bc8a164b42eff5e8811ff03f11acddcb0902c2fd800bc801f1d1720273abb"
       },
@@ -124626,7 +124626,7 @@
       "sourceSha256": "792d26d5280d6919bfe0925e0666948446e18a408ece59a7d495774a02961c1a",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/scale/parity-case.json",
         "sha256": "f4c889299e006a051056f6d9a817beb7bde78fca69f5eda9a5d38eb8c8759084"
       },
@@ -124677,7 +124677,7 @@
       "sourceSha256": "bd5125b6891310b7ed3a1ac5ed4523a68c67951c8c6bd910e74f965d46d365de",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/scanlineError/parity-case.json",
         "sha256": "d18e65962ec3c01f6b14fe953173824dbd79ddc362e94e58b54279458401f308"
       },
@@ -124722,7 +124722,7 @@
       "sourceSha256": "61241a57229b4b632521d69ad8ea65f3b14d230c3c7fb554e81b122bbb4b38db",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/scatter/parity-case.json",
         "sha256": "903c52d3ca6a76c592e0989140a7fe3162d17070a344b21363b026f58d3e063a"
       },
@@ -124766,7 +124766,7 @@
       "sourceSha256": "b9f9b72b4ade909404849b92d7eb012ee995b82b4f33dd80a8fc91de0e1ffeb7",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/scratches/parity-case.json",
         "sha256": "e0b5f9c2de7c741055d427be4ddf32cebba11ab3d68812b0203a2147221182e3"
       },
@@ -124811,7 +124811,7 @@
       "sourceSha256": "4f894130f84ae53fdc9b62d7133ab0db46bd61c694734d976b02e45536453542",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/scroll/parity-case.json",
         "sha256": "69de85fc34486da1585d4ba40e69510b5f3693aaec88829313e1b2fe919c14a3"
       },
@@ -124855,7 +124855,7 @@
       "sourceSha256": "3bb57f87c6ae5d3a762c00135a7869b8edb20c0a500dc32ce8fc3ab61f89e8d3",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/seamless/parity-case.json",
         "sha256": "57a44098ae41c6fc0e664bb5086a3d22c225cb46c7b5f806b59fc08358b3bbd0"
       },
@@ -124899,7 +124899,7 @@
       "sourceSha256": "97a359cb57f5adc5374df8e890e4ed1b2adfad0183be59b0f280818b59941cef",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/sharpen/parity-case.json",
         "sha256": "2169475bce662de2e3931eeae4edfc05ddbd478a4ee40062a32a79d1fa41c9a2"
       },
@@ -124951,7 +124951,7 @@
       "sourceSha256": "096d7867684cffb5f1316450ddc681e2d49383923c2bfe3efb4a92d878706688",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/simpleAberration/parity-case.json",
         "sha256": "90497399eaca3ce2fd64df08c22ca537b0bb10e967fe9824df004b21ed7dc09a"
       },
@@ -125002,7 +125002,7 @@
       "sourceSha256": "3db93a78c832d0eed1225115ab12f0c3b850a067e8cae7e4901c2bab602ae219",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/sine/parity-case.json",
         "sha256": "21c1490f43c65e690d6fee54c8f2de041767824f085fabffee7c200a46512b9c"
       },
@@ -125046,7 +125046,7 @@
       "sourceSha256": "06028bcf1adf5306e0fff948fbfeedff41a5e44d0976867065bdb0b594f32741",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/skew/parity-case.json",
         "sha256": "cdd97e0ad5fba6cc0adf29fbc3bf136c01dd18a6cccc72b6e1d40fe55ac9a188"
       },
@@ -125097,7 +125097,7 @@
       "sourceSha256": "0342fb5c6a10029fb5b7928b7b714f0dc04bfb4721624344ebd20878fd610431",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/smooth/parity-case.json",
         "sha256": "3837f207c70aff74ad581a534aa1fc3ca3ec25b453bf736ea3bbdb93eecb949c"
       },
@@ -125142,7 +125142,7 @@
       "sourceSha256": "df107b36c4d88dccb0af15cba9cdfcda60f3bed5ae47782c2192dc9c470f4bb5",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/smoothstep/parity-case.json",
         "sha256": "900e71ab1daca023eb18c3ebedafa093f9de67f1275faaad7f63bcfbf6631195"
       },
@@ -125186,7 +125186,7 @@
       "sourceSha256": "853b5b8811df49c62431d53f913e394df6989be68124d62d7c535d90313cd9c6",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/snow/parity-case.json",
         "sha256": "9b655900330071c8d769a081bb68ba919179cb918ba39ff68f183535926b8d9c"
       },
@@ -125230,7 +125230,7 @@
       "sourceSha256": "f13310414d10c9bc9b598a7175900a0a98e763913640660e6490db184b2b4662",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/sobel/parity-case.json",
         "sha256": "5a8453d41a1664d2e486ae0c94a474bde0993a1242bb3a5d203a377eade5a674"
       },
@@ -125281,7 +125281,7 @@
       "sourceSha256": "48345dc59783da13ee6d5bf70b4153115ebd027d03231dff21b317e172ee8ca9",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/spatter/parity-case.json",
         "sha256": "207950b406e4a9323a92374d40549880d5e8a07673f81e5e250f780b143c7dd0"
       },
@@ -125325,7 +125325,7 @@
       "sourceSha256": "006811391d5f46cfcc1c09ae49774c547c832769cd6ad62a333a07a54c7f6664",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/spinBlur/parity-case.json",
         "sha256": "4201e77a2968be84b85cfa4784c4e83f76f9dbb49c00726470044c39375c8f05"
       },
@@ -125369,7 +125369,7 @@
       "sourceSha256": "836863912df9e5080cf4da33aa52ecefbfbc5f0da4353e207d411e5a8cbe4afe",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/spiral/parity-case.json",
         "sha256": "700421656177ce3a14b7788ce01fd06ad96651c752c0ef2a461ea00dd94809bd"
       },
@@ -125420,7 +125420,7 @@
       "sourceSha256": "6e04778f75f4591a39291328c98ec38b945389b8e140aa0279552951dbb800d9",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/spookyTicker/parity-case.json",
         "sha256": "1c0060235adeea6f218b649b6ba4dd1e5ab917ec0a4ebc61c00ea55929d3aaa4"
       },
@@ -125472,7 +125472,7 @@
       "sourceSha256": "551d4420fd1f666519fdf0b9755d73df78e48ee8db439edfea222133fd6dd3e0",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/stamp/parity-case.json",
         "sha256": "9f8d242f3c694ae366c80476101be8612c5c41a1f00d44cf304d90998ac7a646"
       },
@@ -125516,7 +125516,7 @@
       "sourceSha256": "745163c5bfd89f022ab3e0a50271c3f7c62843ea9710772ac9e41eb2c719fae7",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/step/parity-case.json",
         "sha256": "5b6de334aae8d9e8781997f7eb3d40a98c74ee43f8bf881c468959b168aa6525"
       },
@@ -125560,7 +125560,7 @@
       "sourceSha256": "b9d4f3acbbc15d05936ed7889344bb2dc08ec0dc3c29baa74b072c4a7261a5a6",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/stipple/parity-case.json",
         "sha256": "fb2bf9ef545b500cdc878e5034aedda162657735e3be046382e636d3cdc51aa8"
       },
@@ -125604,7 +125604,7 @@
       "sourceSha256": "cd19fe3a3193c47e55ed0849ce14d8f7409e1dba8478bf17fc0751b6b2305769",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/strayHair/parity-case.json",
         "sha256": "fb7be28ea982662b2b35d6c4d7c68407092ed8cc34d8c57bc89a2a29cd94446e"
       },
@@ -125649,7 +125649,7 @@
       "sourceSha256": "8c730302a598ae7a2e05f01a6afe89f27096b6a557947c1a2336ef9b6f2d85ad",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/strokes/parity-case.json",
         "sha256": "8b8b3af9e9c2b29bda7a0d65e69170778adf8ef5f3c4bf2ed76c8533979b31fc"
       },
@@ -125693,7 +125693,7 @@
       "sourceSha256": "ad39d1d9bc663effc18fc849ef1c5ac4e775e9c9df4d9eb2fd2efdbd2a62a4f1",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/temporalAberration/parity-case.json",
         "sha256": "af06d029ebccd1a9fdb640a559a6b510ef4abcfd3418b290e907a1eb51746504"
       },
@@ -125769,7 +125769,7 @@
       "sourceSha256": "b727c9480972d9de73861abe77b6ececc7b6e43b38207992e256c8b1b7d3f4de",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/tetraColorArray/parity-case.json",
         "sha256": "48a396d4c821841602389d9d5a7590cab818fcf8c6c922242d2717c2e9d41285"
       },
@@ -125813,7 +125813,7 @@
       "sourceSha256": "d020ecd3ecff2350f15136d3fced02480ed76686c460c6216605f13f9e286870",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/tetraCosine/parity-case.json",
         "sha256": "6c3be57f2e5181d1ee03ede722919104ab75336d4854adee2e1dc2af6cb60bdc"
       },
@@ -125857,7 +125857,7 @@
       "sourceSha256": "3653425d522a91044300d412ffa4900f4b2b0a5c7a76e7d4456af5aaba91bf61",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/text/parity-case.json",
         "sha256": "67678b1bb532e3102bb4e169957a83dc577c140404edf16f8815a269041cd158"
       },
@@ -125975,7 +125975,7 @@
       "sourceSha256": "6c7dc9aede8989554314941bc36e3ef93b43d7c0be3c783bbe94dd36385d91f0",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/texture/parity-case.json",
         "sha256": "c32c88a4cebb63252f88a0d97fd3ea84210df198f6a1bf662aa87223ed2e0867"
       },
@@ -126019,7 +126019,7 @@
       "sourceSha256": "64b6ee28de8510d34faafca8300f72a2c301ec6dbb762156cff15b5e7df0894c",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/threshold/parity-case.json",
         "sha256": "4acaf65ed6b241eecbd6bd33441f0524c70ce06d0af583065842d73d4f993b08"
       },
@@ -126063,7 +126063,7 @@
       "sourceSha256": "5713aef183fb4eb705f7f1b4cda657ca78b1fb39ca74112340cb6f2a30a19b4b",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/tile/parity-case.json",
         "sha256": "46560a1fbd544adbf7a6a95935ae15f830ae606e4691668084e5a38af2cafe5c"
       },
@@ -126114,7 +126114,7 @@
       "sourceSha256": "18b2a790a885bb98a509063335d8108e6b2556a3e8f7dbc085b36e8bc27e2e26",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/tint/parity-case.json",
         "sha256": "f27baf2af6cafb5c3b44b07656ba1412fae5b9899c808c68c8b3a59339d549e3"
       },
@@ -126162,7 +126162,7 @@
       "sourceSha256": "973c7f73a7114a9f1b6d6171da705f9e906239f81bd801298eac515773e8a87a",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/translate/parity-case.json",
         "sha256": "0726e3f7dc09a5bdb9e239f3cbeaf5e5e05f25e5a80f95fc5a11c916cb60a472"
       },
@@ -126206,7 +126206,7 @@
       "sourceSha256": "08ca60406a800ab587641276d5b2e438c5e70e60e94fa60da72691b598ce9279",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/tunnel/parity-case.json",
         "sha256": "2767a8f80037ec5bbcf6e686bea336f9bba0fe22fd3401cbdc7ad085b4b69c13"
       },
@@ -126257,7 +126257,7 @@
       "sourceSha256": "02615cd5cd89f8a3a0b2c4d7347146cf2c41a4cb9c05c923760a3ea00dc87534",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/unsharpMask/parity-case.json",
         "sha256": "fa3fbe680ccbda956c9a76ac76ee40fa6f12c0774328bba75cae33986c6d7359"
       },
@@ -126302,7 +126302,7 @@
       "sourceSha256": "19ffd8f9fe1b2f369945189d8f4423bd6f8adf5c6abfe49d1f2256ff385f460e",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/vaseline/parity-case.json",
         "sha256": "117008f1a934ce25496b72aa3c48a05f6dbf3135d97bdbbc818676e3bbad6825"
       },
@@ -126353,7 +126353,7 @@
       "sourceSha256": "2ba4e23f923d3bc96e9939906df0d6bb29e31582cd1f7a9408b0bf3db1e85c9c",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/vignette/parity-case.json",
         "sha256": "1ac85017ec4a5ee667c98a68facb38abd5a9d2bffe72f82c7a6161fabb2d9f27"
       },
@@ -126404,7 +126404,7 @@
       "sourceSha256": "c856a6b46423d3c0a52d4c2553c4d40e328a1fc2618077c8c9b8ac9ae7d8c2e2",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/warp/parity-case.json",
         "sha256": "a7868e9a2048ffba37f23e44a6f11b30fa7efddd326ed4a0ef8079f204ed7909"
       },
@@ -126455,7 +126455,7 @@
       "sourceSha256": "be86ceebcc984b2e243366a157d681c47671688a97a270582bc54b64e3c6e704",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/watercolor/parity-case.json",
         "sha256": "f9a65087277df88104fba48defe7934d6a7e718b2d4416d7bb5c6777f29a6f41"
       },
@@ -126499,7 +126499,7 @@
       "sourceSha256": "a64fa5fc3cde7024cc7f735cc197d7d0aa02d17cbef9512b4adfd3ef5db86b74",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/waves/parity-case.json",
         "sha256": "db0b2f381b6b09639a5f89f9c7b0491a96d2ccbb5a71e6c0d6c6c7364591c8ab"
       },
@@ -126550,7 +126550,7 @@
       "sourceSha256": "b974d1d693713c7cfa4f5c79bb7ce5ee836c2f6edbd7cc3bbff8907e6958a24c",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/wind/parity-case.json",
         "sha256": "56d2acfbe6756386c1aa9cafb81ea40a9cb93a6cbe1c4479bb1c64b4e8bf29a7"
       },
@@ -126594,7 +126594,7 @@
       "sourceSha256": "1bbe6336218e44dda2a239636fa1faf05001bc358ee0a5ac29c363ec45a10ac2",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/wobble/parity-case.json",
         "sha256": "8fb64201b4b1787e5a02a9c4ee33acac2f6ea9738ec8c6c88d7caf3b4e8ab686"
       },
@@ -126638,7 +126638,7 @@
       "sourceSha256": "ccf4ed537182af2b5d12a46e10846ce5bb25bd712d374b960a9a520ac5615d01",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/wormhole/parity-case.json",
         "sha256": "577035c03a70f7707413e35efd9e9a4fbdc9c186c15abc834d40310b25829a41"
       },
@@ -126682,7 +126682,7 @@
       "sourceSha256": "96c91b944ec159073e2c2af84645645f27da694ac0cb9b7a3a56fc0d109f9d4f",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter/zoomBlur/parity-case.json",
         "sha256": "c56969e0a80302feef0393c50740d2a07d8458ed82efd33e4892dc88e6419145"
       },
@@ -126733,7 +126733,7 @@
       "sourceSha256": "d1af9dea96c9da4941cf358624b925cedee4e87c98b653787d8324cfa592b711",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter3d/flow3d/parity-case.json",
         "sha256": "541597da089bab453c67d89e8198f056ad2f0551aa24b67f87b03e1e1f2ea828"
       },
@@ -126779,7 +126779,7 @@
       "sourceSha256": "0fb6871eb6864f72ea28a20ce87f145e780e7f690d7d18bfb29a22bddcc52fdc",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/filter3d/palette3d/parity-case.json",
         "sha256": "1e6326fb72e2e1ce57b4b12510cda1909a808c975ba96d24b28abd76aec35689"
       },
@@ -126825,7 +126825,7 @@
       "sourceSha256": "59802c1917797757a420f3856c4810665549fe0280b677c714b588652d9c4588",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/alphaMask/parity-case.json",
         "sha256": "8ea459ef85a28a4075e3829161175a269738cb10ae68a2b269f28ebf13917076"
       },
@@ -126871,7 +126871,7 @@
       "sourceSha256": "5f58ab4ad5d794e2f6806756798a87d53e247cb141a32f8565199274dc064174",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/applyMode/parity-case.json",
         "sha256": "a623b7b2f16ee5bb88af9ace17383a6ffbadbf37cf6caf95981d2f276e281933"
       },
@@ -126917,7 +126917,7 @@
       "sourceSha256": "ff1a6672ea8cb282fe8867359b1a7023f4de7f31078dfda4251f3ba704fb6e8c",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/blendMode/parity-case.json",
         "sha256": "828dd1bb22f80f03c73e1994e3c78e88a7455050341a41613d92df0ad558ae20"
       },
@@ -126963,7 +126963,7 @@
       "sourceSha256": "e3f29cf44d4aa5e1ed54e60d4122de92c47e7338a8e8643b1885c02ebc596e0f",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/cellSplit/parity-case.json",
         "sha256": "ba4848367567de1f6f409b7b06f4ead34d92ad4d9fbe606a2fdcbae8ee6c5bc2"
       },
@@ -127009,7 +127009,7 @@
       "sourceSha256": "81308b69769524c5b4ab1cf5a7d421f32fe38ea0749e2731fff13ebb79d50f67",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/centerMask/parity-case.json",
         "sha256": "263075f1ed961d1b7c8cb5affb4504c7933befbc01faeee6052ba06cf52cc594"
       },
@@ -127060,7 +127060,7 @@
       "sourceSha256": "8e38722951961c1149f5603356eeed898b1415d5330624b9af90827965c7f3d0",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/channelCombine/parity-case.json",
         "sha256": "2de3b04a0c026acde68cca911a1f70bae1537cbd44a7af99666e74aa3c33370e"
       },
@@ -127106,7 +127106,7 @@
       "sourceSha256": "5206d71206663d86e4c14ab81c6a8ef05c65ed63f64ce7db95b9899f0a47300a",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/coalesce/parity-case.json",
         "sha256": "470d1f7dc480a1f6ba5bc6be78cd0ddbf655acd27b12aa5a408e1d422a6a24d7"
       },
@@ -127151,7 +127151,7 @@
       "sourceSha256": "cff49e343e29fed486aa126a710f599888d57f044c967903d0928aee7b6ff1b8",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/composite/parity-case.json",
         "sha256": "bc91fee78fdd2d23029059b258131727c32401cc85291245e92a9d3e51192b35"
       },
@@ -127197,7 +127197,7 @@
       "sourceSha256": "fa0a57ec252c4a2b2623a2f9890fb917bbc87db31d876dade22c677cb8e0cc9b",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/distortion/parity-case.json",
         "sha256": "039bd5efb49c8da38c8477d6c4f18f35318ec405f40e6659913b9dfad906f271"
       },
@@ -127241,7 +127241,7 @@
       "sourceSha256": "a5a6bb2d7745f77ac5f585eb12186cf4cf71f0249fae28571a0e408aa879eeaf",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/focusBlur/parity-case.json",
         "sha256": "451dff27a322958d0d68f2161e017105b0fc4fd2d4d56923760f2a5592a1cdb0"
       },
@@ -127294,7 +127294,7 @@
       "sourceSha256": "6f4f66d41c8288fb005fc778b3876ec780208f58016bdc948aac5c1396ceed2f",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/mashup/parity-case.json",
         "sha256": "aaddbd87a32290c82a0c7c48dbf11152d9c27d4fe0120c9f253a2d277677a62b"
       },
@@ -127340,7 +127340,7 @@
       "sourceSha256": "e76bdd80b84280ff66238394ea226287bf88515dd17c8176f7955c3ae7f10e88",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/patternMix/parity-case.json",
         "sha256": "3ede33dda9292d2509d78b130f744cb95f24ce06092e178b39b7adac41decaa3"
       },
@@ -127391,7 +127391,7 @@
       "sourceSha256": "269aa265f02ac4b6645a32dc39d7a660734e0e92cc3d02f93c8c6032a752ffc8",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/shadow/parity-case.json",
         "sha256": "e75a0b83f1dbe068177cc5b77fea405df824df887bb284d29a7dd742f5313217"
       },
@@ -127442,7 +127442,7 @@
       "sourceSha256": "61c7e08a9e42f3e48257a81a2f3fc2673836fa9c34b77b4e6622b68362dc9d19",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/shapeMask/parity-case.json",
         "sha256": "9194f5937da9d03126bea5d3ce35198d3fef32113f6074a71ff8848ff0ca029a"
       },
@@ -127494,7 +127494,7 @@
       "sourceSha256": "9b5235860e6075679ef11ab7b02daa18f99efb8cebafa99af4a13d6308be733e",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/split/parity-case.json",
         "sha256": "9ba82dfc28874fda5a3944907066c06be6c296e4e66e4c075a2c206b75aa5406"
       },
@@ -127538,7 +127538,7 @@
       "sourceSha256": "c27092638c098c26331e4bd112e672486a6c6719f7642508d03e1b18936dc0d3",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/thresholdMix/parity-case.json",
         "sha256": "b7a0ece0d9ec3f350fc8eae7743fcee0e3c39d92083342338f53c98802d42efc"
       },
@@ -127584,7 +127584,7 @@
       "sourceSha256": "140890bb55ed539a8a3e9d658814d3cfc52492c503d148fed768c483c3f59a5b",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/mixer/uvRemap/parity-case.json",
         "sha256": "f38e295da9ac25bdd7c166ddf1391acad1627cf561b8f4749919505e16310a05"
       },
@@ -127630,7 +127630,7 @@
       "sourceSha256": "b75c0168d19c5a575811cb392f80c7ac08dd614f74e6000dea4e87c60d575305",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/points/attractor/parity-case.json",
         "sha256": "cb6555a4d0bad9aa31576a140d76137175a94ce0c4ec8b48800481bbe8d72cdf"
       },
@@ -127749,7 +127749,7 @@
       "sourceSha256": "65de002914e3a1e28ace1e5ebb086758822b616b1e084d51014569835948315f",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/points/buddhabrot/parity-case.json",
         "sha256": "ae8e124b86fee60fb8b0e74b8d2787eda05e9c846d0bf555f9fcf8ab3068c3ac"
       },
@@ -127868,7 +127868,7 @@
       "sourceSha256": "a64e1ca03d5d12b7eea239b1c29bb65e4d5f37d5e736541fe6b667c8e4386361",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/points/dla/parity-case.json",
         "sha256": "d5567fa77850058cad2ac802109aa6d14a7c51ee473a5e5706599613f6da8890"
       },
@@ -127987,7 +127987,7 @@
       "sourceSha256": "585f05f145aeb257c49b4c3e5ac7267a785c5b32b6d417158e44b4d0fbe28e9c",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/points/flock/parity-case.json",
         "sha256": "d886889efdb3e55d67907f723e8ee2846e7c2a8e039388ecdca7f3164813e074"
       },
@@ -128106,7 +128106,7 @@
       "sourceSha256": "f716c446a45a4cd046715972b7e8bbd5c0f3bed89fffde69c7f642e0396cae18",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/points/flow/parity-case.json",
         "sha256": "1c60c0ac2b3eeb6dc6ce134de23b0eec28df99e37e947a24d6959956012b003b"
       },
@@ -128225,7 +128225,7 @@
       "sourceSha256": "51064a3702c96294760d2b1c7b4fe720c677f08cd4c775086613bf0d5782e739",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/points/heightGrid/parity-case.json",
         "sha256": "48146d211bf9daf30c705c331b4777df7a601cc0f8d5014a785840d5fb8785c4"
       },
@@ -128353,7 +128353,7 @@
       "sourceSha256": "d0824f602e36ba17426c0463f52ba97cc6d04bbb9a3632e18f05aff6ad0ec3a7",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/points/hydraulic/parity-case.json",
         "sha256": "6b048fd5b353ee7988330cef5cbd71b04e9678deb0ffdc4ea53dd7fbfdd403f8"
       },
@@ -128472,7 +128472,7 @@
       "sourceSha256": "85c176f291cf1b30e0d6aee615c28cca461686bf3fd070ddd503d5c32e35a07e",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/points/lenia/parity-case.json",
         "sha256": "d5226ec35c0af9acb1436700983b698b774eb88c8f27c6c7b5439e39c4336143"
       },
@@ -128591,7 +128591,7 @@
       "sourceSha256": "46425c1a0a622e43e29ab9cbb4f69fcf0a3e0d6b7b1f9103b0acc412087bb132",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/points/life/parity-case.json",
         "sha256": "72a3dac8e5d6b086791edd66a0f9f067d3bd9446811c2b19539014db18983057"
       },
@@ -128710,7 +128710,7 @@
       "sourceSha256": "aec09f6c3ab4be1453029c34ec5e3864ca9917fcc0f896bb5c2acb0853b8ac5a",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/points/physarum/parity-case.json",
         "sha256": "c50d74886a70cdbdebc4b40f945cfc918056ba9fee0a61a08169c834ab2bc6e7"
       },
@@ -128829,7 +128829,7 @@
       "sourceSha256": "2ec5ebf0271df90455a9ce392e894391754f55272cc6743b1ffba909166a3607",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/points/physical/parity-case.json",
         "sha256": "f8619924ac1e34b0f6330b8220aed8a18439f5f7b0480bfc754314eb70f11551"
       },
@@ -128948,7 +128948,7 @@
       "sourceSha256": "1412012f39e9f3da3d7adfd8349f7989437bdb9534e83afbcc57ab9116e83773",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/loopBegin/parity-case.json",
         "sha256": "e78e6fda0b3ed2cef53e6c13bc349c9f406249a3424ae8c6f0515271e8838db7"
       },
@@ -128996,7 +128996,7 @@
       "sourceSha256": "8824b9178c1929d67d807ff9dd28825c8b69b606997d893a2fb380429bb871d5",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/loopEnd/parity-case.json",
         "sha256": "2583be6cbbdd53b9a208af7b41c84840ed144ebf1abd7901c35425a3af44c686"
       },
@@ -129044,7 +129044,7 @@
       "sourceSha256": "7784ef93ee71fcdc35e78ac42dbe0914bc714f68062c4674850959fd0660d1bb",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/meshLoader/parity-case.json",
         "sha256": "c23dfda6f5b83fd0aa70d2d7d27f8b2ff582bde294a099323f87240a2e2ba2ec"
       },
@@ -129093,7 +129093,7 @@
       "sourceSha256": "d252015eed32de16e760eef27fe8af7de2d34037cf8865a2794767f1cab97fa3",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/meshRender/parity-case.json",
         "sha256": "db1f6363c93edbab1a0897951016166eb40aecb44584c57cb6d8f9d9d62ad18a"
       },
@@ -129213,7 +129213,7 @@
       "sourceSha256": "91263ad6c2e4c7f532e1dfb37fe27efdc5102ae1875097733acc9ec554247398",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/pointsBillboardRender/parity-case.json",
         "sha256": "bcf207d2b67b0afc716046e7f9864a7f84c2dadcb7bc832420b65ada226334df"
       },
@@ -129350,7 +129350,7 @@
       "sourceSha256": "0e98894b8a568a31139bb9734b278de0d46c715f67d45389958e23a5ab28e4ea",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/pointsEmit/parity-case.json",
         "sha256": "ef0356bbbf2083c57a361be75ac710ea350d43655850045794374032913edc7f"
       },
@@ -129465,7 +129465,7 @@
       "sourceSha256": "301448be603595c8a16e3d3b717c603bbd2655e47f6214c8a3639c59148b4fa7",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/pointsRender/parity-case.json",
         "sha256": "fcea0ba9c09998b3f32692a93fdb28cc8fe6f3a7419fd31aa47d3af804c2ddc8"
       },
@@ -129593,7 +129593,7 @@
       "sourceSha256": "87dd5aa8426e2415ebf9de662dfcdb2d445a5d824289acaff2b07e28e8defe40",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/render3d/parity-case.json",
         "sha256": "688c95b493ea4cd3ba035ce18d9a1fc8b4ddea22b989f203bef99ea3dbd87fa2"
       },
@@ -129637,7 +129637,7 @@
       "sourceSha256": "cefa02f9c10ba8b95bc566a1b996b952741eb9369ef6e5789e7e6d8633cf5fd4",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/renderCubemap3d/parity-case.json",
         "sha256": "767c4fbdb3ba0b326014028606d264790972f11e43e7f03afbf1197efbadab00"
       },
@@ -129681,7 +129681,7 @@
       "sourceSha256": "b4cfc552a203aeb8e3eb200d273316fd5f90f223e2a82d88807c34a349f8b0de",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/renderCubemapSurface/parity-case.json",
         "sha256": "244e8bfe9de7e538efd1d0a8a2bbae62ac8ed929fb27f3f59e67815fce06ce71"
       },
@@ -129725,7 +129725,7 @@
       "sourceSha256": "dab627e5bdb479cbf088c726d8a544fc40a3cac32de37ff77e177315e6ba1ea8",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/renderLandscape3d/parity-case.json",
         "sha256": "8cf877a48ee9c404933f5707a5ac579ef1bf943d73cdb8cdaa7f900cba31f64a"
       },
@@ -129844,7 +129844,7 @@
       "sourceSha256": "bbb10adcc5349c7b29ab3fc4a435df5b862d9802606cd398c86104bf19b2cef7",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/render/renderLit3d/parity-case.json",
         "sha256": "5d178659a5d786d796d0aa652e9b3113154979770a8cbaa95fac3074965fb8b0"
       },
@@ -129947,7 +129947,7 @@
       "sourceSha256": "9f746637a1678a9343367ec55deb52acbc767c1758b638eb4ac875d37b0f3d51",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/bitwise/parity-case.json",
         "sha256": "60d73e33f4fc02a7ac8ff91cec503927c84c4cd334d5023d614b01f7aec1d552"
       },
@@ -129989,7 +129989,7 @@
       "sourceSha256": "098ca949df039e9ecf86ebf9b4ab5008020acb495567693d2cc39f317f0cf4b7",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/cell/parity-case.json",
         "sha256": "7b5bc1ad15435eec9868037e92b81d9368c66be78eaa7bc7ddb8dca1c2c4be75"
       },
@@ -130031,7 +130031,7 @@
       "sourceSha256": "c4b94a8f64b9cc5acf582b4853168b0d6b336a2b5eb71346788ec7bc4419b3f0",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/cellularAutomata/parity-case.json",
         "sha256": "65454de2a000db1192f214fad6f08a9c7d2c5930302b7dfdb250209c1f2b0db3"
       },
@@ -130080,7 +130080,7 @@
       "sourceSha256": "d3445f6942b4c9d3f4535f368217cf5ffa1d6bd7b554329b0b9022895273de13",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/curl/parity-case.json",
         "sha256": "e88cd708ba601a0b836f340ab8228f6b2c32136d21fc727d55083b6d86e9bf2c"
       },
@@ -130122,7 +130122,7 @@
       "sourceSha256": "a120a871997cc727475a26f6af5d06ad1b44c8987496e80eb71f7efc9887865e",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/gabor/parity-case.json",
         "sha256": "146440ed3e1fe21ac3346ab90858c3d404b48150f735a738a0f53d569f2d9d71"
       },
@@ -130164,7 +130164,7 @@
       "sourceSha256": "abcacb6326fbac5e5b0ff9ddc4b2d60496d354bc0d3dfe186e7ecde8939e2b38",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/gradient/parity-case.json",
         "sha256": "4d9c517992dcb4bb659e923d34c13e5465f4ea938bd62b1b88ed7e20516d9e6d"
       },
@@ -130206,7 +130206,7 @@
       "sourceSha256": "d91e5bfe9e5eff4954773a3f4a37b24c727b49e4bad25c0eb8751a3831a838ca",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/julia/parity-case.json",
         "sha256": "a3e9c9c24e126c8bc1e50e13bce89f88be91c8b9d131d4a260443880cd339d9d"
       },
@@ -130249,7 +130249,7 @@
       "sourceSha256": "8221e36bebd3de5c8ca8af4d09726753bc7b04c0d3944fe971e3ddbbb989bb25",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/mandala/parity-case.json",
         "sha256": "3e08737a5db7eda4e60d6ed5ff898cc486120762dd26e4079956d5613b32c838"
       },
@@ -130291,7 +130291,7 @@
       "sourceSha256": "60ed9b78b10a13f2346ba451f911b91db739115e04634f2859b3da017b9b1361",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/mandelbrot/parity-case.json",
         "sha256": "b163ff7ee4d844459f60863211d759a8112b313498ea9f98a1bffccef052f38c"
       },
@@ -130341,7 +130341,7 @@
       "sourceSha256": "cb7ca5bf215061fe60d837dc046fde14ff9e00ca7381c6b62cc3962edca96985",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/media/parity-case.json",
         "sha256": "4b4e14135dd31aa5336d4de312714206c7f4b6c596ccd1c0c7112a00b2596e74"
       },
@@ -130457,7 +130457,7 @@
       "sourceSha256": "5a04a4f595e316a01ad4eef24b98a5d724ebe562b36c46cf668fdab561a492c5",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/mnca/parity-case.json",
         "sha256": "c5a4b46c5d5d5f6555527e74cf10b5391fa5ea95e3a524f55a782697cb34ac9c"
       },
@@ -130506,7 +130506,7 @@
       "sourceSha256": "fd3ccb074cc86e0a73eeb00efa38b7c2f478f36ae6472853c6991a514c929970",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/modPattern/parity-case.json",
         "sha256": "adeed8ac5c805e1839eaa22f7fb4ba30a772142e81d3a9bdad4c2a40feef8eeb"
       },
@@ -130555,7 +130555,7 @@
       "sourceSha256": "12f04ec974fb92f709e59092535b403d1f90147b18fe4be60af4ca8f5f7b8286",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/navierStokes/parity-case.json",
         "sha256": "3c4d315db962f8c0b2373cce250cc747ae032f74faf15061172cac41d453db2c"
       },
@@ -130606,7 +130606,7 @@
       "sourceSha256": "ecc0dc70478aef8f8ceb65410d1cd061512c26b7eafa98dab34de1f3f0de4d98",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/newton/parity-case.json",
         "sha256": "f3f3c3813140277015f982dfcdde32efdddb3714f582b7f514aaa8f33f137816"
       },
@@ -130649,7 +130649,7 @@
       "sourceSha256": "b92e19b124f81ae62b2f707c9b4576d45c918c2d8b7387e2620461ec0e1156fe",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/noise/parity-case.json",
         "sha256": "89ef1fca5c7430f18247cf0d4ffff29c917cd1eb43087c5cd0217593b87006ba"
       },
@@ -130691,7 +130691,7 @@
       "sourceSha256": "d26b2912b56f5dbbc745567a27caf6d0c79f6a24e3f453a4dff4503ab5d50a4e",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/osc2d/parity-case.json",
         "sha256": "95be0b1aef36d71148b179ab86d616d3ba71518eb20a33b7561a406b906b0ea3"
       },
@@ -130733,7 +130733,7 @@
       "sourceSha256": "d8b6e7bc7d92dfe750ceaf849d4b12cf9aa2a9c6ce9efe1df93f28e567e26dfb",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/pattern/parity-case.json",
         "sha256": "641c40e770f0b306f73f7df589f4964af8831a67d569b289121c25c80fe919ee"
       },
@@ -130782,7 +130782,7 @@
       "sourceSha256": "f41c833c6284cd577bf4c7f5b6bab0e4886a8db0394c882f40b2ac97336590f9",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/perlin/parity-case.json",
         "sha256": "1610fa357de2b42169a390d50e4500349931f2acf380b0d2fa9083bfc7d9bf4a"
       },
@@ -130824,7 +130824,7 @@
       "sourceSha256": "0ab5e9a75ecdd1e21dbc07fa87b2b8e4eeb78cabd45ed9e70e4fa35f3ddf39ef",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/polygon/parity-case.json",
         "sha256": "89397e4d115db67b9720f159be7faf3ba038a74d086edc6bb917b82f903b4f95"
       },
@@ -130873,7 +130873,7 @@
       "sourceSha256": "73c391d4b48e8ad4740dfd9cb5f970124cc5dc46d98c680cdd97838feee2b072",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/reactionDiffusion/parity-case.json",
         "sha256": "398114688a067af4866240aeadd132d60f2bb4fd2081f57bd67d048be01743ea"
       },
@@ -130924,7 +130924,7 @@
       "sourceSha256": "530c80f962edf708f7bbf39ca7aff7e65cc18b31d0e248413b50b2589c53566f",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/remap/parity-case.json",
         "sha256": "ec96e3b43e3a4d3842557b1cf206142bedd4be74f463031c5466034181055618"
       },
@@ -130968,7 +130968,7 @@
       "sourceSha256": "8803c922a64f00e087f969beeff7de1d1f38d8b6d3fce7e6a80c2c657d3e387f",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/roll/parity-case.json",
         "sha256": "f8e19338c6facbea2388221e2063a6dd084f8512ceb9c94fc2d1c43c6e6c066d"
       },
@@ -131097,7 +131097,7 @@
       "sourceSha256": "8e2dfd159d507f05d26c03578e1acc5534a4a5656fb58d05aaaab00c3005807e",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/sacredGeometry/parity-case.json",
         "sha256": "1ba33c512a0c4a451f89cc4e933166e3cec7c9cb10ba1b16d7f715b0f792c733"
       },
@@ -131139,15 +131139,15 @@
       "sourceSha256": "d890cb18718221e51b0861efa4cbfec5b8b8100639487a76e90b5d31dfbbb636",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/scope/parity-case.json",
         "sha256": "3888dc19d448f3a5da99841ac2f16d9d87572728d03a97d067b5ee5e8e3bf9b5"
       },
       "assets": [
         {
           "path": "parity/inputs/audio-v1.json",
-          "sha256": "4d060263ef9c06a3dc58710e818b27ecfb1d48cfd45c58d7ae87da07c3e25031",
-          "text": "{\n  \"schemaVersion\": 1,\n  \"authority\": {\n    \"repository\": \"https://github.com/noisefactorllc/noisemaker\",\n    \"commit\": \"83edbad6141c4f76184c9a22c8711ebe2365a1a3\",\n    \"sourceManifestSha256\": \"1756fca31e9315091f5b0767c80817cb01a3466747125b074ebe90d6bc854b68\"\n  },\n  \"sourceAPI\": \"AudioState.setWaveform/setSpectrum\",\n  \"frame\": 0,\n  \"updatePolicy\": \"static-before-frame-1\",\n  \"inputFormat\": \"analyser-uint8\",\n  \"shaderFormat\": \"array<vec4<f32>,32>\",\n  \"sampleCount\": 128,\n  \"normalization\": \"locked AudioState byte/255 rounded to float32\",\n  \"waveformBytes\": [\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203,\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203\n  ],\n  \"spectrumBytes\": [\n    224,\n    222,\n    220,\n    219,\n    217,\n    216,\n    214,\n    213,\n    211,\n    210,\n    208,\n    207,\n    205,\n    204,\n    202,\n    201,\n    199,\n    198,\n    196,\n    195,\n    193,\n    192,\n    190,\n    189,\n    187,\n    186,\n    184,\n    183,\n    181,\n    180,\n    178,\n    177,\n    175,\n    174,\n    172,\n    171,\n    169,\n    168,\n    166,\n    165,\n    163,\n    162,\n    160,\n    158,\n    157,\n    155,\n    154,\n    152,\n    151,\n    149,\n    148,\n    146,\n    145,\n    143,\n    142,\n    140,\n    139,\n    137,\n    136,\n    134,\n    133,\n    131,\n    130,\n    128,\n    127,\n    125,\n    124,\n    122,\n    121,\n    119,\n    118,\n    116,\n    115,\n    113,\n    112,\n    110,\n    109,\n    107,\n    106,\n    104,\n    103,\n    101,\n    100,\n    98,\n    97,\n    95,\n    93,\n    92,\n    90,\n    89,\n    87,\n    86,\n    84,\n    83,\n    81,\n    80,\n    78,\n    77,\n    75,\n    74,\n    72,\n    71,\n    69,\n    68,\n    66,\n    65,\n    63,\n    62,\n    60,\n    59,\n    57,\n    56,\n    54,\n    53,\n    51,\n    50,\n    48,\n    47,\n    45,\n    44,\n    42,\n    41,\n    39,\n    38,\n    36,\n    35,\n    33,\n    32\n  ],\n  \"waveformF32\": {\n    \"path\": \"audio-v1.waveform.f32le\",\n    \"sha256\": \"1c2dea75185bcd84c97759bda473676620a501adebf6a5e08ff0324a8265df12\",\n    \"bytes\": 512\n  },\n  \"spectrumF32\": {\n    \"path\": \"audio-v1.spectrum.f32le\",\n    \"sha256\": \"0220ad887002ebc284d1ef6beaa3e6a498e47c5eb752001759a67413f1ded501\",\n    \"bytes\": 512\n  }\n}\n"
+          "sha256": "c94514b21a80db819a6116ef9172f866738f38f6bb53cf58806d194f333fc9e4",
+          "text": "{\n  \"schemaVersion\": 1,\n  \"authority\": {\n    \"repository\": \"https://github.com/noisefactorllc/noisemaker\",\n    \"commit\": \"50d8877f11a9870994274e0213eebb9b06729733\",\n    \"sourceManifestSha256\": \"04e8e3d7351f2bc61edf860ac9ce40c30a1bfd59ee628243fb58b841ac50113a\"\n  },\n  \"sourceAPI\": \"AudioState.setWaveform/setSpectrum\",\n  \"frame\": 0,\n  \"updatePolicy\": \"static-before-frame-1\",\n  \"inputFormat\": \"analyser-uint8\",\n  \"shaderFormat\": \"array<vec4<f32>,32>\",\n  \"sampleCount\": 128,\n  \"normalization\": \"locked AudioState byte/255 rounded to float32\",\n  \"waveformBytes\": [\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203,\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203\n  ],\n  \"spectrumBytes\": [\n    224,\n    222,\n    220,\n    219,\n    217,\n    216,\n    214,\n    213,\n    211,\n    210,\n    208,\n    207,\n    205,\n    204,\n    202,\n    201,\n    199,\n    198,\n    196,\n    195,\n    193,\n    192,\n    190,\n    189,\n    187,\n    186,\n    184,\n    183,\n    181,\n    180,\n    178,\n    177,\n    175,\n    174,\n    172,\n    171,\n    169,\n    168,\n    166,\n    165,\n    163,\n    162,\n    160,\n    158,\n    157,\n    155,\n    154,\n    152,\n    151,\n    149,\n    148,\n    146,\n    145,\n    143,\n    142,\n    140,\n    139,\n    137,\n    136,\n    134,\n    133,\n    131,\n    130,\n    128,\n    127,\n    125,\n    124,\n    122,\n    121,\n    119,\n    118,\n    116,\n    115,\n    113,\n    112,\n    110,\n    109,\n    107,\n    106,\n    104,\n    103,\n    101,\n    100,\n    98,\n    97,\n    95,\n    93,\n    92,\n    90,\n    89,\n    87,\n    86,\n    84,\n    83,\n    81,\n    80,\n    78,\n    77,\n    75,\n    74,\n    72,\n    71,\n    69,\n    68,\n    66,\n    65,\n    63,\n    62,\n    60,\n    59,\n    57,\n    56,\n    54,\n    53,\n    51,\n    50,\n    48,\n    47,\n    45,\n    44,\n    42,\n    41,\n    39,\n    38,\n    36,\n    35,\n    33,\n    32\n  ],\n  \"waveformF32\": {\n    \"path\": \"audio-v1.waveform.f32le\",\n    \"sha256\": \"1c2dea75185bcd84c97759bda473676620a501adebf6a5e08ff0324a8265df12\",\n    \"bytes\": 512\n  },\n  \"spectrumF32\": {\n    \"path\": \"audio-v1.spectrum.f32le\",\n    \"sha256\": \"0220ad887002ebc284d1ef6beaa3e6a498e47c5eb752001759a67413f1ded501\",\n    \"bytes\": 512\n  }\n}\n"
         }
       ],
       "capture": {
@@ -131163,7 +131163,7 @@
         "orientation": "top-down RGBA8 PNG",
         "audioInput": {
           "assetPath": "parity/inputs/audio-v1.json",
-          "assetSha256": "4d060263ef9c06a3dc58710e818b27ecfb1d48cfd45c58d7ae87da07c3e25031",
+          "assetSha256": "c94514b21a80db819a6116ef9172f866738f38f6bb53cf58806d194f333fc9e4",
           "frame": 0,
           "updatePolicy": "static-before-frame-1"
         }
@@ -131193,7 +131193,7 @@
       "sourceSha256": "5d3bb7b2e229a71c0cf87873efd57edfea304e90eacbbbbfb8fb9559930db1f9",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/shape/parity-case.json",
         "sha256": "b313615b63b4ad67e5145fdb16aa92edbf7690430ccc825cf6c9eef2d1e1456a"
       },
@@ -131242,7 +131242,7 @@
       "sourceSha256": "e5baaa6a7eec51f9276ead82b6a8d33cb99feeb8bb158e811fc62b154ac46b3c",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/solid/parity-case.json",
         "sha256": "e18434ebb2e5b596b68e79de7b65d180d6eb0d45c26ea37e336cba6709efe9ee"
       },
@@ -131286,15 +131286,15 @@
       "sourceSha256": "e4a20132b477a02900294e14992151889448add00b00be4dc845f87722a35b47",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/spectrum/parity-case.json",
         "sha256": "917aaada7d2c77b12eec9dabda5854769551445191f51fcb5144ed9e35b62255"
       },
       "assets": [
         {
           "path": "parity/inputs/audio-v1.json",
-          "sha256": "4d060263ef9c06a3dc58710e818b27ecfb1d48cfd45c58d7ae87da07c3e25031",
-          "text": "{\n  \"schemaVersion\": 1,\n  \"authority\": {\n    \"repository\": \"https://github.com/noisefactorllc/noisemaker\",\n    \"commit\": \"83edbad6141c4f76184c9a22c8711ebe2365a1a3\",\n    \"sourceManifestSha256\": \"1756fca31e9315091f5b0767c80817cb01a3466747125b074ebe90d6bc854b68\"\n  },\n  \"sourceAPI\": \"AudioState.setWaveform/setSpectrum\",\n  \"frame\": 0,\n  \"updatePolicy\": \"static-before-frame-1\",\n  \"inputFormat\": \"analyser-uint8\",\n  \"shaderFormat\": \"array<vec4<f32>,32>\",\n  \"sampleCount\": 128,\n  \"normalization\": \"locked AudioState byte/255 rounded to float32\",\n  \"waveformBytes\": [\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203,\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203\n  ],\n  \"spectrumBytes\": [\n    224,\n    222,\n    220,\n    219,\n    217,\n    216,\n    214,\n    213,\n    211,\n    210,\n    208,\n    207,\n    205,\n    204,\n    202,\n    201,\n    199,\n    198,\n    196,\n    195,\n    193,\n    192,\n    190,\n    189,\n    187,\n    186,\n    184,\n    183,\n    181,\n    180,\n    178,\n    177,\n    175,\n    174,\n    172,\n    171,\n    169,\n    168,\n    166,\n    165,\n    163,\n    162,\n    160,\n    158,\n    157,\n    155,\n    154,\n    152,\n    151,\n    149,\n    148,\n    146,\n    145,\n    143,\n    142,\n    140,\n    139,\n    137,\n    136,\n    134,\n    133,\n    131,\n    130,\n    128,\n    127,\n    125,\n    124,\n    122,\n    121,\n    119,\n    118,\n    116,\n    115,\n    113,\n    112,\n    110,\n    109,\n    107,\n    106,\n    104,\n    103,\n    101,\n    100,\n    98,\n    97,\n    95,\n    93,\n    92,\n    90,\n    89,\n    87,\n    86,\n    84,\n    83,\n    81,\n    80,\n    78,\n    77,\n    75,\n    74,\n    72,\n    71,\n    69,\n    68,\n    66,\n    65,\n    63,\n    62,\n    60,\n    59,\n    57,\n    56,\n    54,\n    53,\n    51,\n    50,\n    48,\n    47,\n    45,\n    44,\n    42,\n    41,\n    39,\n    38,\n    36,\n    35,\n    33,\n    32\n  ],\n  \"waveformF32\": {\n    \"path\": \"audio-v1.waveform.f32le\",\n    \"sha256\": \"1c2dea75185bcd84c97759bda473676620a501adebf6a5e08ff0324a8265df12\",\n    \"bytes\": 512\n  },\n  \"spectrumF32\": {\n    \"path\": \"audio-v1.spectrum.f32le\",\n    \"sha256\": \"0220ad887002ebc284d1ef6beaa3e6a498e47c5eb752001759a67413f1ded501\",\n    \"bytes\": 512\n  }\n}\n"
+          "sha256": "c94514b21a80db819a6116ef9172f866738f38f6bb53cf58806d194f333fc9e4",
+          "text": "{\n  \"schemaVersion\": 1,\n  \"authority\": {\n    \"repository\": \"https://github.com/noisefactorllc/noisemaker\",\n    \"commit\": \"50d8877f11a9870994274e0213eebb9b06729733\",\n    \"sourceManifestSha256\": \"04e8e3d7351f2bc61edf860ac9ce40c30a1bfd59ee628243fb58b841ac50113a\"\n  },\n  \"sourceAPI\": \"AudioState.setWaveform/setSpectrum\",\n  \"frame\": 0,\n  \"updatePolicy\": \"static-before-frame-1\",\n  \"inputFormat\": \"analyser-uint8\",\n  \"shaderFormat\": \"array<vec4<f32>,32>\",\n  \"sampleCount\": 128,\n  \"normalization\": \"locked AudioState byte/255 rounded to float32\",\n  \"waveformBytes\": [\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203,\n    208,\n    203,\n    198,\n    193,\n    188,\n    183,\n    178,\n    173,\n    168,\n    163,\n    158,\n    153,\n    148,\n    143,\n    138,\n    133,\n    128,\n    123,\n    118,\n    113,\n    108,\n    103,\n    98,\n    93,\n    88,\n    83,\n    78,\n    73,\n    68,\n    63,\n    58,\n    53,\n    48,\n    53,\n    58,\n    63,\n    68,\n    73,\n    78,\n    83,\n    88,\n    93,\n    98,\n    103,\n    108,\n    113,\n    118,\n    123,\n    128,\n    133,\n    138,\n    143,\n    148,\n    153,\n    158,\n    163,\n    168,\n    173,\n    178,\n    183,\n    188,\n    193,\n    198,\n    203\n  ],\n  \"spectrumBytes\": [\n    224,\n    222,\n    220,\n    219,\n    217,\n    216,\n    214,\n    213,\n    211,\n    210,\n    208,\n    207,\n    205,\n    204,\n    202,\n    201,\n    199,\n    198,\n    196,\n    195,\n    193,\n    192,\n    190,\n    189,\n    187,\n    186,\n    184,\n    183,\n    181,\n    180,\n    178,\n    177,\n    175,\n    174,\n    172,\n    171,\n    169,\n    168,\n    166,\n    165,\n    163,\n    162,\n    160,\n    158,\n    157,\n    155,\n    154,\n    152,\n    151,\n    149,\n    148,\n    146,\n    145,\n    143,\n    142,\n    140,\n    139,\n    137,\n    136,\n    134,\n    133,\n    131,\n    130,\n    128,\n    127,\n    125,\n    124,\n    122,\n    121,\n    119,\n    118,\n    116,\n    115,\n    113,\n    112,\n    110,\n    109,\n    107,\n    106,\n    104,\n    103,\n    101,\n    100,\n    98,\n    97,\n    95,\n    93,\n    92,\n    90,\n    89,\n    87,\n    86,\n    84,\n    83,\n    81,\n    80,\n    78,\n    77,\n    75,\n    74,\n    72,\n    71,\n    69,\n    68,\n    66,\n    65,\n    63,\n    62,\n    60,\n    59,\n    57,\n    56,\n    54,\n    53,\n    51,\n    50,\n    48,\n    47,\n    45,\n    44,\n    42,\n    41,\n    39,\n    38,\n    36,\n    35,\n    33,\n    32\n  ],\n  \"waveformF32\": {\n    \"path\": \"audio-v1.waveform.f32le\",\n    \"sha256\": \"1c2dea75185bcd84c97759bda473676620a501adebf6a5e08ff0324a8265df12\",\n    \"bytes\": 512\n  },\n  \"spectrumF32\": {\n    \"path\": \"audio-v1.spectrum.f32le\",\n    \"sha256\": \"0220ad887002ebc284d1ef6beaa3e6a498e47c5eb752001759a67413f1ded501\",\n    \"bytes\": 512\n  }\n}\n"
         }
       ],
       "capture": {
@@ -131310,7 +131310,7 @@
         "orientation": "top-down RGBA8 PNG",
         "audioInput": {
           "assetPath": "parity/inputs/audio-v1.json",
-          "assetSha256": "4d060263ef9c06a3dc58710e818b27ecfb1d48cfd45c58d7ae87da07c3e25031",
+          "assetSha256": "c94514b21a80db819a6116ef9172f866738f38f6bb53cf58806d194f333fc9e4",
           "frame": 0,
           "updatePolicy": "static-before-frame-1"
         }
@@ -131340,7 +131340,7 @@
       "sourceSha256": "bc2bc03bd393280b4b5defc5a92dd6467d0c98f6c6ebd7109c58ed1c66f4771e",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/subdivide/parity-case.json",
         "sha256": "1fc990d244657d499047dcf5ca50047d7bbabf83e3cb10d429b703304b4b23fe"
       },
@@ -131389,7 +131389,7 @@
       "sourceSha256": "e4d1768771c2b6883553848cdc786821f4941c4a723f4bac1da70a1105e85505",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth/testPattern/parity-case.json",
         "sha256": "53c2b882c71d1ce8e29d838cb673b3d4c1e32e6f8b00ed0d2cbfecda6c73d841"
       },
@@ -131431,7 +131431,7 @@
       "sourceSha256": "3b8589f111882b9904d47069cbfbab899980f3affa4ab9eaeea5ccaf58c2ec36",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth3d/cell3d/parity-case.json",
         "sha256": "80011c3fe71a9e4a3025dd137a101919d39352c0daeeedbf8704bf7397c326bf"
       },
@@ -131475,7 +131475,7 @@
       "sourceSha256": "fcfb6b1616d79217c3e9897c68263e919926936b71bb63c58e24631c91650d34",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth3d/cellularAutomata3d/parity-case.json",
         "sha256": "b04841e8e826ef1c7e4f2b6c93039c14e66ebcaef50df74945d6ce4e97fd13ea"
       },
@@ -131519,7 +131519,7 @@
       "sourceSha256": "56dba8a77591e674c6156e1f4ffc4c93d5e89ab2fd1ff465c041d20b2c496ce6",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth3d/flythrough3d/parity-case.json",
         "sha256": "b76693cac2cdc17168e5893ac8831c169cd5fa416c6a2e41d5c63573cf32af00"
       },
@@ -131622,7 +131622,7 @@
       "sourceSha256": "d40b9b0fc74e88faab64a4f0d02d0249d8dd7b7a6e7e23a92fe9bf828c0f3b83",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth3d/fractal3d/parity-case.json",
         "sha256": "94a9d1d9ba827561600e2d7476300b5491662ebe0b456cf86017ee5f92f2b24b"
       },
@@ -131739,7 +131739,7 @@
       "sourceSha256": "4f1a8cfab67b60ee5e042d0a3fa1dd001a77da32734788a5f4e40adcf4d4f805",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth3d/heightmap3d/parity-case.json",
         "sha256": "db8e8268aa17d1d23d38a983b5e360acfa71524c41762b383e35cff2fa265645"
       },
@@ -131876,7 +131876,7 @@
       "sourceSha256": "133908140b828e8964a48aeb0144957c221c20839d92b14601b966e99f8aaccb",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth3d/noise3d/parity-case.json",
         "sha256": "f0b5b5a1ec4df6c18011e997fd32668972d76dc1c7dae0885f1740c0862d5613"
       },
@@ -131920,7 +131920,7 @@
       "sourceSha256": "b6d620063135fae06ea17da1df41ae7f968ac619252b77a3b6a39d8a9cfcd01e",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth3d/reactionDiffusion3d/parity-case.json",
         "sha256": "f6c9034408c301039c2ac5b7106abbf54aa5cca1fa7433dd69958235289c70e1"
       },
@@ -131964,7 +131964,7 @@
       "sourceSha256": "ac14247885d23743ff515f1746ea48f4c07844364ebc9a4c4ec2db832dd9ea63",
       "origin": {
         "repository": "https://github.com/noisefactorllc/noisemaker",
-        "commit": "83edbad6141c4f76184c9a22c8711ebe2365a1a3",
+        "commit": "50d8877f11a9870994274e0213eebb9b06729733",
         "path": "shaders/effects/synth3d/shape3d/parity-case.json",
         "sha256": "3a83fb063fa127681a218056439a6e88a7b0bb177cdb2306d70492c88d105bfa"
       },
