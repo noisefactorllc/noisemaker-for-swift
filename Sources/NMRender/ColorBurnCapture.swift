@@ -34,7 +34,7 @@ final class ColorBurnCapture {
         let bytes = try Data(contentsOf: corpusURL.deletingLastPathComponent()
             .appendingPathComponent("color-burn.json"))
         // Bind the exception table to the executable, never to a caller-supplied corpus alone.
-        guard digest(bytes) == "622533fa9e2567bc5588be74e813a5f1efa6511849e9739edd01d4b59e7d6ff9" else {
+        guard digest(bytes) == "1d4fbdbc77e6eebf2dca21a50645d4742dd331ebed70c6dc2cef72e62a3c527c" else {
             throw GraphDiagnostic.invalid("unrecognized colorBurn policy")
         }
         let policy = try JSONDecoder().decode(Policy.self, from: bytes)
