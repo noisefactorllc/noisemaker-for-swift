@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "authority": {
     "repository": "https://github.com/noisefactorllc/noisemaker",
-    "commit": "0c96a71abdf2808309865741390d8dec71b87ba4",
-    "sourceManifestSha256": "63c1442cb901b71d5b11c9548fd43d4490d3f6fa685080af419dd3bf2a2e6f5e",
+    "commit": "70f83c893c80ce800b952e168acddff8469688fe",
+    "sourceManifestSha256": "9cb4b597a3459d1f4c84a72bc53a04b8f045c776a586e7e02838b6caad4c24bb",
     "licenseSha256": "43a6f2220dbf51b83fdaf43cfa520e34fac2d64669b3403211bcb62f546afe7c"
   },
   "files": [
