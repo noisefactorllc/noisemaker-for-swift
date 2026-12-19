@@ -93,6 +93,20 @@ struct LexerTests {
             ["IDENT", "DOT", "IDENT", "EOF"])
     }
 
+    @Test func referencePrefixedIdentifiersLexAndCompileAsSingleNames() throws {
+        let names = ["o0_mix", "s1_scale", "s2d", "vol1_thresh", "geo0_scale",
+                     "xyz0_pos", "vel0_damp", "rgba0_tint", "mesh0_rot", "o8_val"]
+        let compiler = try NoisemakerCompiler()
+        for name in names {
+            let tokens = try NoisemakerLexer.lex("let \(name) = 1")
+            expectEqual(tokens.map(\.type), ["LET", "IDENT", "EQUAL", "NUMBER", "EOF"], name)
+            expectEqual(tokens.first(where: { $0.type == "IDENT" })?.lexeme, name, name)
+            let stages = try compiler.compileStages(
+                source: "search synth\nlet \(name) = 1\nrender(o0)")
+            expectTrue((stages.validated.field("diagnostics")?.elements ?? []).isEmpty, name)
+        }
+    }
+
     @Test func reservedWordsStillLexAsKeywords() throws {
         let source = "let render write write3d true false if elif else break continue return search subchain"
         expectEqual(try NoisemakerLexer.lex(source).map(\.type),

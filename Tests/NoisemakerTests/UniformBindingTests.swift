@@ -17,6 +17,23 @@ struct UniformBindingTests {
         #expect(plan.requiredNames == ["gain", "direction"])
     }
 
+    @Test func nestedBlockCommentsDoNotCorruptStructFields() throws {
+        let source = """
+        /* outer /* inner */ fake: f32, */
+        // struct Uniforms { stale: vec4<f32> }
+        struct Uniforms {
+          scale: f32,
+        }
+        """
+        let plan = try UniformPlan.parse(type: "Uniforms", wgsl: source, layout: nil, program: "nested")
+        #expect(plan.requiredNames == ["scale"])
+    }
+
+    @Test func inferredComputeWorkgroupsCoverDepthAndPadToEights() {
+        #expect(NoisemakerRenderer.inferredWorkgroups(width: 64, height: 32, depth: 4) == (8, 4, 4))
+        #expect(NoisemakerRenderer.inferredWorkgroups(width: 1, height: 1, depth: 0) == (1, 1, 1))
+    }
+
     @Test func testSourceReciprocalGlobalsReachDirectUniformBuffers() throws {
         let pass = GraphPass(id: "classic", program: "classic", raw: .object([]),
             inputs: [], outputs: [], uniforms: [], entryPoint: "main", repeatCount: 1)

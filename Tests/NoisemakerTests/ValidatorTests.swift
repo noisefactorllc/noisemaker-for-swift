@@ -660,16 +660,19 @@ import Testing
         #expect(speed == 0 && (1 / speed) < 0)
 
         let infinite = try stages("let s = 1 / 0\nnoise(loopOffset: s).write(o0)")
-        #expect(diagnostics(infinite).isEmpty)
+        #expect(diagnostics(infinite).count == 1)
+        #expect(diagnostics(infinite).first?.field("code")?.string == "S002")
+        #expect(diagnostics(infinite).first?.field("message")?.string ==
+                "Argument out of range for 'loopOffset' in noise() (got Infinity, requires a finite number)")
         #expect(try uniform(infinite, "loopOffset") == .infinity)
 
-        let clamped: [(body: String, message: String, column: Double)] = [
+        let nonFinite: [(body: String, message: String, column: Double, speed: Double)] = [
             ("let s = -1 / 0\nnoise(speed: s).write(o0)",
-             "Argument out of range for 'speed' in noise() (got -Infinity, clamped to -100)", 10),
+             "Argument out of range for 'speed' in noise() (got -Infinity, clamped to -100)", 10, -100),
             ("let s = 0 / 0\nnoise(speed: s).write(o0)",
-             "Argument out of range for 'speed' in noise() (got NaN, clamped to NaN)", 9)
+             "Argument out of range for 'speed' in noise() (got NaN, requires a finite number)", 9, .nan)
         ]
-        for item in clamped {
+        for item in nonFinite {
             let reported = diagnostics(try stages(item.body))
             #expect(reported.count == 1)
             let diagnostic = try #require(reported.first)
@@ -678,6 +681,111 @@ import Testing
             #expect(diagnostic.field("message")?.string == item.message)
             #expect(diagnostic.field("location")?.field("line")?.number == 2)
             #expect(diagnostic.field("location")?.field("column")?.number == item.column)
+            let speed = try uniform(try stages(item.body), "speed")
+            if item.speed.isNaN {
+                #expect(speed.isNaN)
+            } else {
+                #expect(speed == item.speed)
+            }
         }
+    }
+
+    @Test func nonFiniteArgumentValuesReportAndPreserve() throws {
+        var registry = try EffectRegistry.bundled()
+        let definition = #"{"name":"Finite Probe","namespace":"user","func":"finiteProbe","starter":true,"globals":{"f":{"type":"float","default":1},"fb":{"type":"float","default":1,"min":0,"max":10},"i":{"type":"int","default":1,"min":0,"max":10},"v2":{"type":"vec2","default":[0,0]},"v3":{"type":"vec3","default":[0,0,0]},"v4":{"type":"vec4","default":[0,0,0,1]},"col":{"type":"color","default":[1,1,1]}},"passes":[{"name":"main","program":"main","inputs":{},"outputs":{"fragColor":"outputTex"}}],"shaders":{"main":{}}}"#
+        try registry.registerPortable(definitionJSON: Data(definition.utf8),
+            shaderSources: ["main": "@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }"])
+        let compiler = NoisemakerCompiler(registry: registry)
+        let cases: [(call: String, key: String, scalar: Double?, components: [Double])] = [
+            ("finiteProbe(f: 1 / 0)", "f", .infinity, []),
+            ("finiteProbe(f: -1 / 0)", "f", -.infinity, []),
+            ("finiteProbe(f: 0 / 0)", "f", .nan, []),
+            ("finiteProbe(fb: 0 / 0)", "fb", .nan, []),
+            ("finiteProbe(fb: 1 / 0)", "fb", 10, []),
+            ("finiteProbe(i: 1 / 0)", "i", 10, []),
+            ("finiteProbe(i: 0 / 0)", "i", .nan, []),
+            ("finiteProbe(v2: vec2(1 / 0, 0 / 0))", "v2", nil, [0, 0]),
+            ("finiteProbe(v3: vec3(1 / 0, 0 / 0, 1))", "v3", nil, [0, 0, 0]),
+            ("finiteProbe(v4: vec4(1 / 0, 0 / 0, 1, 1))", "v4", nil, [0, 0, 0, 1]),
+            ("finiteProbe(col: [1 / 0, 0 / 0, 0])", "col", nil, [1, 1, 1]),
+            ("finiteProbe(col: vec3(1 / 0, 0 / 0, 0))", "col", nil, [1, 1, 1]),
+            ("finiteProbe(col: vec4(1 / 0, 0 / 0, 0, 1))", "col", nil, [1, 1, 1])
+        ]
+        for item in cases {
+            let stages = try compiler.compileStages(
+                source: "search user\n\(item.call).write(o0)\nrender(o0)\n")
+            let reported = stages.validated.field("diagnostics")?.elements ?? []
+            #expect(!reported.isEmpty)
+            #expect(reported.allSatisfy { $0.field("code")?.string == "S002" })
+            #expect(reported.allSatisfy {
+                guard let text = $0.field("message")?.string else { return false }
+                return text.contains("requires a finite number") || text.contains("clamped to")
+            })
+            #expect(reported.allSatisfy {
+                $0.field("message")?.string?.contains("clamped to NaN") != true
+            })
+            let passes = stages.graph.field("passes")?.arrayValue ?? []
+            let uniforms = passes.first?.field("uniforms")
+            if let scalar = item.scalar {
+                if scalar.isNaN {
+                    #expect(uniforms?.field(item.key)?.numberValue?.isNaN == true)
+                } else {
+                    #expect(uniforms?.field(item.key)?.numberValue == scalar)
+                }
+            } else {
+                #expect(uniforms?.field(item.key)?.arrayValue?.compactMap { $0.numberValue } == item.components)
+            }
+        }
+
+        let stages = try compiler.compileStages(
+            source: "search user\nlet z = 1 / 0\nfiniteProbe(f: z).write(o0)\nrender(o0)\n")
+        let passes = stages.graph.field("passes")?.arrayValue ?? []
+        #expect(passes.first?.field("uniforms")?.field("f")?.numberValue == .infinity)
+    }
+
+    @Test func vec2ParametersValidateConstructorArgumentsAndDefaults() throws {
+        var registry = try EffectRegistry.bundled()
+        let shader = "@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }"
+        let withArray = #"{"name":"Vec2 Probe","namespace":"user","func":"vec2Probe","starter":true,"globals":{"v":{"type":"vec2","default":[0.25,0.5]}},"passes":[{"name":"main","program":"main","inputs":{},"outputs":{"fragColor":"outputTex"}}],"shaders":{"main":{}}}"#
+        let withScalar = #"{"name":"Vec2 Scalar","namespace":"user","func":"vec2Scalar","starter":true,"globals":{"v":{"type":"vec2","default":1}},"passes":[{"name":"main","program":"main","inputs":{},"outputs":{"fragColor":"outputTex"}}],"shaders":{"main":{}}}"#
+        try registry.registerPortable(definitionJSON: Data(withArray.utf8), shaderSources: ["main": shader])
+        try registry.registerPortable(definitionJSON: Data(withScalar.utf8), shaderSources: ["main": shader])
+        let compiler = NoisemakerCompiler(registry: registry)
+        func compile(_ call: String) throws -> ([String], [Double]) {
+            let stages = try compiler.compileStages(source: "search user\n\(call).write(o0)\nrender(o0)\n")
+            let codes = (stages.validated.field("diagnostics")?.elements ?? [])
+                .compactMap { $0.field("code")?.string }
+            let passes = stages.graph.field("passes")?.arrayValue ?? []
+            let components = passes.first?.field("uniforms")?.field("v")?.arrayValue?
+                .compactMap { $0.numberValue } ?? []
+            return (codes, components)
+        }
+        let valid = try compile("vec2Probe(v: vec2(1, 2))")
+        expectEqual(valid.0, [])
+        expectEqual(valid.1, [1, 2])
+
+        expectThrows(try compile("vec2Probe(v: \"abc\")")) { error in
+            expectEqual((error as? CompilationError)?.diagnostics.first?.code, "S001")
+        }
+
+        let keywordArguments = try compile("vec2Probe(v: vec2(x: 1, y: 2))")
+        expectEqual(keywordArguments.0, ["S002"])
+        expectEqual(keywordArguments.1, [0.25, 0.5])
+
+        let shortArity = try compile("vec2Probe(v: vec2(1))")
+        expectEqual(shortArity.0, ["S002"])
+        expectEqual(shortArity.1, [0.25, 0.5])
+
+        expectThrows(try compile("vec2Probe(v: missing)")) { error in
+            expectEqual((error as? CompilationError)?.diagnostics.first?.code, "S003")
+        }
+
+        let nonFinite = try compile("vec2Probe(v: vec2(1 / 0, 2))")
+        expectEqual(nonFinite.0, ["S002"])
+        expectEqual(nonFinite.1, [0.25, 0.5])
+
+        let scalarDefault = try compile("vec2Scalar(v: vec2(1 / 0, 2))")
+        expectEqual(scalarDefault.0, ["S002"])
+        expectEqual(scalarDefault.1, [0, 0])
     }
 }

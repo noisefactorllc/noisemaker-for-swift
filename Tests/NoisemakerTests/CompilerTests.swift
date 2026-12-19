@@ -873,4 +873,23 @@ import Testing
         #expect(mixerPasses[4].field("inputs")?.field("src")?.stringValue == "node_3_out")
         #expect(mixerPasses[4].field("outputs")?.field("color")?.stringValue == "global_o0")
     }
+
+    @Test func entryPointScanningStripsCommentsAndBalancesAttributes() throws {
+        var registry = try EffectRegistry.bundled()
+        let definition = #"{"name":"Entry Probe","namespace":"user","func":"entryProbe","starter":true,"globals":{},"passes":[{"name":"main","program":"main","inputs":{},"outputs":{"fragColor":"outputTex"}}],"shaders":{"main":{}}}"#
+        let shader = """
+        // @fragment fn stale() -> @location(0) vec4<f32> { return vec4<f32>(0.0); }
+        /* @fragment fn alsoStale() -> @location(0) vec4<f32> { return vec4<f32>(0.0); } */
+        @fragment @workgroup_size(u32(8), 8) fn main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }
+        """
+        try registry.registerPortable(definitionJSON: Data(definition.utf8), shaderSources: ["main": shader])
+        let compiler = NoisemakerCompiler(registry: registry)
+        let stages = try compiler.compileStages(source: "search user\nentryProbe().write(o0)\nrender(o0)\n")
+        let input = try compiler.makeRenderGraphInput(stages.graph)
+        let decoded = try JSONSerialization.jsonObject(with: input) as? [String: Any]
+        let programs = decoded?["programs"] as? [String: [String: Any]]
+        let entries = programs?.values.first?["entryPoints"] as? [[String: String]]
+        #expect(entries?.count == 1)
+        #expect(entries?.first?["name"] == "main")
+    }
 }

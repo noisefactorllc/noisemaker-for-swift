@@ -248,13 +248,67 @@ public struct NoisemakerCompiler {
     }
 
     private func entryPoints(in source: String) -> [[String: String]] {
-        let pattern = #"@(vertex|fragment|compute)\s+(?:@\w+(?:\([^)]*\))?\s+)*fn\s+(\w+)"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
-        let text = source as NSString
-        let matches = regex.matches(in: source, range: NSRange(location: 0, length: text.length))
-        return matches.map { match in
-            ["stage": text.substring(with: match.range(at: 1)),
-             "name": text.substring(with: match.range(at: 2))]
+        let characters = Array(ShaderCompiler.stripComments(source))
+        var entries: [[String: String]] = []
+        var index = 0
+        while index < characters.count {
+            guard characters[index] == "@" else { index += 1; continue }
+            var cursor = index + 1
+            var stage = ""
+            while cursor < characters.count, isWordCharacter(characters[cursor]) {
+                stage.append(characters[cursor]); cursor += 1
+            }
+            guard stage == "vertex" || stage == "fragment" || stage == "compute" else {
+                index = max(cursor, index + 1); continue
+            }
+            var position = cursor
+            var valid = true
+            attributes: while position < characters.count {
+                while position < characters.count, characters[position].isWhitespace { position += 1 }
+                guard position < characters.count, characters[position] == "@" else { break }
+                position += 1
+                let attributeStart = position
+                while position < characters.count, isWordCharacter(characters[position]) { position += 1 }
+                guard position > attributeStart else { valid = false; break attributes }
+                while position < characters.count, characters[position].isWhitespace { position += 1 }
+                if position < characters.count, characters[position] == "(" {
+                    guard let end = Self.skipBalancedParens(characters, from: position) else {
+                        valid = false; break attributes
+                    }
+                    position = end
+                }
+            }
+            guard valid else { index = index + 1; continue }
+            while position < characters.count, characters[position].isWhitespace { position += 1 }
+            let remainder = String(characters[position...])
+            if let regex = try? NSRegularExpression(pattern: #"^fn\s+(\w+)\b"#),
+               let match = regex.firstMatch(in: remainder, range: NSRange(location: 0, length: (remainder as NSString).length)) {
+                entries.append(["stage": stage,
+                                "name": (remainder as NSString).substring(with: match.range(at: 1))])
+                index = position + match.range.length
+            } else {
+                index = index + 1
+            }
         }
+        return entries
+    }
+
+    private func isWordCharacter(_ character: Character) -> Bool {
+        character.isLetter || character.isNumber || character == "_"
+    }
+
+    private static func skipBalancedParens(_ characters: [Character], from open: Int) -> Int? {
+        guard open < characters.count, characters[open] == "(" else { return nil }
+        var depth = 1
+        var index = open + 1
+        while index < characters.count {
+            if characters[index] == "(" { depth += 1 }
+            else if characters[index] == ")" {
+                depth -= 1
+                if depth == 0 { return index + 1 }
+            }
+            index += 1
+        }
+        return nil
     }
 }

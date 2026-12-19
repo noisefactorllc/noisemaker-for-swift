@@ -94,22 +94,36 @@ enum UniformPlan {
                 (1..<match.numberOfRanges).map { match.range(at: $0).location == NSNotFound ? "" : ns.substring(with: match.range(at: $0)) }
             }
         }
-        let structs = try matches(#"struct\s+(\w*(?:Params|Uniforms|Config|Settings))\s*\{([^}]+)\}"#, source, insensitive: true)
+        let clean = ShaderCompiler.stripComments(source)
+        let structs = try matches(#"struct\s+(\w*(?:Params|Uniforms|Config|Settings))\s*\{([^}]+)\}"#, clean, insensitive: true)
         guard let first = structs.first else { return nil }
         let body = first[1]
-        let annotation = try matches(#"//\s*\(\s*\w+(?:\s*,\s*\w+)+\s*\)"#, body)
-        let binding = try matches(#"var<uniform>\s+(\w+)\s*:\s*"# + NSRegularExpression.escapedPattern(for: first[0]) + #"\s*;"#, source)
-        if !body.contains("array"), annotation.isEmpty, let variable = binding.first?.first,
-           source.range(of: NSRegularExpression.escapedPattern(for: variable) + #"\.\w+"#, options: .regularExpression) != nil {
+        // Comments are blanked in place, so the clean and raw bodies share offsets.
+        let structRegex = try NSRegularExpression(pattern: #"struct\s+(\w*(?:Params|Uniforms|Config|Settings))\s*\{([^}]+)\}"#, options: [.caseInsensitive])
+        guard let structMatch = structRegex.firstMatch(in: clean, range: NSRange(location: 0, length: (clean as NSString).length)) else { return nil }
+        let rawBody = (source as NSString).substring(with: structMatch.range(at: 2))
+        let annotation = try matches(#"//\s*\(\s*\w+(?:\s*,\s*\w+)+\s*\)"#, rawBody)
+        let binding = try matches(#"var<uniform>\s+(\w+)\s*:\s*"# + NSRegularExpression.escapedPattern(for: first[0]) + #"\s*;"#, clean)
+        if !body.contains("array"), annotation.isEmpty, !binding.isEmpty, let variable = binding.first?.first,
+           clean.range(of: NSRegularExpression.escapedPattern(for: variable) + #"\.\w+"#, options: .regularExpression) != nil {
             return nil // Ordinary byte-aligned struct fields have first priority.
         }
+        if annotation.isEmpty, binding.isEmpty { return nil }
         var entries: [PackedUniformEntry] = []
         let axes = Array("xyzw")
         func entry(_ name: String, _ slot: Int, _ components: String) -> PackedUniformEntry {
             PackedUniformEntry(name: name, slot: slot, components: components.compactMap { axes.firstIndex(of: $0) })
         }
-        for definition in structs {
-            let fields = try matches(#"(\w+)\s*:\s*(vec[234]<f32>|f32|i32|u32|array<[^>]+>)[^,;\n]*(?:,|;)?\s*(?://\s*\(([^)]+)\))?"#, definition[1], insensitive: true)
+        // Commented-out structs must not contribute fields; comments are blanked
+        // in place, so each real struct body can be read from the raw source.
+        var rawStructBodies: [String] = []
+        let allStructs = try NSRegularExpression(pattern: #"struct\s+(\w*(?:Params|Uniforms|Config|Settings))\s*\{([^}]+)\}"#,
+                                                 options: [.caseInsensitive])
+        for match in allStructs.matches(in: clean, range: NSRange(location: 0, length: (clean as NSString).length)) {
+            rawStructBodies.append((source as NSString).substring(with: match.range(at: 2)))
+        }
+        for fieldBody in rawStructBodies {
+            let fields = try matches(#"(\w+)\s*:\s*(vec[234]<f32>|f32|i32|u32|array<[^>]+>)[^,;\n]*(?:,|;)?\s*(?://\s*\(([^)]+)\))?"#, fieldBody, insensitive: true)
             for (slot, field) in fields.enumerated() {
                 let scalar = ["f32", "i32", "u32"].contains(field[1])
                 let count = scalar ? 1 : Int(String(field[1].dropFirst(3).prefix(1))) ?? 4
@@ -141,9 +155,7 @@ enum UniformPlan {
     }
 
     private static func parseStructure(named name: String, source: String, program: String) throws -> [UniformField] {
-        let comments = try NSRegularExpression(pattern: #"(?s)/\*.*?\*/|//[^\n]*"#)
-        let cleaned = comments.stringByReplacingMatches(in: source,
-            range: NSRange(location: 0, length: (source as NSString).length), withTemplate: " ")
+        let cleaned = ShaderCompiler.stripComments(source)
         let escaped = NSRegularExpression.escapedPattern(for: name)
         let regex = try NSRegularExpression(pattern: #"\bstruct\s+"# + escaped + #"\s*\{"#)
         let ns = cleaned as NSString

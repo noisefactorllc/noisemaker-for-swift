@@ -613,12 +613,19 @@ public enum NoisemakerValidator {
                     throw CompilerIncomplete(stage: "validator", detail: "malformed array argument")
                 }
                 var values: [ParserValue] = []
+                var nonFinite = false
                 for element in elements {
                     guard element.type == "Number", let number = element.field("value")?.number else {
                         throw CompilerIncomplete(stage: "validator", detail: "nonnumeric array argument \(key)")
                     }
-                    values.append(.number(number))
+                    if !number.isFinite {
+                        report("S002", element, "Argument out of range for '\(key)' in \(callName)() (got \(jsNumber(number)), requires a finite number)")
+                        nonFinite = true
+                    } else {
+                        values.append(.number(number))
+                    }
                 }
+                if nonFinite { return fallback }
                 argSources.append((key, .string("array")))
                 return .array(values)
             }
@@ -669,19 +676,58 @@ public enum NoisemakerValidator {
                 return .object([("kind", .string(type == "volume" ? "vol" : "geo")),
                                 ("name", .string(name))])
             }
+            var componentNonFinite = false
             if node.type == "Call", let callee = node.field("name")?.string,
                let components = node.field("args")?.elements,
-               components.count == (callee == "vec2" ? 2 : callee == "vec3" ? 3 : 4),
-               (type == "vec2" && callee == "vec2") ||
-                (type == "color" && node.field("kwargs") == nil &&
-                    (callee == "vec3" || callee == "vec4")) {
-                return .array(components.map { component in
+               components.count == (callee == "vec3" ? 3 : 4),
+               type == "color", node.field("kwargs") == nil,
+               (callee == "vec3" || callee == "vec4") {
+                let values: [ParserValue] = components.map { component -> ParserValue in
                     if component.type == "Number", let value = component.field("value")?.number {
+                        if !value.isFinite {
+                            report("S002", component, "Argument out of range for '\(key)' in \(callName)() (got \(jsNumber(value)), requires a finite number)")
+                            componentNonFinite = true
+                            return .number(0)
+                        }
                         return .number(value)
                     }
                     report("S002", component, "Argument out of range for '\(key)' in \(callName)()")
                     return .number(0)
-                })
+                }
+                return componentNonFinite ? fallback : .array(values)
+            }
+            if type == "vec2" {
+                let defaultVec2 = fallback.elements != nil ? fallback : .array([.number(0), .number(0)])
+                if node.type == "String" {
+                    report("S001", node, "String literal not allowed for vec2 parameter '\(key)'")
+                    return defaultVec2
+                }
+                if node.type == "Call", node.field("name")?.string == "vec2",
+                   node.field("kwargs") == nil, let components = node.field("args")?.elements,
+                   components.count == 2 {
+                    var values: [ParserValue] = []
+                    var hasNonFinite = false
+                    for component in components {
+                        if component.type == "Number", let value = component.field("value")?.number {
+                            if !value.isFinite {
+                                report("S002", component, "Argument out of range for '\(key)' in \(callName)() (got \(jsNumber(value)), requires a finite number)")
+                                hasNonFinite = true
+                            } else {
+                                values.append(.number(value))
+                            }
+                        } else {
+                            report("S002", component, "Argument out of range for '\(key)' in \(callName)()")
+                            values.append(.number(0))
+                        }
+                    }
+                    return hasNonFinite ? defaultVec2 : .array(values)
+                }
+                if node.type == "Ident", let name = node.field("name")?.string, !Self.stateValues.contains(name) {
+                    report("S003", node)
+                } else if node.type != nil {
+                    report("S002", node, "Argument out of range for '\(key)' in \(callName)()")
+                }
+                return defaultVec2
             }
             if type == "color" || type == "vec3" || type == "vec4" {
                 if node.type == "Color", let value = node.field("value") {
@@ -694,13 +740,25 @@ public enum NoisemakerValidator {
                    node.field("name")?.string == type,
                    let components = node.field("args")?.elements,
                    components.count == (type == "vec3" ? 3 : 4) {
-                    return .array(components.map { component in
+                    var nonFinite = false
+                    let values: [ParserValue] = components.map { component -> ParserValue in
                         if component.type == "Number", let value = component.field("value")?.number {
+                            if !value.isFinite {
+                                report("S002", component, "Argument out of range for '\(key)' in \(callName)() (got \(jsNumber(value)), requires a finite number)")
+                                nonFinite = true
+                                return .number(0)
+                            }
                             return .number(value)
                         }
                         report("S002", component, "Argument out of range for '\(key)' in \(callName)()")
                         return .number(0)
-                    })
+                    }
+                    if nonFinite {
+                        if fallback.elements != nil { return fallback }
+                        return type == "vec3" ? .array([.number(0), .number(0), .number(0)])
+                            : .array([.number(0), .number(0), .number(0), .number(1)])
+                    }
+                    return .array(values)
                 }
                 if type == "color", node.type == "Number", node.field("value")?.number != nil {
                     report("S002", node, "Argument out of range for '\(key)' in \(callName)()")
@@ -778,9 +836,11 @@ public enum NoisemakerValidator {
                 throw CompilerIncomplete(stage: "validator", detail: "numeric expression for \(opName).\(key)")
             }
             let originalValue = value
-            if let minimum = spec.field("min")?.number { value = max(value, minimum) }
-            if let maximum = spec.field("max")?.number { value = min(value, maximum) }
-            if value != originalValue {
+            if let minimum = spec.field("min")?.number, value < minimum { value = minimum }
+            if let maximum = spec.field("max")?.number, value > maximum { value = maximum }
+            if !value.isFinite {
+                report("S002", node, "Argument out of range for '\(key)' in \(callName)() (got \(jsNumber(originalValue)), requires a finite number)")
+            } else if value != originalValue {
                 report("S002", node, "Argument out of range for '\(key)' in \(callName)() (got \(jsNumber(originalValue)), clamped to \(jsNumber(value)))")
             }
             if let variable = node.field("_varRef") {

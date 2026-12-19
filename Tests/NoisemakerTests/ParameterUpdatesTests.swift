@@ -110,36 +110,25 @@ struct ParameterUpdatesTests {
         expectEqual(try canonical(defineGraph.raw.taggedValue()), defineBefore)
     }
 
-    @Test func sourcePaletteRefusalsLeaveImmutableGraphUntouched() throws {
-        let refusals = try requireValue(oracle()["refusals"] as? [[String: Any]])
-        expectEqual(refusals.count, 5)
+    @Test func nonIntegerPaletteIndicesSkipSourceExpansion() throws {
+        let cases = try requireValue(oracle()["cases"] as? [[String: Any]])
+        expectEqual(try requireValue(oracle()["refusals"] as? [[String: Any]]).count, 0)
         let registry = try EffectRegistry.bundled()
         let compiler = NoisemakerCompiler(registry: registry)
-        for fixture in refusals {
-            let id = try requireValue(fixture["id"] as? String)
-            let source = try requireValue(fixture["source"] as? String)
-            let expectedError = try requireValue(fixture["error"] as? [String: String])
-            expectEqual(expectedError["name"], "TypeError", id)
+        let source = try requireValue(cases.first(where: {
+            ($0["id"] as? String) == "palette-noninteger-fractional-positive"
+        })?["source"] as? String)
+        for palette in [GraphValue.number(1.5), .number(.nan), .string("2px")] {
             let graph = try compiler.compile(source: source)
-            let original = try canonical(graph.raw.taggedValue())
-            let updates = try GraphValue.decode(requireValue(fixture["updates"]))
-            let step = try requireValue(updates.objectFields?.first)
-            let index = try requireValue(Int(step.name.dropFirst("step_".count)))
-            expectThrows(try graph.updatedParameters(stepIndex: index,
-                values: step.value.objectFields ?? [], registry: registry))
-            expectEqual(try canonical(graph.raw.taggedValue()), original, id)
+            let originalPasses = try requireValue(graph.raw.field("passes")?.arrayValue)
+            let originalOffset = originalPasses.first?.field("uniforms")?.field("paletteOffset")
+            let updated = try graph.updatedParameter(stepIndex: 0, name: "palette",
+                value: palette, registry: registry)
+            let passes = try requireValue(updated.raw.field("passes")?.arrayValue)
+            let pass = try requireValue(passes.first)
+            expectEqual(String(describing: pass.field("uniforms")?.field("paletteOffset")?.taggedValue()),
+                        String(describing: originalOffset?.taggedValue()))
         }
-
-        let source = try requireValue(refusals.first?["source"] as? String)
-        let graph = try compiler.compile(source: source)
-        let original = try canonical(graph.raw.taggedValue())
-        expectThrows(try graph.updatedParameters(stepIndex: 0, values: [
-            GraphField(name: "paletteOffset", value: .array([
-                .number(0.1), .number(0.2), .number(0.3)])),
-            GraphField(name: "palette", value: .number(1.5))
-        ], registry: registry))
-        expectEqual(try canonical(graph.raw.taggedValue()), original,
-                    "failed palette expansion must not publish an earlier batch write")
     }
 
     @Test func absentPaletteUniformSkipsSourceExpansion() throws {

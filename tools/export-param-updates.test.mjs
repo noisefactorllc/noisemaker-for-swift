@@ -18,8 +18,8 @@ const texture = (item, stage, id) => unpack(item[stage].textures)[id]
 test('per-step oracle is bound to the pinned source and existing corpus', () => {
   assert.equal(oracle.authority.commit, lock.commit)
   assert.equal(oracle.authority.sourceManifestSha256, lock.sourceManifestSha256)
-  assert.equal(new Set(oracle.cases.map(item => item.id)).size, 22)
-  assert.equal(new Set(oracle.refusals.map(item => item.id)).size, 5)
+  assert.equal(new Set(oracle.cases.map(item => item.id)).size, 27)
+  assert.equal(oracle.refusals.length, 0)
   assert.equal(new Set([...oracle.cases, ...oracle.refusals].map(item => item.id)).size, 27)
   for (const item of [...oracle.cases, ...oracle.refusals]) {
     assert.equal(hash(item.source), item.sourceSha256)
@@ -77,27 +77,14 @@ test('source palette boundaries retain derived uniforms or reject malformed inde
     }
   }
   assert.equal(palette(fixture('palette-numeric-string')).palette, '2')
-  assert.deepEqual(palette(fixture('palette-numeric-string')).paletteOffset, [0.5, 0.5, 0.5])
-  for (const [id, value] of [
-    ['palette-bom-numeric-string', '\uFEFF2'],
-    ['palette-nbsp-numeric-string', '\u00A02']
-  ]) {
-    assert.equal(palette(fixture(id)).palette, value, id)
-    assert.deepEqual(palette(fixture(id)).paletteOffset, [0.5, 0.5, 0.5], id)
-  }
-  assert.equal(palette(fixture('palette-true')).palette, true)
-  assert.deepEqual(palette(fixture('palette-true')).paletteOffset, [0.93, 0.97, 0.52])
-
-  for (const [id, value] of [
-    ['palette-refusal-fractional-positive', 1.5],
-    ['palette-refusal-fractional-below-one', 0.5],
-    ['palette-refusal-nan', { $type: 'number', value: 'NaN' }],
-    ['palette-refusal-malformed-string', '2px'],
-    ['palette-refusal-nel-numeric-string', '\u00852']
-  ]) {
-    const refusal = oracle.refusals.find(item => item.id === id)
-    assert.equal(refusal.error.name, 'TypeError', id)
-    assert.deepEqual(palette(refusal).palette, value, `${id}: source writes palette before throwing`)
-    assert.deepEqual(palette(refusal).paletteOffset, before.paletteOffset, id)
+  for (const id of ['palette-numeric-string', 'palette-bom-numeric-string',
+    'palette-nbsp-numeric-string', 'palette-true',
+    'palette-noninteger-fractional-positive', 'palette-noninteger-fractional-below-one',
+    'palette-noninteger-nan', 'palette-noninteger-malformed-string',
+    'palette-noninteger-nel-numeric-string']) {
+    const after = palette(fixture(id))
+    for (const name of ['paletteOffset', 'paletteAmp', 'paletteFreq', 'palettePhase', 'paletteMode']) {
+      assert.deepEqual(after[name], before[name], `${id}: ${name}`)
+    }
   }
 })

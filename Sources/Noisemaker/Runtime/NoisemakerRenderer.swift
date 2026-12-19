@@ -922,6 +922,10 @@ public final class NoisemakerRenderer {
         retained.append(contentsOf: try bridge.encode(storage, into: target, command: command))
     }
 
+    static func inferredWorkgroups(width: Int, height: Int, depth: Int) -> (Int, Int, Int) {
+        ((width + 7) / 8, (height + 7) / 8, max(1, depth))
+    }
+
     private func encodeStorageTextureCompute(_ prepared: PreparedRenderPass,
                                              pipeline: MTLComputePipelineState,
                                              targets: PassTargets, frame: FrameState,
@@ -929,10 +933,15 @@ public final class NoisemakerRenderer {
                                              retained: inout [AnyObject],
                                              audioBindingData: inout [Data]) throws {
         let pass = prepared.graphPass
-        guard let counts = pass.raw.field("workgroups")?.arrayValue,
-              counts.count == 3,
-              let gx = counts[0].numberValue, let gy = counts[1].numberValue,
-              let gz = counts[2].numberValue else {
+        let counts: (Int, Int, Int)
+        if let raw = pass.raw.field("workgroups")?.arrayValue, raw.count == 3,
+           let gx = raw[0].numberValue, let gy = raw[1].numberValue, let gz = raw[2].numberValue {
+            counts = (Int(gx), Int(gy), Int(gz))
+        } else if let target = targets.outputs.first ?? targets.storageOutputs.keys.sorted()
+                    .compactMap({ targets.storageOutputs[$0] }).first,
+                  target.width > 0, target.height > 0 {
+            counts = Self.inferredWorkgroups(width: target.width, height: target.height, depth: target.depth)
+        } else {
             throw GraphDiagnostic.invalid("pass \(pass.id) 3D compute workgroups")
         }
         let (x, y, z) = prepared.workgroupSize
@@ -944,7 +953,7 @@ public final class NoisemakerRenderer {
             throw GraphDiagnostic.unsupported("pass \(pass.id) workgroup size exceeds Metal capability")
         }
         let threads = MTLSize(width: Int(x), height: Int(y), depth: Int(z))
-        let groups = MTLSize(width: Int(gx), height: Int(gy), depth: Int(gz))
+        let groups = MTLSize(width: counts.0, height: counts.1, depth: counts.2)
         guard let encoder = command.makeComputeCommandEncoder() else {
             throw GraphDiagnostic.missing("Metal 3D compute encoder for \(pass.id)")
         }

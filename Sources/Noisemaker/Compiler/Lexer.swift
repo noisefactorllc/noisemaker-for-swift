@@ -39,6 +39,9 @@ public enum NoisemakerLexer {
         private func isHex(_ value: UInt16) -> Bool {
             isDigit(value) || (value >= 65 && value <= 70) || (value >= 97 && value <= 102)
         }
+        private func isIdentTail(_ value: UInt16) -> Bool {
+            isLetter(value) || value == 95
+        }
 
         private mutating func advanceSource(_ start: Int, _ end: Int) {
             for offset in start..<end {
@@ -123,14 +126,16 @@ public enum NoisemakerLexer {
                 if (ch == 111 || ch == 115) && isDigit(unit(index + 1)) {
                     var end = index + 1
                     while end < count && isDigit(unit(end)) { end += 1 }
-                    let lexeme = slice(index, end)
-                    let type = ch == 111 ? "OUTPUT_REF" : "SOURCE_REF"
-                    let member = tokens.last?.type == "DOT"
-                    if type == "OUTPUT_REF" && !member && !(end == index + 2 && unit(index + 1) <= 55) {
-                        throw fail("L004", "Output surface reference '\(lexeme)' is out of range; expected o0-o7 at line \(startLine) col \(startCol)", index, end)
+                    if !isIdentTail(unit(end)) {
+                        let lexeme = slice(index, end)
+                        let type = ch == 111 ? "OUTPUT_REF" : "SOURCE_REF"
+                        let member = tokens.last?.type == "DOT"
+                        if type == "OUTPUT_REF" && !member && !(end == index + 2 && unit(index + 1) <= 55) {
+                            throw fail("L004", "Output surface reference '\(lexeme)' is out of range; expected o0-o7 at line \(startLine) col \(startCol)", index, end)
+                        }
+                        add(type, lexeme, startLine, startCol, end)
+                        col += end - index; index = end; continue
                     }
-                    add(type, lexeme, startLine, startCol, end)
-                    col += end - index; index = end; continue
                 }
 
                 let references: [(String, String)] = [
@@ -145,6 +150,7 @@ public enum NoisemakerLexer {
                           isDigit(unit(index + prefixUnits.count)) else { continue }
                     var end = index + prefixUnits.count
                     while end < count && isDigit(unit(end)) { end += 1 }
+                    guard !isIdentTail(unit(end)) else { continue }
                     add(type, slice(index, end), startLine, startCol, end)
                     col += end - index; index = end; matchedReference = true
                     break

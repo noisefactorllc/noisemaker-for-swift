@@ -256,10 +256,9 @@ enum ParameterUpdater {
 
     static func expandPalette(_ value: GraphValue, in uniforms: inout OrderedObject,
                               registry: EffectRegistry) throws {
-        let index = paletteIndex(value)
-        // The locked source returns null for these values, leaving the
-        // dependent uniforms unchanged after writing the palette itself.
-        if index <= 0 || index > Double(registry.paletteTable.count) { return }
+        guard case .number(let index) = value else { return }
+        if !index.isFinite || index != index.rounded()
+            || index <= 0 || index > Double(registry.paletteTable.count) { return }
         guard let integer = Int(exactly: index),
               (1...registry.paletteTable.count).contains(integer) else {
             throw CompilerIncomplete(stage: "parameter update", detail: "palette index has no source entry")
@@ -271,27 +270,6 @@ enum ParameterUpdater {
             if uniforms[uniform] != nil, let expanded = palette.field(field) {
                 uniforms[uniform] = expanded
             }
-        }
-    }
-
-    private static func paletteIndex(_ value: GraphValue) -> Double {
-        switch value {
-        case .number(let number): return number
-        case .bool(let bool): return bool ? 1 : 0
-        case .null: return 0
-        case .string(let text): return paletteStringNumber(text)
-        case .array(let elements):
-            // JS relational comparison converts arrays through toString().
-            if elements.isEmpty { return 0 }
-            guard elements.count == 1 else { return .nan }
-            switch elements[0] {
-            case .null, .undefined: return 0
-            case .number(let number): return number
-            case .string(let text): return paletteStringNumber(text)
-            case .array(let nested): return paletteIndex(.array(nested))
-            default: return .nan
-            }
-        default: return .nan
         }
     }
 

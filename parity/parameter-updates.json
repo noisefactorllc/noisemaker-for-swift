@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "authority": {
     "repository": "https://github.com/noisefactorllc/noisemaker",
-    "commit": "8ba21378b0a064c88a7b2805abf661c8190b13dd",
-    "sourceManifestSha256": "6bebdf1edbdcf0ebb2e2ed94c96ad7e0d082395df7169f980de00b5299b6ea8f"
+    "commit": "54fd20b945a4bc5dd0a83af589f1f8fd18fa9770",
+    "sourceManifestSha256": "d9e520f52e5318edbe0c88cab11afd26d9efa0bb0cfd0e7a4529f046bde9060b"
   },
   "cases": [
     {
@@ -8767,9 +8767,9 @@
                 [
                   "paletteOffset",
                   [
-                    0.5,
-                    0.5,
-                    0.5
+                    0.64,
+                    0.12,
+                    0.84
                   ]
                 ],
                 [
@@ -8779,9 +8779,9 @@
                 [
                   "paletteAmp",
                   [
-                    0.56851584,
-                    0.7740668,
-                    0.23485267
+                    0.5,
+                    0.5,
+                    0.5
                   ]
                 ],
                 [
@@ -8803,9 +8803,9 @@
                 [
                   "palettePhase",
                   [
-                    0.727029,
-                    0.08039695,
-                    0.10427457
+                    0.1,
+                    0.25,
+                    0.15
                   ]
                 ],
                 [
@@ -9111,9 +9111,9 @@
                 [
                   "paletteOffset",
                   [
-                    0.5,
-                    0.5,
-                    0.5
+                    0.64,
+                    0.12,
+                    0.84
                   ]
                 ],
                 [
@@ -9123,9 +9123,9 @@
                 [
                   "paletteAmp",
                   [
-                    0.56851584,
-                    0.7740668,
-                    0.23485267
+                    0.5,
+                    0.5,
+                    0.5
                   ]
                 ],
                 [
@@ -9147,9 +9147,9 @@
                 [
                   "palettePhase",
                   [
-                    0.727029,
-                    0.08039695,
-                    0.10427457
+                    0.1,
+                    0.25,
+                    0.15
                   ]
                 ],
                 [
@@ -9455,9 +9455,9 @@
                 [
                   "paletteOffset",
                   [
-                    0.5,
-                    0.5,
-                    0.5
+                    0.64,
+                    0.12,
+                    0.84
                   ]
                 ],
                 [
@@ -9467,9 +9467,9 @@
                 [
                   "paletteAmp",
                   [
-                    0.56851584,
-                    0.7740668,
-                    0.23485267
+                    0.5,
+                    0.5,
+                    0.5
                   ]
                 ],
                 [
@@ -9491,9 +9491,9 @@
                 [
                   "palettePhase",
                   [
-                    0.727029,
-                    0.08039695,
-                    0.10427457
+                    0.1,
+                    0.25,
+                    0.15
                   ]
                 ],
                 [
@@ -9799,9 +9799,9 @@
                 [
                   "paletteOffset",
                   [
-                    0.93,
-                    0.97,
-                    0.52
+                    0.64,
+                    0.12,
+                    0.84
                   ]
                 ],
                 [
@@ -9811,9 +9811,9 @@
                 [
                   "paletteAmp",
                   [
-                    0.76,
-                    0.88,
-                    0.37
+                    0.5,
+                    0.5,
+                    0.5
                   ]
                 ],
                 [
@@ -9835,9 +9835,9 @@
                 [
                   "palettePhase",
                   [
-                    0.21,
-                    0.41,
-                    0.56
+                    0.1,
+                    0.25,
+                    0.15
                   ]
                 ],
                 [
@@ -10483,6 +10483,1732 @@
                 [
                   "palette",
                   null
+                ],
+                [
+                  "paletteOffset",
+                  [
+                    0.64,
+                    0.12,
+                    0.84
+                  ]
+                ],
+                [
+                  "cyclePalette",
+                  1
+                ],
+                [
+                  "paletteAmp",
+                  [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                ],
+                [
+                  "rotatePalette",
+                  0
+                ],
+                [
+                  "paletteFreq",
+                  [
+                    1,
+                    1,
+                    1
+                  ]
+                ],
+                [
+                  "repeatPalette",
+                  1
+                ],
+                [
+                  "palettePhase",
+                  [
+                    0.1,
+                    0.25,
+                    0.15
+                  ]
+                ],
+                [
+                  "texInfluence",
+                  2
+                ],
+                [
+                  "texIntensity",
+                  0
+                ]
+              ]
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          },
+          {
+            "id": "node_1_write_blit",
+            "stepIndex": 1,
+            "effectKey": null,
+            "uniforms": {
+              "$type": "object",
+              "entries": []
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          }
+        ],
+        "textures": {
+          "$type": "map",
+          "entries": [
+            [
+              "node_0_out",
+              {
+                "$type": "object",
+                "entries": [
+                  [
+                    "width",
+                    256
+                  ],
+                  [
+                    "height",
+                    256
+                  ],
+                  [
+                    "format",
+                    "rgba16f"
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        "globalUniforms": {
+          "$type": "object",
+          "entries": []
+        }
+      }
+    },
+    {
+      "id": "palette-noninteger-fractional-positive",
+      "path": "CanvasRenderer.applyStepParameterValues",
+      "source": "search classicNoisedeck\ncellNoise().write(o0)\nrender(o0)\n",
+      "sourceSha256": "64eb59a23856315fdecfc04c0fe7ebb205f17419fb5c3e6ea183731f90d28f5b",
+      "originCaseId": "coverage/classicNoisedeck_cellNoise",
+      "size": [
+        256,
+        256
+      ],
+      "updates": {
+        "$type": "object",
+        "entries": [
+          [
+            "step_0",
+            {
+              "$type": "object",
+              "entries": [
+                [
+                  "palette",
+                  1.5
+                ]
+              ]
+            }
+          ]
+        ]
+      },
+      "before": {
+        "passes": [
+          {
+            "id": "node_0_pass_0",
+            "stepIndex": 0,
+            "effectKey": "classicNoisedeck.cellNoise",
+            "uniforms": {
+              "$type": "object",
+              "entries": [
+                [
+                  "shape",
+                  0
+                ],
+                [
+                  "scale",
+                  75
+                ],
+                [
+                  "cellScale",
+                  87
+                ],
+                [
+                  "cellSmooth",
+                  11
+                ],
+                [
+                  "variation",
+                  50
+                ],
+                [
+                  "speed",
+                  1
+                ],
+                [
+                  "paletteMode",
+                  3
+                ],
+                [
+                  "seed",
+                  1
+                ],
+                [
+                  "colorMode",
+                  0
+                ],
+                [
+                  "palette",
+                  32
+                ],
+                [
+                  "paletteOffset",
+                  [
+                    0.64,
+                    0.12,
+                    0.84
+                  ]
+                ],
+                [
+                  "cyclePalette",
+                  1
+                ],
+                [
+                  "paletteAmp",
+                  [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                ],
+                [
+                  "rotatePalette",
+                  0
+                ],
+                [
+                  "paletteFreq",
+                  [
+                    1,
+                    1,
+                    1
+                  ]
+                ],
+                [
+                  "repeatPalette",
+                  1
+                ],
+                [
+                  "palettePhase",
+                  [
+                    0.1,
+                    0.25,
+                    0.15
+                  ]
+                ],
+                [
+                  "texInfluence",
+                  2
+                ],
+                [
+                  "texIntensity",
+                  0
+                ]
+              ]
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          },
+          {
+            "id": "node_1_write_blit",
+            "stepIndex": 1,
+            "effectKey": null,
+            "uniforms": {
+              "$type": "object",
+              "entries": []
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          }
+        ],
+        "textures": {
+          "$type": "map",
+          "entries": [
+            [
+              "node_0_out",
+              {
+                "$type": "object",
+                "entries": [
+                  [
+                    "width",
+                    256
+                  ],
+                  [
+                    "height",
+                    256
+                  ],
+                  [
+                    "format",
+                    "rgba16f"
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        "globalUniforms": {
+          "$type": "object",
+          "entries": []
+        }
+      },
+      "after": {
+        "passes": [
+          {
+            "id": "node_0_pass_0",
+            "stepIndex": 0,
+            "effectKey": "classicNoisedeck.cellNoise",
+            "uniforms": {
+              "$type": "object",
+              "entries": [
+                [
+                  "shape",
+                  0
+                ],
+                [
+                  "scale",
+                  75
+                ],
+                [
+                  "cellScale",
+                  87
+                ],
+                [
+                  "cellSmooth",
+                  11
+                ],
+                [
+                  "variation",
+                  50
+                ],
+                [
+                  "speed",
+                  1
+                ],
+                [
+                  "paletteMode",
+                  3
+                ],
+                [
+                  "seed",
+                  1
+                ],
+                [
+                  "colorMode",
+                  0
+                ],
+                [
+                  "palette",
+                  1.5
+                ],
+                [
+                  "paletteOffset",
+                  [
+                    0.64,
+                    0.12,
+                    0.84
+                  ]
+                ],
+                [
+                  "cyclePalette",
+                  1
+                ],
+                [
+                  "paletteAmp",
+                  [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                ],
+                [
+                  "rotatePalette",
+                  0
+                ],
+                [
+                  "paletteFreq",
+                  [
+                    1,
+                    1,
+                    1
+                  ]
+                ],
+                [
+                  "repeatPalette",
+                  1
+                ],
+                [
+                  "palettePhase",
+                  [
+                    0.1,
+                    0.25,
+                    0.15
+                  ]
+                ],
+                [
+                  "texInfluence",
+                  2
+                ],
+                [
+                  "texIntensity",
+                  0
+                ]
+              ]
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          },
+          {
+            "id": "node_1_write_blit",
+            "stepIndex": 1,
+            "effectKey": null,
+            "uniforms": {
+              "$type": "object",
+              "entries": []
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          }
+        ],
+        "textures": {
+          "$type": "map",
+          "entries": [
+            [
+              "node_0_out",
+              {
+                "$type": "object",
+                "entries": [
+                  [
+                    "width",
+                    256
+                  ],
+                  [
+                    "height",
+                    256
+                  ],
+                  [
+                    "format",
+                    "rgba16f"
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        "globalUniforms": {
+          "$type": "object",
+          "entries": []
+        }
+      }
+    },
+    {
+      "id": "palette-noninteger-fractional-below-one",
+      "path": "CanvasRenderer.applyStepParameterValues",
+      "source": "search classicNoisedeck\ncellNoise().write(o0)\nrender(o0)\n",
+      "sourceSha256": "64eb59a23856315fdecfc04c0fe7ebb205f17419fb5c3e6ea183731f90d28f5b",
+      "originCaseId": "coverage/classicNoisedeck_cellNoise",
+      "size": [
+        256,
+        256
+      ],
+      "updates": {
+        "$type": "object",
+        "entries": [
+          [
+            "step_0",
+            {
+              "$type": "object",
+              "entries": [
+                [
+                  "palette",
+                  0.5
+                ]
+              ]
+            }
+          ]
+        ]
+      },
+      "before": {
+        "passes": [
+          {
+            "id": "node_0_pass_0",
+            "stepIndex": 0,
+            "effectKey": "classicNoisedeck.cellNoise",
+            "uniforms": {
+              "$type": "object",
+              "entries": [
+                [
+                  "shape",
+                  0
+                ],
+                [
+                  "scale",
+                  75
+                ],
+                [
+                  "cellScale",
+                  87
+                ],
+                [
+                  "cellSmooth",
+                  11
+                ],
+                [
+                  "variation",
+                  50
+                ],
+                [
+                  "speed",
+                  1
+                ],
+                [
+                  "paletteMode",
+                  3
+                ],
+                [
+                  "seed",
+                  1
+                ],
+                [
+                  "colorMode",
+                  0
+                ],
+                [
+                  "palette",
+                  32
+                ],
+                [
+                  "paletteOffset",
+                  [
+                    0.64,
+                    0.12,
+                    0.84
+                  ]
+                ],
+                [
+                  "cyclePalette",
+                  1
+                ],
+                [
+                  "paletteAmp",
+                  [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                ],
+                [
+                  "rotatePalette",
+                  0
+                ],
+                [
+                  "paletteFreq",
+                  [
+                    1,
+                    1,
+                    1
+                  ]
+                ],
+                [
+                  "repeatPalette",
+                  1
+                ],
+                [
+                  "palettePhase",
+                  [
+                    0.1,
+                    0.25,
+                    0.15
+                  ]
+                ],
+                [
+                  "texInfluence",
+                  2
+                ],
+                [
+                  "texIntensity",
+                  0
+                ]
+              ]
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          },
+          {
+            "id": "node_1_write_blit",
+            "stepIndex": 1,
+            "effectKey": null,
+            "uniforms": {
+              "$type": "object",
+              "entries": []
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          }
+        ],
+        "textures": {
+          "$type": "map",
+          "entries": [
+            [
+              "node_0_out",
+              {
+                "$type": "object",
+                "entries": [
+                  [
+                    "width",
+                    256
+                  ],
+                  [
+                    "height",
+                    256
+                  ],
+                  [
+                    "format",
+                    "rgba16f"
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        "globalUniforms": {
+          "$type": "object",
+          "entries": []
+        }
+      },
+      "after": {
+        "passes": [
+          {
+            "id": "node_0_pass_0",
+            "stepIndex": 0,
+            "effectKey": "classicNoisedeck.cellNoise",
+            "uniforms": {
+              "$type": "object",
+              "entries": [
+                [
+                  "shape",
+                  0
+                ],
+                [
+                  "scale",
+                  75
+                ],
+                [
+                  "cellScale",
+                  87
+                ],
+                [
+                  "cellSmooth",
+                  11
+                ],
+                [
+                  "variation",
+                  50
+                ],
+                [
+                  "speed",
+                  1
+                ],
+                [
+                  "paletteMode",
+                  3
+                ],
+                [
+                  "seed",
+                  1
+                ],
+                [
+                  "colorMode",
+                  0
+                ],
+                [
+                  "palette",
+                  0.5
+                ],
+                [
+                  "paletteOffset",
+                  [
+                    0.64,
+                    0.12,
+                    0.84
+                  ]
+                ],
+                [
+                  "cyclePalette",
+                  1
+                ],
+                [
+                  "paletteAmp",
+                  [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                ],
+                [
+                  "rotatePalette",
+                  0
+                ],
+                [
+                  "paletteFreq",
+                  [
+                    1,
+                    1,
+                    1
+                  ]
+                ],
+                [
+                  "repeatPalette",
+                  1
+                ],
+                [
+                  "palettePhase",
+                  [
+                    0.1,
+                    0.25,
+                    0.15
+                  ]
+                ],
+                [
+                  "texInfluence",
+                  2
+                ],
+                [
+                  "texIntensity",
+                  0
+                ]
+              ]
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          },
+          {
+            "id": "node_1_write_blit",
+            "stepIndex": 1,
+            "effectKey": null,
+            "uniforms": {
+              "$type": "object",
+              "entries": []
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          }
+        ],
+        "textures": {
+          "$type": "map",
+          "entries": [
+            [
+              "node_0_out",
+              {
+                "$type": "object",
+                "entries": [
+                  [
+                    "width",
+                    256
+                  ],
+                  [
+                    "height",
+                    256
+                  ],
+                  [
+                    "format",
+                    "rgba16f"
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        "globalUniforms": {
+          "$type": "object",
+          "entries": []
+        }
+      }
+    },
+    {
+      "id": "palette-noninteger-nan",
+      "path": "CanvasRenderer.applyStepParameterValues",
+      "source": "search classicNoisedeck\ncellNoise().write(o0)\nrender(o0)\n",
+      "sourceSha256": "64eb59a23856315fdecfc04c0fe7ebb205f17419fb5c3e6ea183731f90d28f5b",
+      "originCaseId": "coverage/classicNoisedeck_cellNoise",
+      "size": [
+        256,
+        256
+      ],
+      "updates": {
+        "$type": "object",
+        "entries": [
+          [
+            "step_0",
+            {
+              "$type": "object",
+              "entries": [
+                [
+                  "palette",
+                  {
+                    "$type": "number",
+                    "value": "NaN"
+                  }
+                ]
+              ]
+            }
+          ]
+        ]
+      },
+      "before": {
+        "passes": [
+          {
+            "id": "node_0_pass_0",
+            "stepIndex": 0,
+            "effectKey": "classicNoisedeck.cellNoise",
+            "uniforms": {
+              "$type": "object",
+              "entries": [
+                [
+                  "shape",
+                  0
+                ],
+                [
+                  "scale",
+                  75
+                ],
+                [
+                  "cellScale",
+                  87
+                ],
+                [
+                  "cellSmooth",
+                  11
+                ],
+                [
+                  "variation",
+                  50
+                ],
+                [
+                  "speed",
+                  1
+                ],
+                [
+                  "paletteMode",
+                  3
+                ],
+                [
+                  "seed",
+                  1
+                ],
+                [
+                  "colorMode",
+                  0
+                ],
+                [
+                  "palette",
+                  32
+                ],
+                [
+                  "paletteOffset",
+                  [
+                    0.64,
+                    0.12,
+                    0.84
+                  ]
+                ],
+                [
+                  "cyclePalette",
+                  1
+                ],
+                [
+                  "paletteAmp",
+                  [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                ],
+                [
+                  "rotatePalette",
+                  0
+                ],
+                [
+                  "paletteFreq",
+                  [
+                    1,
+                    1,
+                    1
+                  ]
+                ],
+                [
+                  "repeatPalette",
+                  1
+                ],
+                [
+                  "palettePhase",
+                  [
+                    0.1,
+                    0.25,
+                    0.15
+                  ]
+                ],
+                [
+                  "texInfluence",
+                  2
+                ],
+                [
+                  "texIntensity",
+                  0
+                ]
+              ]
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          },
+          {
+            "id": "node_1_write_blit",
+            "stepIndex": 1,
+            "effectKey": null,
+            "uniforms": {
+              "$type": "object",
+              "entries": []
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          }
+        ],
+        "textures": {
+          "$type": "map",
+          "entries": [
+            [
+              "node_0_out",
+              {
+                "$type": "object",
+                "entries": [
+                  [
+                    "width",
+                    256
+                  ],
+                  [
+                    "height",
+                    256
+                  ],
+                  [
+                    "format",
+                    "rgba16f"
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        "globalUniforms": {
+          "$type": "object",
+          "entries": []
+        }
+      },
+      "after": {
+        "passes": [
+          {
+            "id": "node_0_pass_0",
+            "stepIndex": 0,
+            "effectKey": "classicNoisedeck.cellNoise",
+            "uniforms": {
+              "$type": "object",
+              "entries": [
+                [
+                  "shape",
+                  0
+                ],
+                [
+                  "scale",
+                  75
+                ],
+                [
+                  "cellScale",
+                  87
+                ],
+                [
+                  "cellSmooth",
+                  11
+                ],
+                [
+                  "variation",
+                  50
+                ],
+                [
+                  "speed",
+                  1
+                ],
+                [
+                  "paletteMode",
+                  3
+                ],
+                [
+                  "seed",
+                  1
+                ],
+                [
+                  "colorMode",
+                  0
+                ],
+                [
+                  "palette",
+                  {
+                    "$type": "number",
+                    "value": "NaN"
+                  }
+                ],
+                [
+                  "paletteOffset",
+                  [
+                    0.64,
+                    0.12,
+                    0.84
+                  ]
+                ],
+                [
+                  "cyclePalette",
+                  1
+                ],
+                [
+                  "paletteAmp",
+                  [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                ],
+                [
+                  "rotatePalette",
+                  0
+                ],
+                [
+                  "paletteFreq",
+                  [
+                    1,
+                    1,
+                    1
+                  ]
+                ],
+                [
+                  "repeatPalette",
+                  1
+                ],
+                [
+                  "palettePhase",
+                  [
+                    0.1,
+                    0.25,
+                    0.15
+                  ]
+                ],
+                [
+                  "texInfluence",
+                  2
+                ],
+                [
+                  "texIntensity",
+                  0
+                ]
+              ]
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          },
+          {
+            "id": "node_1_write_blit",
+            "stepIndex": 1,
+            "effectKey": null,
+            "uniforms": {
+              "$type": "object",
+              "entries": []
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          }
+        ],
+        "textures": {
+          "$type": "map",
+          "entries": [
+            [
+              "node_0_out",
+              {
+                "$type": "object",
+                "entries": [
+                  [
+                    "width",
+                    256
+                  ],
+                  [
+                    "height",
+                    256
+                  ],
+                  [
+                    "format",
+                    "rgba16f"
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        "globalUniforms": {
+          "$type": "object",
+          "entries": []
+        }
+      }
+    },
+    {
+      "id": "palette-noninteger-malformed-string",
+      "path": "CanvasRenderer.applyStepParameterValues",
+      "source": "search classicNoisedeck\ncellNoise().write(o0)\nrender(o0)\n",
+      "sourceSha256": "64eb59a23856315fdecfc04c0fe7ebb205f17419fb5c3e6ea183731f90d28f5b",
+      "originCaseId": "coverage/classicNoisedeck_cellNoise",
+      "size": [
+        256,
+        256
+      ],
+      "updates": {
+        "$type": "object",
+        "entries": [
+          [
+            "step_0",
+            {
+              "$type": "object",
+              "entries": [
+                [
+                  "palette",
+                  "2px"
+                ]
+              ]
+            }
+          ]
+        ]
+      },
+      "before": {
+        "passes": [
+          {
+            "id": "node_0_pass_0",
+            "stepIndex": 0,
+            "effectKey": "classicNoisedeck.cellNoise",
+            "uniforms": {
+              "$type": "object",
+              "entries": [
+                [
+                  "shape",
+                  0
+                ],
+                [
+                  "scale",
+                  75
+                ],
+                [
+                  "cellScale",
+                  87
+                ],
+                [
+                  "cellSmooth",
+                  11
+                ],
+                [
+                  "variation",
+                  50
+                ],
+                [
+                  "speed",
+                  1
+                ],
+                [
+                  "paletteMode",
+                  3
+                ],
+                [
+                  "seed",
+                  1
+                ],
+                [
+                  "colorMode",
+                  0
+                ],
+                [
+                  "palette",
+                  32
+                ],
+                [
+                  "paletteOffset",
+                  [
+                    0.64,
+                    0.12,
+                    0.84
+                  ]
+                ],
+                [
+                  "cyclePalette",
+                  1
+                ],
+                [
+                  "paletteAmp",
+                  [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                ],
+                [
+                  "rotatePalette",
+                  0
+                ],
+                [
+                  "paletteFreq",
+                  [
+                    1,
+                    1,
+                    1
+                  ]
+                ],
+                [
+                  "repeatPalette",
+                  1
+                ],
+                [
+                  "palettePhase",
+                  [
+                    0.1,
+                    0.25,
+                    0.15
+                  ]
+                ],
+                [
+                  "texInfluence",
+                  2
+                ],
+                [
+                  "texIntensity",
+                  0
+                ]
+              ]
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          },
+          {
+            "id": "node_1_write_blit",
+            "stepIndex": 1,
+            "effectKey": null,
+            "uniforms": {
+              "$type": "object",
+              "entries": []
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          }
+        ],
+        "textures": {
+          "$type": "map",
+          "entries": [
+            [
+              "node_0_out",
+              {
+                "$type": "object",
+                "entries": [
+                  [
+                    "width",
+                    256
+                  ],
+                  [
+                    "height",
+                    256
+                  ],
+                  [
+                    "format",
+                    "rgba16f"
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        "globalUniforms": {
+          "$type": "object",
+          "entries": []
+        }
+      },
+      "after": {
+        "passes": [
+          {
+            "id": "node_0_pass_0",
+            "stepIndex": 0,
+            "effectKey": "classicNoisedeck.cellNoise",
+            "uniforms": {
+              "$type": "object",
+              "entries": [
+                [
+                  "shape",
+                  0
+                ],
+                [
+                  "scale",
+                  75
+                ],
+                [
+                  "cellScale",
+                  87
+                ],
+                [
+                  "cellSmooth",
+                  11
+                ],
+                [
+                  "variation",
+                  50
+                ],
+                [
+                  "speed",
+                  1
+                ],
+                [
+                  "paletteMode",
+                  3
+                ],
+                [
+                  "seed",
+                  1
+                ],
+                [
+                  "colorMode",
+                  0
+                ],
+                [
+                  "palette",
+                  "2px"
+                ],
+                [
+                  "paletteOffset",
+                  [
+                    0.64,
+                    0.12,
+                    0.84
+                  ]
+                ],
+                [
+                  "cyclePalette",
+                  1
+                ],
+                [
+                  "paletteAmp",
+                  [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                ],
+                [
+                  "rotatePalette",
+                  0
+                ],
+                [
+                  "paletteFreq",
+                  [
+                    1,
+                    1,
+                    1
+                  ]
+                ],
+                [
+                  "repeatPalette",
+                  1
+                ],
+                [
+                  "palettePhase",
+                  [
+                    0.1,
+                    0.25,
+                    0.15
+                  ]
+                ],
+                [
+                  "texInfluence",
+                  2
+                ],
+                [
+                  "texIntensity",
+                  0
+                ]
+              ]
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          },
+          {
+            "id": "node_1_write_blit",
+            "stepIndex": 1,
+            "effectKey": null,
+            "uniforms": {
+              "$type": "object",
+              "entries": []
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          }
+        ],
+        "textures": {
+          "$type": "map",
+          "entries": [
+            [
+              "node_0_out",
+              {
+                "$type": "object",
+                "entries": [
+                  [
+                    "width",
+                    256
+                  ],
+                  [
+                    "height",
+                    256
+                  ],
+                  [
+                    "format",
+                    "rgba16f"
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        "globalUniforms": {
+          "$type": "object",
+          "entries": []
+        }
+      }
+    },
+    {
+      "id": "palette-noninteger-nel-numeric-string",
+      "path": "CanvasRenderer.applyStepParameterValues",
+      "source": "search classicNoisedeck\ncellNoise().write(o0)\nrender(o0)\n",
+      "sourceSha256": "64eb59a23856315fdecfc04c0fe7ebb205f17419fb5c3e6ea183731f90d28f5b",
+      "originCaseId": "coverage/classicNoisedeck_cellNoise",
+      "size": [
+        256,
+        256
+      ],
+      "updates": {
+        "$type": "object",
+        "entries": [
+          [
+            "step_0",
+            {
+              "$type": "object",
+              "entries": [
+                [
+                  "palette",
+                  "2"
+                ]
+              ]
+            }
+          ]
+        ]
+      },
+      "before": {
+        "passes": [
+          {
+            "id": "node_0_pass_0",
+            "stepIndex": 0,
+            "effectKey": "classicNoisedeck.cellNoise",
+            "uniforms": {
+              "$type": "object",
+              "entries": [
+                [
+                  "shape",
+                  0
+                ],
+                [
+                  "scale",
+                  75
+                ],
+                [
+                  "cellScale",
+                  87
+                ],
+                [
+                  "cellSmooth",
+                  11
+                ],
+                [
+                  "variation",
+                  50
+                ],
+                [
+                  "speed",
+                  1
+                ],
+                [
+                  "paletteMode",
+                  3
+                ],
+                [
+                  "seed",
+                  1
+                ],
+                [
+                  "colorMode",
+                  0
+                ],
+                [
+                  "palette",
+                  32
+                ],
+                [
+                  "paletteOffset",
+                  [
+                    0.64,
+                    0.12,
+                    0.84
+                  ]
+                ],
+                [
+                  "cyclePalette",
+                  1
+                ],
+                [
+                  "paletteAmp",
+                  [
+                    0.5,
+                    0.5,
+                    0.5
+                  ]
+                ],
+                [
+                  "rotatePalette",
+                  0
+                ],
+                [
+                  "paletteFreq",
+                  [
+                    1,
+                    1,
+                    1
+                  ]
+                ],
+                [
+                  "repeatPalette",
+                  1
+                ],
+                [
+                  "palettePhase",
+                  [
+                    0.1,
+                    0.25,
+                    0.15
+                  ]
+                ],
+                [
+                  "texInfluence",
+                  2
+                ],
+                [
+                  "texIntensity",
+                  0
+                ]
+              ]
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          },
+          {
+            "id": "node_1_write_blit",
+            "stepIndex": 1,
+            "effectKey": null,
+            "uniforms": {
+              "$type": "object",
+              "entries": []
+            },
+            "scopedParams": {
+              "$type": "undefined"
+            },
+            "uniformAliases": {
+              "$type": "undefined"
+            },
+            "inheritsVolumeSize": false
+          }
+        ],
+        "textures": {
+          "$type": "map",
+          "entries": [
+            [
+              "node_0_out",
+              {
+                "$type": "object",
+                "entries": [
+                  [
+                    "width",
+                    256
+                  ],
+                  [
+                    "height",
+                    256
+                  ],
+                  [
+                    "format",
+                    "rgba16f"
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        "globalUniforms": {
+          "$type": "object",
+          "entries": []
+        }
+      },
+      "after": {
+        "passes": [
+          {
+            "id": "node_0_pass_0",
+            "stepIndex": 0,
+            "effectKey": "classicNoisedeck.cellNoise",
+            "uniforms": {
+              "$type": "object",
+              "entries": [
+                [
+                  "shape",
+                  0
+                ],
+                [
+                  "scale",
+                  75
+                ],
+                [
+                  "cellScale",
+                  87
+                ],
+                [
+                  "cellSmooth",
+                  11
+                ],
+                [
+                  "variation",
+                  50
+                ],
+                [
+                  "speed",
+                  1
+                ],
+                [
+                  "paletteMode",
+                  3
+                ],
+                [
+                  "seed",
+                  1
+                ],
+                [
+                  "colorMode",
+                  0
+                ],
+                [
+                  "palette",
+                  "2"
                 ],
                 [
                   "paletteOffset",
@@ -11342,1752 +13068,5 @@
       }
     }
   ],
-  "refusals": [
-    {
-      "id": "palette-refusal-fractional-positive",
-      "path": "CanvasRenderer.applyStepParameterValues",
-      "source": "search classicNoisedeck\ncellNoise().write(o0)\nrender(o0)\n",
-      "sourceSha256": "64eb59a23856315fdecfc04c0fe7ebb205f17419fb5c3e6ea183731f90d28f5b",
-      "originCaseId": "coverage/classicNoisedeck_cellNoise",
-      "size": [
-        256,
-        256
-      ],
-      "updates": {
-        "$type": "object",
-        "entries": [
-          [
-            "step_0",
-            {
-              "$type": "object",
-              "entries": [
-                [
-                  "palette",
-                  1.5
-                ]
-              ]
-            }
-          ]
-        ]
-      },
-      "before": {
-        "passes": [
-          {
-            "id": "node_0_pass_0",
-            "stepIndex": 0,
-            "effectKey": "classicNoisedeck.cellNoise",
-            "uniforms": {
-              "$type": "object",
-              "entries": [
-                [
-                  "shape",
-                  0
-                ],
-                [
-                  "scale",
-                  75
-                ],
-                [
-                  "cellScale",
-                  87
-                ],
-                [
-                  "cellSmooth",
-                  11
-                ],
-                [
-                  "variation",
-                  50
-                ],
-                [
-                  "speed",
-                  1
-                ],
-                [
-                  "paletteMode",
-                  3
-                ],
-                [
-                  "seed",
-                  1
-                ],
-                [
-                  "colorMode",
-                  0
-                ],
-                [
-                  "palette",
-                  32
-                ],
-                [
-                  "paletteOffset",
-                  [
-                    0.64,
-                    0.12,
-                    0.84
-                  ]
-                ],
-                [
-                  "cyclePalette",
-                  1
-                ],
-                [
-                  "paletteAmp",
-                  [
-                    0.5,
-                    0.5,
-                    0.5
-                  ]
-                ],
-                [
-                  "rotatePalette",
-                  0
-                ],
-                [
-                  "paletteFreq",
-                  [
-                    1,
-                    1,
-                    1
-                  ]
-                ],
-                [
-                  "repeatPalette",
-                  1
-                ],
-                [
-                  "palettePhase",
-                  [
-                    0.1,
-                    0.25,
-                    0.15
-                  ]
-                ],
-                [
-                  "texInfluence",
-                  2
-                ],
-                [
-                  "texIntensity",
-                  0
-                ]
-              ]
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          },
-          {
-            "id": "node_1_write_blit",
-            "stepIndex": 1,
-            "effectKey": null,
-            "uniforms": {
-              "$type": "object",
-              "entries": []
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          }
-        ],
-        "textures": {
-          "$type": "map",
-          "entries": [
-            [
-              "node_0_out",
-              {
-                "$type": "object",
-                "entries": [
-                  [
-                    "width",
-                    256
-                  ],
-                  [
-                    "height",
-                    256
-                  ],
-                  [
-                    "format",
-                    "rgba16f"
-                  ]
-                ]
-              }
-            ]
-          ]
-        },
-        "globalUniforms": {
-          "$type": "object",
-          "entries": []
-        }
-      },
-      "after": {
-        "passes": [
-          {
-            "id": "node_0_pass_0",
-            "stepIndex": 0,
-            "effectKey": "classicNoisedeck.cellNoise",
-            "uniforms": {
-              "$type": "object",
-              "entries": [
-                [
-                  "shape",
-                  0
-                ],
-                [
-                  "scale",
-                  75
-                ],
-                [
-                  "cellScale",
-                  87
-                ],
-                [
-                  "cellSmooth",
-                  11
-                ],
-                [
-                  "variation",
-                  50
-                ],
-                [
-                  "speed",
-                  1
-                ],
-                [
-                  "paletteMode",
-                  3
-                ],
-                [
-                  "seed",
-                  1
-                ],
-                [
-                  "colorMode",
-                  0
-                ],
-                [
-                  "palette",
-                  1.5
-                ],
-                [
-                  "paletteOffset",
-                  [
-                    0.64,
-                    0.12,
-                    0.84
-                  ]
-                ],
-                [
-                  "cyclePalette",
-                  1
-                ],
-                [
-                  "paletteAmp",
-                  [
-                    0.5,
-                    0.5,
-                    0.5
-                  ]
-                ],
-                [
-                  "rotatePalette",
-                  0
-                ],
-                [
-                  "paletteFreq",
-                  [
-                    1,
-                    1,
-                    1
-                  ]
-                ],
-                [
-                  "repeatPalette",
-                  1
-                ],
-                [
-                  "palettePhase",
-                  [
-                    0.1,
-                    0.25,
-                    0.15
-                  ]
-                ],
-                [
-                  "texInfluence",
-                  2
-                ],
-                [
-                  "texIntensity",
-                  0
-                ]
-              ]
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          },
-          {
-            "id": "node_1_write_blit",
-            "stepIndex": 1,
-            "effectKey": null,
-            "uniforms": {
-              "$type": "object",
-              "entries": []
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          }
-        ],
-        "textures": {
-          "$type": "map",
-          "entries": [
-            [
-              "node_0_out",
-              {
-                "$type": "object",
-                "entries": [
-                  [
-                    "width",
-                    256
-                  ],
-                  [
-                    "height",
-                    256
-                  ],
-                  [
-                    "format",
-                    "rgba16f"
-                  ]
-                ]
-              }
-            ]
-          ]
-        },
-        "globalUniforms": {
-          "$type": "object",
-          "entries": []
-        }
-      },
-      "error": {
-        "name": "TypeError",
-        "message": "Cannot read properties of undefined (reading 'offset')"
-      }
-    },
-    {
-      "id": "palette-refusal-fractional-below-one",
-      "path": "CanvasRenderer.applyStepParameterValues",
-      "source": "search classicNoisedeck\ncellNoise().write(o0)\nrender(o0)\n",
-      "sourceSha256": "64eb59a23856315fdecfc04c0fe7ebb205f17419fb5c3e6ea183731f90d28f5b",
-      "originCaseId": "coverage/classicNoisedeck_cellNoise",
-      "size": [
-        256,
-        256
-      ],
-      "updates": {
-        "$type": "object",
-        "entries": [
-          [
-            "step_0",
-            {
-              "$type": "object",
-              "entries": [
-                [
-                  "palette",
-                  0.5
-                ]
-              ]
-            }
-          ]
-        ]
-      },
-      "before": {
-        "passes": [
-          {
-            "id": "node_0_pass_0",
-            "stepIndex": 0,
-            "effectKey": "classicNoisedeck.cellNoise",
-            "uniforms": {
-              "$type": "object",
-              "entries": [
-                [
-                  "shape",
-                  0
-                ],
-                [
-                  "scale",
-                  75
-                ],
-                [
-                  "cellScale",
-                  87
-                ],
-                [
-                  "cellSmooth",
-                  11
-                ],
-                [
-                  "variation",
-                  50
-                ],
-                [
-                  "speed",
-                  1
-                ],
-                [
-                  "paletteMode",
-                  3
-                ],
-                [
-                  "seed",
-                  1
-                ],
-                [
-                  "colorMode",
-                  0
-                ],
-                [
-                  "palette",
-                  32
-                ],
-                [
-                  "paletteOffset",
-                  [
-                    0.64,
-                    0.12,
-                    0.84
-                  ]
-                ],
-                [
-                  "cyclePalette",
-                  1
-                ],
-                [
-                  "paletteAmp",
-                  [
-                    0.5,
-                    0.5,
-                    0.5
-                  ]
-                ],
-                [
-                  "rotatePalette",
-                  0
-                ],
-                [
-                  "paletteFreq",
-                  [
-                    1,
-                    1,
-                    1
-                  ]
-                ],
-                [
-                  "repeatPalette",
-                  1
-                ],
-                [
-                  "palettePhase",
-                  [
-                    0.1,
-                    0.25,
-                    0.15
-                  ]
-                ],
-                [
-                  "texInfluence",
-                  2
-                ],
-                [
-                  "texIntensity",
-                  0
-                ]
-              ]
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          },
-          {
-            "id": "node_1_write_blit",
-            "stepIndex": 1,
-            "effectKey": null,
-            "uniforms": {
-              "$type": "object",
-              "entries": []
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          }
-        ],
-        "textures": {
-          "$type": "map",
-          "entries": [
-            [
-              "node_0_out",
-              {
-                "$type": "object",
-                "entries": [
-                  [
-                    "width",
-                    256
-                  ],
-                  [
-                    "height",
-                    256
-                  ],
-                  [
-                    "format",
-                    "rgba16f"
-                  ]
-                ]
-              }
-            ]
-          ]
-        },
-        "globalUniforms": {
-          "$type": "object",
-          "entries": []
-        }
-      },
-      "after": {
-        "passes": [
-          {
-            "id": "node_0_pass_0",
-            "stepIndex": 0,
-            "effectKey": "classicNoisedeck.cellNoise",
-            "uniforms": {
-              "$type": "object",
-              "entries": [
-                [
-                  "shape",
-                  0
-                ],
-                [
-                  "scale",
-                  75
-                ],
-                [
-                  "cellScale",
-                  87
-                ],
-                [
-                  "cellSmooth",
-                  11
-                ],
-                [
-                  "variation",
-                  50
-                ],
-                [
-                  "speed",
-                  1
-                ],
-                [
-                  "paletteMode",
-                  3
-                ],
-                [
-                  "seed",
-                  1
-                ],
-                [
-                  "colorMode",
-                  0
-                ],
-                [
-                  "palette",
-                  0.5
-                ],
-                [
-                  "paletteOffset",
-                  [
-                    0.64,
-                    0.12,
-                    0.84
-                  ]
-                ],
-                [
-                  "cyclePalette",
-                  1
-                ],
-                [
-                  "paletteAmp",
-                  [
-                    0.5,
-                    0.5,
-                    0.5
-                  ]
-                ],
-                [
-                  "rotatePalette",
-                  0
-                ],
-                [
-                  "paletteFreq",
-                  [
-                    1,
-                    1,
-                    1
-                  ]
-                ],
-                [
-                  "repeatPalette",
-                  1
-                ],
-                [
-                  "palettePhase",
-                  [
-                    0.1,
-                    0.25,
-                    0.15
-                  ]
-                ],
-                [
-                  "texInfluence",
-                  2
-                ],
-                [
-                  "texIntensity",
-                  0
-                ]
-              ]
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          },
-          {
-            "id": "node_1_write_blit",
-            "stepIndex": 1,
-            "effectKey": null,
-            "uniforms": {
-              "$type": "object",
-              "entries": []
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          }
-        ],
-        "textures": {
-          "$type": "map",
-          "entries": [
-            [
-              "node_0_out",
-              {
-                "$type": "object",
-                "entries": [
-                  [
-                    "width",
-                    256
-                  ],
-                  [
-                    "height",
-                    256
-                  ],
-                  [
-                    "format",
-                    "rgba16f"
-                  ]
-                ]
-              }
-            ]
-          ]
-        },
-        "globalUniforms": {
-          "$type": "object",
-          "entries": []
-        }
-      },
-      "error": {
-        "name": "TypeError",
-        "message": "Cannot read properties of undefined (reading 'offset')"
-      }
-    },
-    {
-      "id": "palette-refusal-nan",
-      "path": "CanvasRenderer.applyStepParameterValues",
-      "source": "search classicNoisedeck\ncellNoise().write(o0)\nrender(o0)\n",
-      "sourceSha256": "64eb59a23856315fdecfc04c0fe7ebb205f17419fb5c3e6ea183731f90d28f5b",
-      "originCaseId": "coverage/classicNoisedeck_cellNoise",
-      "size": [
-        256,
-        256
-      ],
-      "updates": {
-        "$type": "object",
-        "entries": [
-          [
-            "step_0",
-            {
-              "$type": "object",
-              "entries": [
-                [
-                  "palette",
-                  {
-                    "$type": "number",
-                    "value": "NaN"
-                  }
-                ]
-              ]
-            }
-          ]
-        ]
-      },
-      "before": {
-        "passes": [
-          {
-            "id": "node_0_pass_0",
-            "stepIndex": 0,
-            "effectKey": "classicNoisedeck.cellNoise",
-            "uniforms": {
-              "$type": "object",
-              "entries": [
-                [
-                  "shape",
-                  0
-                ],
-                [
-                  "scale",
-                  75
-                ],
-                [
-                  "cellScale",
-                  87
-                ],
-                [
-                  "cellSmooth",
-                  11
-                ],
-                [
-                  "variation",
-                  50
-                ],
-                [
-                  "speed",
-                  1
-                ],
-                [
-                  "paletteMode",
-                  3
-                ],
-                [
-                  "seed",
-                  1
-                ],
-                [
-                  "colorMode",
-                  0
-                ],
-                [
-                  "palette",
-                  32
-                ],
-                [
-                  "paletteOffset",
-                  [
-                    0.64,
-                    0.12,
-                    0.84
-                  ]
-                ],
-                [
-                  "cyclePalette",
-                  1
-                ],
-                [
-                  "paletteAmp",
-                  [
-                    0.5,
-                    0.5,
-                    0.5
-                  ]
-                ],
-                [
-                  "rotatePalette",
-                  0
-                ],
-                [
-                  "paletteFreq",
-                  [
-                    1,
-                    1,
-                    1
-                  ]
-                ],
-                [
-                  "repeatPalette",
-                  1
-                ],
-                [
-                  "palettePhase",
-                  [
-                    0.1,
-                    0.25,
-                    0.15
-                  ]
-                ],
-                [
-                  "texInfluence",
-                  2
-                ],
-                [
-                  "texIntensity",
-                  0
-                ]
-              ]
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          },
-          {
-            "id": "node_1_write_blit",
-            "stepIndex": 1,
-            "effectKey": null,
-            "uniforms": {
-              "$type": "object",
-              "entries": []
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          }
-        ],
-        "textures": {
-          "$type": "map",
-          "entries": [
-            [
-              "node_0_out",
-              {
-                "$type": "object",
-                "entries": [
-                  [
-                    "width",
-                    256
-                  ],
-                  [
-                    "height",
-                    256
-                  ],
-                  [
-                    "format",
-                    "rgba16f"
-                  ]
-                ]
-              }
-            ]
-          ]
-        },
-        "globalUniforms": {
-          "$type": "object",
-          "entries": []
-        }
-      },
-      "after": {
-        "passes": [
-          {
-            "id": "node_0_pass_0",
-            "stepIndex": 0,
-            "effectKey": "classicNoisedeck.cellNoise",
-            "uniforms": {
-              "$type": "object",
-              "entries": [
-                [
-                  "shape",
-                  0
-                ],
-                [
-                  "scale",
-                  75
-                ],
-                [
-                  "cellScale",
-                  87
-                ],
-                [
-                  "cellSmooth",
-                  11
-                ],
-                [
-                  "variation",
-                  50
-                ],
-                [
-                  "speed",
-                  1
-                ],
-                [
-                  "paletteMode",
-                  3
-                ],
-                [
-                  "seed",
-                  1
-                ],
-                [
-                  "colorMode",
-                  0
-                ],
-                [
-                  "palette",
-                  {
-                    "$type": "number",
-                    "value": "NaN"
-                  }
-                ],
-                [
-                  "paletteOffset",
-                  [
-                    0.64,
-                    0.12,
-                    0.84
-                  ]
-                ],
-                [
-                  "cyclePalette",
-                  1
-                ],
-                [
-                  "paletteAmp",
-                  [
-                    0.5,
-                    0.5,
-                    0.5
-                  ]
-                ],
-                [
-                  "rotatePalette",
-                  0
-                ],
-                [
-                  "paletteFreq",
-                  [
-                    1,
-                    1,
-                    1
-                  ]
-                ],
-                [
-                  "repeatPalette",
-                  1
-                ],
-                [
-                  "palettePhase",
-                  [
-                    0.1,
-                    0.25,
-                    0.15
-                  ]
-                ],
-                [
-                  "texInfluence",
-                  2
-                ],
-                [
-                  "texIntensity",
-                  0
-                ]
-              ]
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          },
-          {
-            "id": "node_1_write_blit",
-            "stepIndex": 1,
-            "effectKey": null,
-            "uniforms": {
-              "$type": "object",
-              "entries": []
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          }
-        ],
-        "textures": {
-          "$type": "map",
-          "entries": [
-            [
-              "node_0_out",
-              {
-                "$type": "object",
-                "entries": [
-                  [
-                    "width",
-                    256
-                  ],
-                  [
-                    "height",
-                    256
-                  ],
-                  [
-                    "format",
-                    "rgba16f"
-                  ]
-                ]
-              }
-            ]
-          ]
-        },
-        "globalUniforms": {
-          "$type": "object",
-          "entries": []
-        }
-      },
-      "error": {
-        "name": "TypeError",
-        "message": "Cannot read properties of undefined (reading 'offset')"
-      }
-    },
-    {
-      "id": "palette-refusal-malformed-string",
-      "path": "CanvasRenderer.applyStepParameterValues",
-      "source": "search classicNoisedeck\ncellNoise().write(o0)\nrender(o0)\n",
-      "sourceSha256": "64eb59a23856315fdecfc04c0fe7ebb205f17419fb5c3e6ea183731f90d28f5b",
-      "originCaseId": "coverage/classicNoisedeck_cellNoise",
-      "size": [
-        256,
-        256
-      ],
-      "updates": {
-        "$type": "object",
-        "entries": [
-          [
-            "step_0",
-            {
-              "$type": "object",
-              "entries": [
-                [
-                  "palette",
-                  "2px"
-                ]
-              ]
-            }
-          ]
-        ]
-      },
-      "before": {
-        "passes": [
-          {
-            "id": "node_0_pass_0",
-            "stepIndex": 0,
-            "effectKey": "classicNoisedeck.cellNoise",
-            "uniforms": {
-              "$type": "object",
-              "entries": [
-                [
-                  "shape",
-                  0
-                ],
-                [
-                  "scale",
-                  75
-                ],
-                [
-                  "cellScale",
-                  87
-                ],
-                [
-                  "cellSmooth",
-                  11
-                ],
-                [
-                  "variation",
-                  50
-                ],
-                [
-                  "speed",
-                  1
-                ],
-                [
-                  "paletteMode",
-                  3
-                ],
-                [
-                  "seed",
-                  1
-                ],
-                [
-                  "colorMode",
-                  0
-                ],
-                [
-                  "palette",
-                  32
-                ],
-                [
-                  "paletteOffset",
-                  [
-                    0.64,
-                    0.12,
-                    0.84
-                  ]
-                ],
-                [
-                  "cyclePalette",
-                  1
-                ],
-                [
-                  "paletteAmp",
-                  [
-                    0.5,
-                    0.5,
-                    0.5
-                  ]
-                ],
-                [
-                  "rotatePalette",
-                  0
-                ],
-                [
-                  "paletteFreq",
-                  [
-                    1,
-                    1,
-                    1
-                  ]
-                ],
-                [
-                  "repeatPalette",
-                  1
-                ],
-                [
-                  "palettePhase",
-                  [
-                    0.1,
-                    0.25,
-                    0.15
-                  ]
-                ],
-                [
-                  "texInfluence",
-                  2
-                ],
-                [
-                  "texIntensity",
-                  0
-                ]
-              ]
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          },
-          {
-            "id": "node_1_write_blit",
-            "stepIndex": 1,
-            "effectKey": null,
-            "uniforms": {
-              "$type": "object",
-              "entries": []
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          }
-        ],
-        "textures": {
-          "$type": "map",
-          "entries": [
-            [
-              "node_0_out",
-              {
-                "$type": "object",
-                "entries": [
-                  [
-                    "width",
-                    256
-                  ],
-                  [
-                    "height",
-                    256
-                  ],
-                  [
-                    "format",
-                    "rgba16f"
-                  ]
-                ]
-              }
-            ]
-          ]
-        },
-        "globalUniforms": {
-          "$type": "object",
-          "entries": []
-        }
-      },
-      "after": {
-        "passes": [
-          {
-            "id": "node_0_pass_0",
-            "stepIndex": 0,
-            "effectKey": "classicNoisedeck.cellNoise",
-            "uniforms": {
-              "$type": "object",
-              "entries": [
-                [
-                  "shape",
-                  0
-                ],
-                [
-                  "scale",
-                  75
-                ],
-                [
-                  "cellScale",
-                  87
-                ],
-                [
-                  "cellSmooth",
-                  11
-                ],
-                [
-                  "variation",
-                  50
-                ],
-                [
-                  "speed",
-                  1
-                ],
-                [
-                  "paletteMode",
-                  3
-                ],
-                [
-                  "seed",
-                  1
-                ],
-                [
-                  "colorMode",
-                  0
-                ],
-                [
-                  "palette",
-                  "2px"
-                ],
-                [
-                  "paletteOffset",
-                  [
-                    0.64,
-                    0.12,
-                    0.84
-                  ]
-                ],
-                [
-                  "cyclePalette",
-                  1
-                ],
-                [
-                  "paletteAmp",
-                  [
-                    0.5,
-                    0.5,
-                    0.5
-                  ]
-                ],
-                [
-                  "rotatePalette",
-                  0
-                ],
-                [
-                  "paletteFreq",
-                  [
-                    1,
-                    1,
-                    1
-                  ]
-                ],
-                [
-                  "repeatPalette",
-                  1
-                ],
-                [
-                  "palettePhase",
-                  [
-                    0.1,
-                    0.25,
-                    0.15
-                  ]
-                ],
-                [
-                  "texInfluence",
-                  2
-                ],
-                [
-                  "texIntensity",
-                  0
-                ]
-              ]
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          },
-          {
-            "id": "node_1_write_blit",
-            "stepIndex": 1,
-            "effectKey": null,
-            "uniforms": {
-              "$type": "object",
-              "entries": []
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          }
-        ],
-        "textures": {
-          "$type": "map",
-          "entries": [
-            [
-              "node_0_out",
-              {
-                "$type": "object",
-                "entries": [
-                  [
-                    "width",
-                    256
-                  ],
-                  [
-                    "height",
-                    256
-                  ],
-                  [
-                    "format",
-                    "rgba16f"
-                  ]
-                ]
-              }
-            ]
-          ]
-        },
-        "globalUniforms": {
-          "$type": "object",
-          "entries": []
-        }
-      },
-      "error": {
-        "name": "TypeError",
-        "message": "Cannot read properties of undefined (reading 'offset')"
-      }
-    },
-    {
-      "id": "palette-refusal-nel-numeric-string",
-      "path": "CanvasRenderer.applyStepParameterValues",
-      "source": "search classicNoisedeck\ncellNoise().write(o0)\nrender(o0)\n",
-      "sourceSha256": "64eb59a23856315fdecfc04c0fe7ebb205f17419fb5c3e6ea183731f90d28f5b",
-      "originCaseId": "coverage/classicNoisedeck_cellNoise",
-      "size": [
-        256,
-        256
-      ],
-      "updates": {
-        "$type": "object",
-        "entries": [
-          [
-            "step_0",
-            {
-              "$type": "object",
-              "entries": [
-                [
-                  "palette",
-                  "2"
-                ]
-              ]
-            }
-          ]
-        ]
-      },
-      "before": {
-        "passes": [
-          {
-            "id": "node_0_pass_0",
-            "stepIndex": 0,
-            "effectKey": "classicNoisedeck.cellNoise",
-            "uniforms": {
-              "$type": "object",
-              "entries": [
-                [
-                  "shape",
-                  0
-                ],
-                [
-                  "scale",
-                  75
-                ],
-                [
-                  "cellScale",
-                  87
-                ],
-                [
-                  "cellSmooth",
-                  11
-                ],
-                [
-                  "variation",
-                  50
-                ],
-                [
-                  "speed",
-                  1
-                ],
-                [
-                  "paletteMode",
-                  3
-                ],
-                [
-                  "seed",
-                  1
-                ],
-                [
-                  "colorMode",
-                  0
-                ],
-                [
-                  "palette",
-                  32
-                ],
-                [
-                  "paletteOffset",
-                  [
-                    0.64,
-                    0.12,
-                    0.84
-                  ]
-                ],
-                [
-                  "cyclePalette",
-                  1
-                ],
-                [
-                  "paletteAmp",
-                  [
-                    0.5,
-                    0.5,
-                    0.5
-                  ]
-                ],
-                [
-                  "rotatePalette",
-                  0
-                ],
-                [
-                  "paletteFreq",
-                  [
-                    1,
-                    1,
-                    1
-                  ]
-                ],
-                [
-                  "repeatPalette",
-                  1
-                ],
-                [
-                  "palettePhase",
-                  [
-                    0.1,
-                    0.25,
-                    0.15
-                  ]
-                ],
-                [
-                  "texInfluence",
-                  2
-                ],
-                [
-                  "texIntensity",
-                  0
-                ]
-              ]
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          },
-          {
-            "id": "node_1_write_blit",
-            "stepIndex": 1,
-            "effectKey": null,
-            "uniforms": {
-              "$type": "object",
-              "entries": []
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          }
-        ],
-        "textures": {
-          "$type": "map",
-          "entries": [
-            [
-              "node_0_out",
-              {
-                "$type": "object",
-                "entries": [
-                  [
-                    "width",
-                    256
-                  ],
-                  [
-                    "height",
-                    256
-                  ],
-                  [
-                    "format",
-                    "rgba16f"
-                  ]
-                ]
-              }
-            ]
-          ]
-        },
-        "globalUniforms": {
-          "$type": "object",
-          "entries": []
-        }
-      },
-      "after": {
-        "passes": [
-          {
-            "id": "node_0_pass_0",
-            "stepIndex": 0,
-            "effectKey": "classicNoisedeck.cellNoise",
-            "uniforms": {
-              "$type": "object",
-              "entries": [
-                [
-                  "shape",
-                  0
-                ],
-                [
-                  "scale",
-                  75
-                ],
-                [
-                  "cellScale",
-                  87
-                ],
-                [
-                  "cellSmooth",
-                  11
-                ],
-                [
-                  "variation",
-                  50
-                ],
-                [
-                  "speed",
-                  1
-                ],
-                [
-                  "paletteMode",
-                  3
-                ],
-                [
-                  "seed",
-                  1
-                ],
-                [
-                  "colorMode",
-                  0
-                ],
-                [
-                  "palette",
-                  "2"
-                ],
-                [
-                  "paletteOffset",
-                  [
-                    0.64,
-                    0.12,
-                    0.84
-                  ]
-                ],
-                [
-                  "cyclePalette",
-                  1
-                ],
-                [
-                  "paletteAmp",
-                  [
-                    0.5,
-                    0.5,
-                    0.5
-                  ]
-                ],
-                [
-                  "rotatePalette",
-                  0
-                ],
-                [
-                  "paletteFreq",
-                  [
-                    1,
-                    1,
-                    1
-                  ]
-                ],
-                [
-                  "repeatPalette",
-                  1
-                ],
-                [
-                  "palettePhase",
-                  [
-                    0.1,
-                    0.25,
-                    0.15
-                  ]
-                ],
-                [
-                  "texInfluence",
-                  2
-                ],
-                [
-                  "texIntensity",
-                  0
-                ]
-              ]
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          },
-          {
-            "id": "node_1_write_blit",
-            "stepIndex": 1,
-            "effectKey": null,
-            "uniforms": {
-              "$type": "object",
-              "entries": []
-            },
-            "scopedParams": {
-              "$type": "undefined"
-            },
-            "uniformAliases": {
-              "$type": "undefined"
-            },
-            "inheritsVolumeSize": false
-          }
-        ],
-        "textures": {
-          "$type": "map",
-          "entries": [
-            [
-              "node_0_out",
-              {
-                "$type": "object",
-                "entries": [
-                  [
-                    "width",
-                    256
-                  ],
-                  [
-                    "height",
-                    256
-                  ],
-                  [
-                    "format",
-                    "rgba16f"
-                  ]
-                ]
-              }
-            ]
-          ]
-        },
-        "globalUniforms": {
-          "$type": "object",
-          "entries": []
-        }
-      },
-      "error": {
-        "name": "TypeError",
-        "message": "Cannot read properties of undefined (reading 'offset')"
-      }
-    }
-  ]
+  "refusals": []
 }

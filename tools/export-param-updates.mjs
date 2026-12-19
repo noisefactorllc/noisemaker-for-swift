@@ -42,8 +42,8 @@ const FIXTURES = [
   ...[
     ['fractional-positive', 1.5], ['fractional-below-one', 0.5],
     ['nan', NaN], ['malformed-string', '2px'], ['nel-numeric-string', '\u00852']
-  ].map(([suffix, palette]) => ({ id: `palette-refusal-${suffix}`,
-    origin: 'coverage/classicNoisedeck_cellNoise', expectError: 'TypeError',
+  ].map(([suffix, palette]) => ({ id: `palette-noninteger-${suffix}`,
+    origin: 'coverage/classicNoisedeck_cellNoise',
     path: 'CanvasRenderer.applyStepParameterValues', updates: { step_0: { palette } } })),
   { id: 'int-string-prefix', origin: 'coverage/synth_noise',
     path: 'CanvasRenderer.applyStepParameterValues', updates: { step_0: { octaves: '12.5' } } },
