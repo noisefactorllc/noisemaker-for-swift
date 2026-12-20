@@ -1,11 +1,11 @@
 {
   "authority": {
     "repository": "https://github.com/noisefactorllc/noisemaker",
-    "commit": "54fd20b945a4bc5dd0a83af589f1f8fd18fa9770",
-    "sourceManifestSha256": "d9e520f52e5318edbe0c88cab11afd26d9efa0bb0cfd0e7a4529f046bde9060b",
+    "commit": "c6e427f0867f4df52ae6789255c0946d9e82151d",
+    "sourceManifestSha256": "eeb2d007d9f0da36d05ef5ad0e01f6ab7ab58c2b053dd01e740b3aa18ca14bb9",
     "licenseSha256": "43a6f2220dbf51b83fdaf43cfa520e34fac2d64669b3403211bcb62f546afe7c"
   },
-  "corpusSha256": "53fc9621769285364da6e717fca631f231132703ae819ae2b5042cae6645a2ea",
+  "corpusSha256": "1a26a8650db6dc8c9b9e21959ff0e8ecb7c524a15a886a017138c865999e7b20",
   "cases": [
     {
       "id": "curated/blender_bb_only",

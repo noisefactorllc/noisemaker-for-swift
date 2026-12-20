@@ -112,6 +112,9 @@ public final class NoisemakerRenderer {
     private let texturePool: TexturePool
     private var feedbackState: FeedbackState?
     private var computeStorageBuffers: [String: ComputeStorageRecord] = [:]
+    private var depthTextures: [String: MTLTexture] = [:]
+    private var depthTextureOrder: [String] = []
+    private static let depthTextureCacheLimit = 4
     private var retired = false
     private var feedbackResampler: FeedbackResampler?
     let frameCoordinator = FrameCoordinator()
@@ -487,6 +490,8 @@ public final class NoisemakerRenderer {
     /// the purge can no longer repopulate the storage.
     public func reclaimAfterSwap() {
         texturePool.purge()
+        depthTextures.removeAll()
+        depthTextureOrder.removeAll()
     }
 
     var pooledIdleBytes: Int { texturePool.cachedBytes }
@@ -703,15 +708,10 @@ public final class NoisemakerRenderer {
             descriptor.colorAttachments[index].clearColor = MTLClearColorMake(0, 0, 0, 0)
         }
         if prepared.depthStencil != nil {
-            let depthDescriptor = MTLTextureDescriptor.texture2DDescriptor(
-                pixelFormat: .depth32Float, width: first.width, height: first.height,
-                mipmapped: false)
-            depthDescriptor.storageMode = .private
-            depthDescriptor.usage = .renderTarget
-            let depth = try texturePool.checkout(descriptor: depthDescriptor)
+            let depth = try depthTexture(width: first.width, height: first.height)
             retained.append(depth)
-            descriptor.depthAttachment.texture = depth.texture
-            descriptor.depthAttachment.loadAction = .clear
+            descriptor.depthAttachment.texture = depth
+            descriptor.depthAttachment.loadAction = Self.depthLoadAction(clear: pass.raw.field("clear"))
             descriptor.depthAttachment.storeAction = .store
             descriptor.depthAttachment.clearDepth = 1
         }
@@ -988,6 +988,34 @@ public final class NoisemakerRenderer {
             encoder.endEncoding()
             throw error
         }
+    }
+
+    private func depthTexture(width: Int, height: Int) throws -> MTLTexture {
+        let key = "\(width)x\(height)"
+        if let cached = depthTextures[key] {
+            depthTextureOrder.removeAll { $0 == key }
+            depthTextureOrder.append(key)
+            return cached
+        }
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .depth32Float, width: width, height: height,
+            mipmapped: false)
+        descriptor.storageMode = .private
+        descriptor.usage = .renderTarget
+        guard let texture = device.makeTexture(descriptor: descriptor) else {
+            throw GraphDiagnostic.missing("Metal depth texture allocation")
+        }
+        depthTextures[key] = texture
+        depthTextureOrder.append(key)
+        while depthTextureOrder.count > Self.depthTextureCacheLimit {
+            depthTextures.removeValue(forKey: depthTextureOrder.removeFirst())
+        }
+        return texture
+    }
+
+    static func depthLoadAction(clear: GraphValue?) -> MTLLoadAction {
+        if let clear, case .bool(false) = clear { return .load }
+        return .clear
     }
 
     private static func pixelFormat(_ format: String) throws -> MTLPixelFormat {
