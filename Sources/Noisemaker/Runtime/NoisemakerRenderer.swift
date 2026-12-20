@@ -695,6 +695,60 @@ public final class NoisemakerRenderer {
         }
     }
 
+    /// Resolve an authored `pass.viewport` into a Metal viewport rectangle.
+    /// `Pipeline.resolvePassViewport` resolves the spec against the pipeline
+    /// canvas with the pass uniforms and leaves an already-numeric box
+    /// unchanged; each backend then hands the numbers to its render pass
+    /// encoder, which clips the rectangle to the attachment.
+    private func renderViewport(_ pass: GraphPass) throws -> MTLViewport? {
+        guard let spec = pass.raw.field("viewport"), !spec.isUndefined else { return nil }
+        guard spec.objectFields != nil else {
+            throw GraphDiagnostic.unsupported("pass \(pass.id) viewport specification")
+        }
+        if let x = spec.field("x")?.numberValue, x.isFinite,
+           let y = spec.field("y")?.numberValue, y.isFinite,
+           let w = spec.field("w")?.numberValue, w.isFinite,
+           let h = spec.field("h")?.numberValue, h.isFinite {
+            return MTLViewport(originX: x, originY: y, width: w, height: h, znear: 0, zfar: 1)
+        }
+        var parameters = graph.dimensionParameters
+        for field in pass.uniforms {
+            if let number = field.value.numberValue { parameters[field.name] = number }
+        }
+        // An absent spec field is a default; resolvePassViewport reads `w` then
+        // `width`, and `h` then `height`, and treats an unusable first name as
+        // absent.
+        func first(_ names: String...) -> GraphValue? {
+            for name in names {
+                if let value = spec.field(name), !value.isUndefined { return value }
+            }
+            return nil
+        }
+        func resolve(_ value: GraphValue?, screen: Int, minimum: Int, fallback: Int,
+                     _ name: String) throws -> Double {
+            guard let value else { return Double(fallback) }
+            if let number = value.numberValue {
+                guard number.isFinite else {
+                    throw GraphDiagnostic.unsupported("pass \(pass.id) viewport \(name)")
+                }
+                return max(Double(minimum), number.rounded(.down))
+            }
+            let dimension = try GraphDimension.decode(value,
+                context: "pass \(pass.id) viewport \(name)")
+            return Double(try dimension.resolve(screen: screen, parameters: parameters,
+                minimum: minimum))
+        }
+        // resolvePassViewport reads the origins with min 0 and defaults a
+        // missing width or height to the canvas dimension.
+        let x = try resolve(first("x"), screen: size.width, minimum: 0, fallback: 0, "x")
+        let y = try resolve(first("y"), screen: size.height, minimum: 0, fallback: 0, "y")
+        let w = try resolve(first("w", "width"),
+            screen: size.width, minimum: 1, fallback: size.width, "width")
+        let h = try resolve(first("h", "height"),
+            screen: size.height, minimum: 1, fallback: size.height, "height")
+        return MTLViewport(originX: x, originY: y, width: w, height: h, znear: 0, zfar: 1)
+    }
+
     private func encodeRender(_ prepared: PreparedRenderPass, pipeline: MTLRenderPipelineState,
                               targets: PassTargets, frame: FrameState,
                               command: MTLCommandBuffer, retained: inout [AnyObject],
@@ -734,6 +788,9 @@ public final class NoisemakerRenderer {
         }
         encoder.label = pass.id
         encoder.setRenderPipelineState(pipeline)
+        if let viewport = try renderViewport(pass) {
+            encoder.setViewport(viewport)
+        }
         if let depth = prepared.depthStencil {
             encoder.setDepthStencilState(depth)
             encoder.setCullMode(.back)

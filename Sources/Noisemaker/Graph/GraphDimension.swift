@@ -104,7 +104,9 @@ public enum GraphDimension {
         throw GraphDiagnostic.unsupported("\(context) dimension is not supported")
     }
 
-    func resolve(screen: Int, parameters: [String: Double]) throws -> Int {
+    /// `minimum` is `Pipeline.resolveDimension`'s `min` option: texture sizes use
+    /// the default 1, while a viewport origin passes 0 so a zero origin survives.
+    func resolve(screen: Int, parameters: [String: Double], minimum: Int = 1) throws -> Int {
         let value: Double
         switch self {
         case .screen: value = Double(screen)
@@ -114,7 +116,7 @@ public enum GraphDimension {
             var scaled = (Double(screen) * factor).rounded(.down)
             if let minimum { scaled = max(minimum, scaled) }
             if let maximum { scaled = min(maximum, scaled) }
-            value = max(1, scaled)
+            value = scaled
         case .parameter(let name, let fallback, let power, let multiply, let nonfiniteFallback):
             // Pipeline.resolveDimension does not evaluate function-valued or
             // other nonnumeric parameters; they take the nonfinite fallback.
@@ -133,7 +135,7 @@ public enum GraphDimension {
         guard value.isFinite else {
             throw GraphDiagnostic.unsupported("resolved texture dimension \(value) is not finite")
         }
-        let resolved = max(1, value.rounded(.down))
+        let resolved = max(Double(minimum), value.rounded(.down))
         guard resolved <= 16_384 else {
             throw GraphDiagnostic.unsupported("resolved texture dimension \(value) exceeds device subset")
         }
