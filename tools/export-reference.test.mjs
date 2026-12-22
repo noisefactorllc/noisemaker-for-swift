@@ -6,7 +6,7 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSyn
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { encode, fullTokenView, countDefineVariants, captureProtocols, fetchVerifiedArchive, sourceIdentity, loadCatalogDefinition, expandWgslIncludes } from './export-reference.mjs'
+import { encode, fullTokenView, countDefineVariants, captureProtocols, fetchVerifiedArchive, sourceIdentity, sourceManifest, loadCatalogDefinition, expandWgslIncludes } from './export-reference.mjs'
 
 const lock = JSON.parse(readFileSync('parity/reference.json', 'utf8'))
 let sharedArchive
@@ -170,6 +170,27 @@ test('fallback fetches and verifies the pinned commit without a branch or worktr
     assert.equal(readFileSync(join(archive.root, 'shaders/src/runtime/default-shaders.js'), 'utf8'),
       readFileSync(join(referenceRoot(), 'shaders/src/runtime/default-shaders.js'), 'utf8'))
   } finally { archive.cleanup() }
+})
+
+test('an assembled authority binds the Hub pin, wrappers and shared shader bytes', () => {
+  const root = mkdtempSync(join(tmpdir(), 'nm-swift-manifest-'))
+  try {
+    const inputs = ['hub.json', 'package.json', 'share/palettes.json', 'shaders/effects/manifest.json',
+      'shaders/effects/nano/abaloneFault/definition.js', 'shaders/shared/hash.wgsl']
+    for (const file of inputs) {
+      mkdirSync(join(root, file, '..'), { recursive: true })
+      writeFileSync(join(root, file), '{}')
+    }
+    const pin = { ...lock, licenseSha256: null, sourceManifestSha256: sourceManifest(root, lock).contentSha256 }
+    assert.throws(() => sourceIdentity(root, { ...pin, sourceManifestSha256: null }, true), /requires a pinned source manifest hash/)
+    assert.equal(sourceIdentity(root, pin, true), pin.commit)
+    assert.equal(sourceIdentity(root, pin), pin.commit)
+    for (const file of inputs) {
+      appendFileSync(join(root, file), ' ')
+      assert.throws(() => sourceIdentity(root, pin), /source hash mismatch/)
+      writeFileSync(join(root, file), '{}')
+    }
+  } finally { rmSync(root, { recursive: true, force: true }) }
 })
 
 test('authority refuses an untracked shader helper or effect', () => {

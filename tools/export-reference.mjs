@@ -189,6 +189,7 @@ function filesUnder(dir, suffix) {
 
 export function authorityInputs(ref) {
   return [join(ref, 'package.json'), join(ref, 'share/palettes.json'),
+    ...(existsSync(join(ref, 'hub.json')) ? [join(ref, 'hub.json')] : []),
     ...filesUnder(join(ref, 'share/meshes'), ''),
     ...filesUnder(join(ref, 'demo/shaders'), ''),
     ...filesUnder(join(ref, 'vendor/shade-mcp/harness'), '.js'),
@@ -211,22 +212,27 @@ export function sourceIdentity(ref, lock, verifiedArchive = false) {
   if (lock.licenseSha256 && sha256(readFileSync(join(ref, 'LICENSE'))) !== lock.licenseSha256) {
     throw new Error('authority license hash mismatch')
   }
-  if (verifiedArchive) return lock.commit
-  if (!existsSync(join(ref, '.git'))) {
+  const hub = existsSync(join(ref, 'hub.json'))
+  const archive = !existsSync(join(ref, '.git'))
+  if (verifiedArchive && !hub) return lock.commit
+  if (archive || hub) {
     if (!lock.sourceManifestSha256) throw new Error('archive authority requires a pinned source manifest hash')
     const found = sourceManifest(ref, lock).contentSha256
     if (found !== lock.sourceManifestSha256) throw new Error(`archive authority source hash mismatch: ${found}`)
-    return lock.commit
+    if (archive) return lock.commit
   }
   const head = execFileSync('git', ['-C', ref, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
   if (head !== lock.commit) throw new Error(`authority commit mismatch: expected ${lock.commit}, found ${head}`)
-  const statusPaths = ['package.json', 'share/palettes.json', 'share/meshes', 'shaders/src', 'shaders/effects', 'shaders/shared', 'demo/shaders', 'vendor/shade-mcp/harness']
+  const statusPaths = ['hub.json', 'package.json', 'share/palettes.json', 'share/meshes', 'shaders/src', 'shaders/effects', 'shaders/shared', 'demo/shaders', 'vendor/shade-mcp/harness']
   const dirty = execFileSync('git', ['-C', ref, 'status', '--porcelain', '--untracked-files=all', '--', ...statusPaths], { encoding: 'utf8' }).trim()
   if (dirty) throw new Error('authority shader source has local modifications or untracked files')
   const tracked = new Set(execFileSync('git', ['-C', ref, 'ls-files', '-z', '--', ...statusPaths])
     .toString('utf8').split('\0').filter(Boolean))
   for (const path of authorityInputs(ref)) {
-    if (!tracked.has(relative(ref, path).replaceAll('\\', '/'))) throw new Error(`authority contains an untracked or ignored source: ${relative(ref, path)}`)
+    const name = relative(ref, path).replaceAll('\\', '/')
+    // The locked manifest authenticates prepared Hub files outside the engine index.
+    if (hub && (name.startsWith('shaders/effects/') || name.startsWith('shaders/shared/'))) continue
+    if (!tracked.has(name)) throw new Error(`authority contains an untracked or ignored source: ${relative(ref, path)}`)
   }
   return head
 }
@@ -236,21 +242,35 @@ export function sourceIdentity(ref, lock, verifiedArchive = false) {
 // branch, checkout, worktree, or persistent sibling repository is created.
 export function fetchVerifiedArchive(lock, fetchUrl = REPOSITORY) {
   const temporary = mkdtempSync(join(tmpdir(), 'nm-swift-authority-'))
-  const bare = join(temporary, 'objects.git')
   const root = join(temporary, 'source')
-  const paths = ['LICENSE', 'package.json', 'share/palettes.json', 'share/meshes', 'shaders/src', 'shaders/effects', 'demo/shaders', 'vendor/shade-mcp/harness']
+  const bare = join(root, '.git')
+  const paths = ['LICENSE', 'package.json', 'share/palettes.json', 'share/meshes', 'shaders/src', 'demo/shaders', 'vendor/shade-mcp/harness']
   try {
     execFileSync('git', ['init', '--bare', bare], { stdio: 'ignore' })
     execFileSync('git', ['--git-dir', bare, 'fetch', '--depth=1', fetchUrl, lock.commit], { stdio: 'pipe', maxBuffer: 1 << 20 })
     const fetched = execFileSync('git', ['--git-dir', bare, 'rev-parse', 'FETCH_HEAD'], { encoding: 'utf8' }).trim()
     if (fetched !== lock.commit) throw new Error(`fetched authority mismatch: expected ${lock.commit}, found ${fetched}`)
-    const hasShared = execFileSync('git', ['--git-dir', bare, 'ls-tree', '--name-only', fetched, 'shaders/shared'], { encoding: 'utf8' }).trim()
-    if (hasShared) paths.push('shaders/shared')
+    const layout = execFileSync('git', ['--git-dir', bare, 'ls-tree', '--name-only', fetched, '--',
+      'hub.json', 'shaders/effects', 'shaders/shared'], { encoding: 'utf8' }).trim().split('\n')
+    const hub = layout.includes('hub.json')
+    if (hub) {
+      if (layout.length !== 1) throw new Error('engine tracks Hub shader inputs')
+      paths.push('hub.json', 'package-lock.json', 'scripts', 'shaders/scripts', 'shaders/portable', 'shaders/tests/definition-schema.js')
+    } else {
+      paths.push('shaders/effects')
+      if (layout.includes('shaders/shared')) paths.push('shaders/shared')
+    }
     const tree = execFileSync('git', ['--git-dir', bare, 'ls-tree', '-r', '-z', fetched, '--', ...paths], { maxBuffer: 1 << 24 })
     if (tree.toString('utf8').split('\0').some(line => line.startsWith('120000 '))) throw new Error('authority archive contains a symlink')
     const archive = execFileSync('git', ['--git-dir', bare, 'archive', '--format=tar', fetched, ...paths], { maxBuffer: 1 << 27 })
-    mkdirSync(root)
     execFileSync('tar', ['-xf', '-', '-C', root], { input: archive, maxBuffer: 1 << 20 })
+    if (hub) {
+      // The engine checks its own index before assembling the verified Hub revision.
+      execFileSync('git', ['--git-dir', bare, 'read-tree', fetched])
+      execFileSync('npm', ['ci', '--include=dev', '--ignore-scripts', '--bin-links=false', '--install-links=true', '--no-audit', '--no-fund'], { cwd: root })
+      execFileSync(process.execPath, ['scripts/prepare-hub-effects.mjs'], { cwd: root })
+    }
+    rmSync(bare, { recursive: true })
     return { root, commit: fetched, cleanup: () => rmSync(temporary, { recursive: true, force: true }) }
   } catch (error) {
     rmSync(temporary, { recursive: true, force: true })
