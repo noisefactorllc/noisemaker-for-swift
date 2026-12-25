@@ -240,6 +240,9 @@ private enum InitialProgramState {
     }
 
     static func isAutomation(_ value: GraphValue) -> Bool {
+        if case .array(let members) = value {
+            return members.contains(where: isAutomation)
+        }
         if ParameterUpdater.truthy(value.field("_varRef")) { return true }
         let type = value.field("type")?.stringValue ?? value.field("_ast")?.field("type")?.stringValue
         return ["Oscillator", "Midi", "Audio"].contains(type ?? "")

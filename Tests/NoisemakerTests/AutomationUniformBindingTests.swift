@@ -166,4 +166,44 @@ struct AutomationUniformBindingTests {
         let actualBytes = try actualPlan.encode(name: "uniforms", pass: landscapePass, frame: frame, size: size)
         #expect(!actualBytes.isEmpty)
     }
+
+    @Test func compileForHostPreservesAutomatedVec3AcrossTimestamps() throws {
+        let registry = try EffectRegistry.bundled()
+        let compiler = NoisemakerCompiler(registry: registry)
+        let source = "search synth3d, filter3d, render\nnoise3d().flow3d().renderLandscape3d(rotation: vec3(osc(), 0, 0), translation: vec3(midi(channel: 1, mode: cc, cc: 1), audio(low), 0)).write(o0)\nrender(o0)\n"
+        let hostGraph = try compiler.compileForHost(source: source)
+        let landscapePass = try #require(hostGraph.passes.first { $0.raw.field("effectFunc")?.stringValue == "renderLandscape3d" })
+        let landscapePlan = UniformPlan.packed(count: 2, [
+            PackedUniformEntry(name: "rotation", slot: 0, components: [0, 1, 2]),
+            PackedUniformEntry(name: "translation", slot: 1, components: [0, 1, 2])
+        ])
+        let inputs = AutomationInputs(
+            audio: AudioInputSnapshot(aggregate: AudioLevels(low: 0.25, mid: 0, high: 0, vol: 0)),
+            midi: MIDIInputSnapshot(aggregate: MIDIStateSnapshot(channels: [1: MIDIChannelSnapshot(cc: [1: 127])]))
+        )
+        let size = try RenderSize(width: 64, height: 48)
+
+        let frameA = FrameState(time: 0.25, delta: 0, frameIndex: 0, inputs: inputs)
+        let frameB = FrameState(time: 0.5, delta: 0, frameIndex: 1, inputs: inputs)
+        let encodedA = floats(try landscapePlan.encode(name: "uniforms", pass: landscapePass, frame: frameA, size: size), count: 8)
+        let encodedB = floats(try landscapePlan.encode(name: "uniforms", pass: landscapePass, frame: frameB, size: size), count: 8)
+
+        // At t=0.25, sine osc = 0.5 -> 180 deg -> pi rad; at t=0.5, sine osc = 1.0 -> 360 deg -> 2*pi rad.
+        #expect(abs(encodedA[0] - Float(Double.pi)) <= 1e-5)
+        #expect(abs(encodedB[0] - Float(2.0 * Double.pi)) <= 1e-5)
+        #expect(encodedA[0] != encodedB[0])
+        #expect(encodedA[1] == 0 && encodedA[2] == 0)
+        #expect(encodedB[1] == 0 && encodedB[2] == 0)
+        #expect(abs(encodedA[4] - 100) <= 1e-5)
+        #expect(abs(encodedA[5] - (-50)) <= 1e-5)
+
+        // Updating a parameter with an automation-controlled vec3 is a no-op (does not throw or clobber).
+        let rotationField = try #require(landscapePass.uniforms.first { $0.name == "rotation" })
+        let stepIndex = try #require(landscapePass.raw.field("stepIndex")?.numberValue.flatMap(Int.init(exactly:)))
+        let afterUpdate = try hostGraph.updatedParameter(stepIndex: stepIndex, name: "rotation",
+            value: rotationField.value, registry: registry)
+        let updatedPass = try #require(afterUpdate.passes.first { $0.raw.field("effectFunc")?.stringValue == "renderLandscape3d" })
+        let encodedAfter = floats(try landscapePlan.encode(name: "uniforms", pass: updatedPass, frame: frameB, size: size), count: 8)
+        #expect(abs(encodedAfter[0] - Float(2.0 * Double.pi)) <= 1e-5)
+    }
 }

@@ -151,6 +151,9 @@ enum ParameterUpdater {
     }
 
     static func isAutomationControlled(_ value: GraphValue) -> Bool {
+        if case .array(let members) = value {
+            return members.contains(where: isAutomationControlled)
+        }
         if truthy(value.field("_varRef")) { return true }
         let type = value.field("type")?.stringValue ?? value.field("_ast")?.field("type")?.stringValue
         return ["Oscillator", "Midi", "Audio"].contains(type ?? "")
