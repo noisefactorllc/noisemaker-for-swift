@@ -97,6 +97,49 @@ private final class ComputeStorageRecord: @unchecked Sendable {
     }
 }
 
+private final class DepthTextureRecord: @unchecked Sendable {
+    let texture: MTLTexture
+    private let lock = NSLock()
+    private var initialized = false
+    private weak var initializationCommand: MTLCommandBuffer?
+
+    init(texture: MTLTexture) { self.texture = texture }
+
+    func isInitialized(in command: MTLCommandBuffer) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if initialized { return true }
+        guard let previous = initializationCommand else { return false }
+        if previous === command { return true }
+        switch previous.status {
+        case .completed:
+            initialized = true
+            initializationCommand = nil
+            return true
+        case .committed, .scheduled:
+            return true
+        default:
+            return false
+        }
+    }
+
+    func markInitialized(in command: MTLCommandBuffer) {
+        lock.lock()
+        defer { lock.unlock() }
+        if initialized || initializationCommand === command { return }
+        initializationCommand = command
+        command.addCompletedHandler { [weak self] completed in
+            guard let self else { return }
+            self.lock.lock()
+            if self.initializationCommand === completed {
+                if completed.status == .completed { self.initialized = true }
+                self.initializationCommand = nil
+            }
+            self.lock.unlock()
+        }
+    }
+}
+
 public final class NoisemakerRenderer {
     public let graph: RenderGraph
     public let size: RenderSize
@@ -111,9 +154,11 @@ public final class NoisemakerRenderer {
     private let mipGenerator: MipGenerator?
     private let dummyTexture: MTLTexture
     private let bufferBridge: BufferToTextureBridge?
+    private static let depthTextureCacheLimit = 4
     private let texturePool: TexturePool
     private var feedbackState: FeedbackState?
     private var computeStorageBuffers: [String: ComputeStorageRecord] = [:]
+    private var depthTextures: [(width: Int, height: Int, record: DepthTextureRecord)] = []
     private var retired = false
     private var feedbackResampler: FeedbackResampler?
     let frameCoordinator = FrameCoordinator()
@@ -315,6 +360,7 @@ public final class NoisemakerRenderer {
                 FrameCoordinator.keepAlive(retained, through: commandBuffer)
                 if feedbackBegan { feedbackState?.abort(commandBuffer) }
                 computeStorageBuffers.removeAll()
+                depthTextures.removeAll()
                 frameCoordinator.discard(commandBuffer)
             }
         }
@@ -450,11 +496,13 @@ public final class NoisemakerRenderer {
         guard !retired else { throw GraphDiagnostic.invalid("renderer was retired after state transfer") }
         guard let current = feedbackState else {
             computeStorageBuffers.removeAll()
+            depthTextures.removeAll()
             return
         }
         try current.requireIdle()
         feedbackState = try FeedbackState(device: device, graph: graph, size: size)
         computeStorageBuffers.removeAll()
+        depthTextures.removeAll()
     }
 
     /// Moves completed feedback into a prepared replacement. Call on the same
@@ -498,11 +546,14 @@ public final class NoisemakerRenderer {
             computeStorageBuffers = previous.computeStorageBuffers.filter {
                 bindings.contains($0.key)
             }
+            depthTextures = previous.depthTextures
         } else {
             computeStorageBuffers.removeAll()
+            depthTextures.removeAll()
         }
         previous.feedbackState = nil
         previous.computeStorageBuffers.removeAll()
+        previous.depthTextures.removeAll()
         previous.retired = true
     }
 
@@ -771,17 +822,23 @@ public final class NoisemakerRenderer {
             descriptor.colorAttachments[index].clearColor = MTLClearColorMake(0, 0, 0, 0)
         }
         if prepared.depthStencil != nil {
-            let depthDescriptor = MTLTextureDescriptor.texture2DDescriptor(
-                pixelFormat: .depth32Float, width: first.width, height: first.height,
-                mipmapped: false)
-            depthDescriptor.storageMode = .private
-            depthDescriptor.usage = .renderTarget
-            let depth = try texturePool.checkout(descriptor: depthDescriptor)
-            retained.append(depth)
+            let depth = try depthTexture(width: first.width, height: first.height)
+            retained.append(depth.texture)
             descriptor.depthAttachment.texture = depth.texture
-            descriptor.depthAttachment.loadAction = .clear
+            if case .bool(false) = pass.raw.field("clear") {
+                if depth.isInitialized(in: command) {
+                    descriptor.depthAttachment.loadAction = .load
+                } else {
+                    descriptor.depthAttachment.loadAction = .clear
+                    descriptor.depthAttachment.clearDepth = 0
+                    depth.markInitialized(in: command)
+                }
+            } else {
+                descriptor.depthAttachment.loadAction = .clear
+                descriptor.depthAttachment.clearDepth = 1
+                depth.markInitialized(in: command)
+            }
             descriptor.depthAttachment.storeAction = .store
-            descriptor.depthAttachment.clearDepth = 1
         }
         guard let encoder = command.makeRenderCommandEncoder(descriptor: descriptor) else {
             throw GraphDiagnostic.missing("Metal render encoder for \(pass.id)")
@@ -824,8 +881,10 @@ public final class NoisemakerRenderer {
                     throw GraphDiagnostic.unsupported("pass \(pass.id) render binding \(resource.name)")
                 }
             }
-            let (primitive, count) = try drawPlan(pass: pass, targets: targets)
-            encoder.drawPrimitives(type: primitive, vertexStart: 0, vertexCount: count)
+            let (primitive, count) = try drawPlan(pass: pass, targets: targets, frame: frame)
+            if count > 0 {
+                encoder.drawPrimitives(type: primitive, vertexStart: 0, vertexCount: count)
+            }
             encoder.endEncoding()
         } catch {
             encoder.endEncoding()
@@ -833,7 +892,30 @@ public final class NoisemakerRenderer {
         }
     }
 
-    private func drawPlan(pass: GraphPass, targets: PassTargets) throws
+    private func depthTexture(width: Int, height: Int) throws -> DepthTextureRecord {
+        if let index = depthTextures.firstIndex(where: { $0.width == width && $0.height == height }) {
+            let entry = depthTextures.remove(at: index)
+            depthTextures.append(entry)
+            return entry.record
+        }
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .depth32Float, width: width, height: height, mipmapped: false)
+        descriptor.storageMode = .private
+        descriptor.usage = .renderTarget
+        guard let texture = device.makeTexture(descriptor: descriptor) else {
+            throw GraphDiagnostic.missing("Metal depth texture allocation for \(width)x\(height)")
+        }
+        RuntimeBenchmarkProbe.active?.record("rendererTextureAllocationCount")
+        RuntimeBenchmarkProbe.active?.record("rendererTextureAllocatedBytes", Double(texture.allocatedSize))
+        let record = DepthTextureRecord(texture: texture)
+        depthTextures.append((width: width, height: height, record: record))
+        if depthTextures.count > Self.depthTextureCacheLimit {
+            depthTextures.removeFirst(depthTextures.count - Self.depthTextureCacheLimit)
+        }
+        return record
+    }
+
+    private func drawPlan(pass: GraphPass, targets: PassTargets, frame: FrameState) throws
         -> (MTLPrimitiveType, Int) {
         let mode = pass.raw.field("drawMode")?.stringValue
         guard let mode else { return (.triangle, 3) }
@@ -866,9 +948,17 @@ public final class NoisemakerRenderer {
         }
         if mode == "triangles",
            let countName = pass.raw.field("countUniform")?.stringValue,
-           let number = pass.uniforms.first(where: { $0.name == countName })?.value.numberValue,
-           number.isFinite, number > 0, number <= 16_000_000 {
-            resolved = Int(number)
+           let authored = try pass.runtimeUniformValue(named: countName, frame: frame),
+           !authored.isUndefined {
+            let evaluated = AutomationEvaluator.resolve(authored, time: frame.time,
+                parameterSpec: pass.raw.field("uniformSpecs")?.field(countName),
+                inputs: frame.inputs, legacy1x: graph.isLegacy1x)
+            if let number = evaluated.numberValue, number.isFinite, number > 0 {
+                guard number <= 16_000_000 else {
+                    throw GraphDiagnostic.unsupported("pass \(pass.id) draw count exceeds bound")
+                }
+                resolved = Int(number)
+            }
         }
         if mode == "billboards" {
             guard resolved <= 16_000_000 / 6 else {
