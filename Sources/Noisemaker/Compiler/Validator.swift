@@ -85,6 +85,10 @@ public enum NoisemakerValidator {
             "Audio": ["band", "min", "max", "channel", "name", "id"]
         ]
         private static let maxAutomationDepth = 8
+        private static let letMarks = [
+            "_letKey", "_letScope", "_letOccurrence", "_letName",
+            "_letCounted", "_heldByLet", "_letCallName", "_letIdOrigin"
+        ]
         let registry: EffectRegistry
         var tempIndex = 0
         var occurrences: [String: Int] = [:]
@@ -107,6 +111,11 @@ public enum NoisemakerValidator {
         var ifCount = 0
         var keyScope: [String] = []
         var valueKeys: [String] = []
+        var valueAbsolute: [String?] = []
+        var letCallPositions: Set<String> = []
+        var letDeclarations: [String: Int] = [:]
+        var letNames: [String: Set<String>] = [:]
+        var reportedLetNames: Set<String> = []
 
         mutating func validate(_ ast: ParserValue) throws -> ParserValue {
             guard ast.type == "Program",
@@ -174,7 +183,16 @@ public enum NoisemakerValidator {
                   let expression = variable.field("expr") else {
                 throw CompilerIncomplete(stage: "validator", detail: "malformed variable declaration")
             }
-            let value = try substitute(jsonClone(expression))
+            recordLetCalls(expression)
+            var value = try substitute(jsonClone(expression), resolving: [name])
+            let isEffectExpr = (value.type == "Chain" || value.type == "Call") &&
+                !(value.type == "Call" && ["vec2", "vec3", "vec4"].contains(value.field("name")?.string ?? ""))
+            if isEffectExpr {
+                let letKey = letKeyOf(name, kind: "effect")
+                let letScope = keyScope.joined(separator: "/")
+                value = markLetElements(value, letKey: letKey, letScope: letScope)
+            }
+            value = markLetIds(value)
             if value.isNull || value.isUndefined || (value.type == "Ident" &&
                 ["null", "undefined"].contains(value.field("name")?.string ?? "")) {
                 report("S004", variable)
@@ -188,6 +206,315 @@ public enum NoisemakerValidator {
                 return
             }
             symbols[name] = value
+        }
+
+        private func locKey(_ node: ParserValue) -> String? {
+            if let loc = node.field("loc"),
+               let line = loc.field("line")?.number,
+               let col = loc.field("col")?.number ?? loc.field("column")?.number {
+                return "\(Int(line)):\(Int(col))"
+            }
+            if let position = node.sourcePosition {
+                return "\(position.line):\(position.column)"
+            }
+            return nil
+        }
+
+        private func copyLetMarks(from source: ParserValue, to target: ParserValue) -> ParserValue {
+            var result = target
+            for mark in Self.letMarks {
+                if let value = source.hiddenField(mark), !value.isUndefined {
+                    result = result.addingHidden(mark, value)
+                }
+            }
+            return result
+        }
+
+        private mutating func recordLetCalls(_ node: ParserValue) {
+            if node.type == "Call", let key = locKey(node) {
+                letCallPositions.insert(key)
+            }
+            for field in node.fields ?? [] { recordLetCalls(field.value) }
+            for element in node.elements ?? [] { recordLetCalls(element) }
+        }
+
+        private func opNameOf(_ call: ParserValue) -> String? {
+            guard let name = call.field("name")?.string else { return nil }
+            let namespace = call.field("namespace")
+            var candidates: [String] = []
+            if let resolved = namespace?.field("resolved")?.string { candidates.append("\(resolved).\(name)") }
+            let effectiveSearch = namespace?.field("searchOrder")?.elements?.compactMap(\.string) ?? searchOrder
+            candidates += effectiveSearch.map { "\($0).\(name)" }
+            return candidates.first { registry.validatorOp($0) != nil }
+        }
+
+        private func occurrenceNameOf(_ call: ParserValue) -> String {
+            let rawName = call.field("name")?.string ?? ""
+            guard let opName = opNameOf(call) else { return rawName }
+            let keyOp = drawKeyEffectName(opName)
+            if keyOp != opName, let dot = keyOp.lastIndex(of: ".") {
+                return String(keyOp[keyOp.index(after: dot)...])
+            }
+            return rawName
+        }
+
+        private mutating func nextOccurrence(_ effectName: String) -> String {
+            occurrences[effectName, default: 0] += 1
+            return "\(effectName)_\(occurrences[effectName]!)"
+        }
+
+        private mutating func letKeyOf(_ name: String, kind: String) -> String {
+            let scopeKey = "\(keyScope.joined(separator: "/"))|\(name)|\(kind)"
+            let k = (letDeclarations[scopeKey] ?? 0) + 1
+            letDeclarations[scopeKey] = k
+            return k == 1 ? "let:\(name)" : "let:\(name)#\(k)"
+        }
+
+        private func isEffectValue(_ node: ParserValue?) -> Bool {
+            guard let node, node.type == "Chain" || node.type == "Call" else { return false }
+            let head = node.type == "Chain" ? node.field("chain")?.elements?.first : node
+            return head?.type == "Call" && head?.field("name")?.string != nil
+        }
+
+        private func writtenInLet(_ node: ParserValue?) -> Bool {
+            guard let node else { return false }
+            let head = node.type == "Chain" ? node.field("chain")?.elements?.first : node
+            guard let head else { return false }
+            return head.hiddenField("_heldByLet")?.bool == true
+                || locKey(head).map(letCallPositions.contains) == true
+        }
+
+        private mutating func reportLetName(_ at: ParserValue, name: String, message: String) {
+            if let key = locKey(at) {
+                let reportKey = "\(key)|\(name)"
+                if reportedLetNames.contains(reportKey) { return }
+                reportedLetNames.insert(reportKey)
+            }
+            report("S014", at, message)
+        }
+
+        private mutating func markLetCallSurfaceArgs(_ call: ParserValue) -> ParserValue {
+            guard let opName = opNameOf(call),
+                  let specs = registry.validatorOp(opName)?.field("args")?.elements else {
+                return call
+            }
+            let aliases = registry.paramAliases.mapEntries?.first {
+                $0.key.stringValue == opName
+            }?.value.objectFields ?? []
+            var aliasForCanonical: [String: [String]] = [:]
+            for alias in aliases {
+                if let canonical = alias.value.stringValue {
+                    aliasForCanonical[canonical, default: []].append(alias.name)
+                }
+            }
+
+            var posArgs = call.field("args")?.elements ?? []
+            var kwFields = call.field("kwargs")?.fields?.map { ($0.name, $0.value) } ?? []
+            let hasKwargs = call.field("kwargs") != nil
+            var cursor = 0
+            var changed = false
+
+            for (index, spec) in specs.enumerated() {
+                guard let key = spec.field("name")?.string,
+                      let type = spec.field("type")?.string else { continue }
+                if !hasKwargs { cursor = index }
+                let aliasNames = aliasForCanonical[key] ?? []
+                let kwIndex = kwFields.firstIndex { $0.0 == key || aliasNames.contains($0.0) }
+                if let kwIndex {
+                    if type == "surface" && isEffectValue(kwFields[kwIndex].1) {
+                        kwFields[kwIndex].1 = markLetValue(kwFields[kwIndex].1)
+                        changed = true
+                    }
+                } else if cursor < posArgs.count {
+                    if type == "surface" && isEffectValue(posArgs[cursor]) {
+                        posArgs[cursor] = markLetValue(posArgs[cursor])
+                        changed = true
+                    }
+                    cursor += 1
+                }
+            }
+            guard changed, let fields = call.fields else { return call }
+            let updated: [(String, ParserValue)] = fields.map { field in
+                if field.name == "args" { return ("args", .array(posArgs)) }
+                if field.name == "kwargs" { return ("kwargs", .object(kwFields)) }
+                return (field.name, field.value)
+            }
+            return copyLetMarks(from: call, to: .object(updated, position: call.sourcePosition,
+                                                        subchainArgumentDiagnostics: call.subchainArgumentDiagnostics))
+        }
+
+        private mutating func markLetValue(_ node: ParserValue) -> ParserValue {
+            if node.type == "Chain", let elements = node.field("chain")?.elements, let fields = node.fields {
+                let mapped = elements.map { element -> ParserValue in
+                    guard element.type == "Call" else { return element }
+                    var c = element
+                    if c.hiddenField("_letCounted")?.bool != true && c.hiddenField("_letKey") == nil {
+                        c = c.addingHidden("_letCounted", .bool(true))
+                        _ = nextOccurrence(occurrenceNameOf(c))
+                    }
+                    return markLetCallSurfaceArgs(c)
+                }
+                let updated = fields.map { $0.name == "chain" ? ("chain", ParserValue.array(mapped)) : ($0.name, $0.value) }
+                return copyLetMarks(from: node, to: .object(updated, position: node.sourcePosition,
+                                                            subchainArgumentDiagnostics: node.subchainArgumentDiagnostics))
+            }
+            if node.type == "Call" {
+                var c = node
+                if c.hiddenField("_letCounted")?.bool != true && c.hiddenField("_letKey") == nil {
+                    c = c.addingHidden("_letCounted", .bool(true))
+                    _ = nextOccurrence(occurrenceNameOf(c))
+                }
+                return markLetCallSurfaceArgs(c)
+            }
+            return node
+        }
+
+        private mutating func markLetElements(_ node: ParserValue, letKey: String, letScope: String) -> ParserValue {
+            var elements: [ParserValue]
+            let isChain = node.type == "Chain"
+            if isChain {
+                elements = node.field("chain")?.elements ?? []
+            } else {
+                elements = [node]
+            }
+            var ownIndices: [Int] = []
+            for i in elements.indices {
+                guard elements[i].type == "Call", elements[i].field("name")?.string != nil else { continue }
+                var c = elements[i]
+                if c.hiddenField("_letKey") == nil {
+                    let occ = nextOccurrence(occurrenceNameOf(c))
+                    c = c.addingHidden("_letKey", .string(letKey))
+                        .addingHidden("_letScope", .string(letScope))
+                        .addingHidden("_letOccurrence", .string(occ))
+                    ownIndices.append(i)
+                } else if c.hiddenField("_letCallName") != nil {
+                    c = c.addingHidden("_letKey", .string(letKey))
+                        .addingHidden("_letScope", .string(letScope))
+                        .addingHidden("_letName", .undefined)
+                    ownIndices.append(i)
+                }
+                c = markLetCallSurfaceArgs(c)
+                elements[i] = c
+            }
+
+            // nameLetElements: assign names within the let.
+            var names: Set<String> = []
+            for i in ownIndices {
+                let c = elements[i]
+                if let id = c.field("kwargs")?.field("_id"),
+                   id.type == "String", id.field("_varRef") == nil,
+                   let value = id.field("value")?.string,
+                   value.range(of: #"^[A-Za-z][A-Za-z0-9_]*$"#, options: .regularExpression) != nil,
+                   !names.contains(value) {
+                    elements[i] = c.addingHidden("_letName", .string(value))
+                    names.insert(value)
+                }
+            }
+            for i in ownIndices {
+                let c = elements[i]
+                if c.hiddenField("_letName")?.string != nil { continue }
+                let occ = c.hiddenField("_letOccurrence")?.string ?? occurrenceNameOf(c)
+                var name = occ
+                while names.contains(name) { name += "'" }
+                if name != occ {
+                    reportLetName(c, name: name, message: "'\(occ)' is another element's _id: in this let, so this element draws as '\(name)'")
+                }
+                elements[i] = c.addingHidden("_letName", .string(name))
+                names.insert(name)
+            }
+            letNames[Self.joinKey([letScope, letKey])] = names
+
+            if isChain, let fields = node.fields {
+                let updated = fields.map { $0.name == "chain" ? ("chain", ParserValue.array(elements)) : ($0.name, $0.value) }
+                return copyLetMarks(from: node, to: .object(updated, position: node.sourcePosition,
+                                                            subchainArgumentDiagnostics: node.subchainArgumentDiagnostics))
+            }
+            return elements[0]
+        }
+
+        private func markLetIds(_ node: ParserValue) -> ParserValue {
+            if let elements = node.elements {
+                return .array(elements.map { markLetIds($0) })
+            }
+            guard let fields = node.fields else { return node }
+            let mapped: [(String, ParserValue)] = fields.map { field in
+                if node.type == "Call", field.name == "kwargs", let kwFields = field.value.fields {
+                    let mappedKw = kwFields.map { kw -> (String, ParserValue) in
+                        if kw.name == "_id" {
+                            return (kw.name, markLetIds(kw.value).addingHidden("_letIdOrigin", .bool(true)))
+                        }
+                        return (kw.name, markLetIds(kw.value))
+                    }
+                    return (field.name, .object(mappedKw, position: field.value.sourcePosition))
+                }
+                return (field.name, markLetIds(field.value))
+            }
+            return copyLetMarks(from: node, to: .object(mapped, position: node.sourcePosition,
+                                                        subchainArgumentDiagnostics: node.subchainArgumentDiagnostics))
+        }
+
+        private func resolveCall(_ call: ParserValue) -> ParserValue {
+            guard call.type == "Call", let name = call.field("name")?.string,
+                  let val = symbols[name] else { return call }
+            if val.type == "Ident", let target = val.field("name")?.string, let fields = call.fields {
+                let mapped = fields.map { $0.name == "name" ? ("name", ParserValue.string(target)) : ($0.name, $0.value) }
+                return copyLetMarks(from: call, to: .object(mapped, position: call.sourcePosition,
+                                                            subchainArgumentDiagnostics: call.subchainArgumentDiagnostics))
+            }
+            if val.type == "Call", let valName = val.field("name")?.string {
+                let mergedArgs = (val.field("args")?.elements ?? []) + (call.field("args")?.elements ?? [])
+                var mergedKw: [(String, ParserValue)] = val.field("kwargs")?.fields?.map { ($0.name, $0.value) } ?? []
+                for kw in call.field("kwargs")?.fields ?? [] {
+                    if let idx = mergedKw.firstIndex(where: { $0.0 == kw.name }) {
+                        mergedKw[idx].1 = kw.value
+                    } else {
+                        mergedKw.append((kw.name, kw.value))
+                    }
+                }
+                var fields: [(String, ParserValue)] = [
+                    ("type", .string("Call")),
+                    ("name", .string(valName)),
+                    ("args", .array(mergedArgs))
+                ]
+                if !mergedKw.isEmpty || val.field("kwargs") != nil || call.field("kwargs") != nil {
+                    fields.append(("kwargs", .object(mergedKw)))
+                }
+                if let loc = call.field("loc") ?? val.field("loc") {
+                    fields.append(("loc", loc))
+                }
+                if let ns = call.field("namespace") ?? val.field("namespace") {
+                    fields.append(("namespace", ns))
+                }
+                let built = ParserValue.object(fields, position: call.sourcePosition ?? val.sourcePosition,
+                                               subchainArgumentDiagnostics: call.subchainArgumentDiagnostics)
+                return copyLetMarks(from: val, to: built)
+                    .addingHidden("_heldByLet", .bool(true))
+                    .addingHidden("_letCallName", .string(name))
+            }
+            return call
+        }
+
+        private mutating func letKeyName(call: ParserValue, letKey: String, at: ParserValue) -> String {
+            let own = call.hiddenField("_letName")?.string
+                ?? call.hiddenField("_letOccurrence")?.string
+                ?? occurrenceNameOf(call)
+            guard let idNode = call.field("kwargs")?.field("_id"),
+                  idNode.type == "String",
+                  idNode.field("_varRef") == nil,
+                  idNode.hiddenField("_letIdOrigin") == nil,
+                  let rawId = idNode.field("value")?.string,
+                  rawId.range(of: #"^[A-Za-z][A-Za-z0-9_]*$"#, options: .regularExpression) != nil else {
+                return own
+            }
+            if claimedKeyIds.contains(rawId) { return own }
+            claimedKeyIds.insert(rawId)
+            let names = letNames[letKey] ?? []
+            var name = rawId
+            while names.contains(name) { name += "'" }
+            if name != rawId {
+                reportLetName(at, name: name, message: "'\(rawId)' is the let's own name for an element, so this element draws as '\(name)'")
+            }
+            return name
         }
 
         private func readKey(_ node: ParserValue) -> String? {
@@ -605,11 +932,12 @@ public enum NoisemakerValidator {
 
         private mutating func compileCall(_ original: ParserValue, current: Int?,
                                           chain: inout [ParserValue]) throws -> ParserValue? {
-            guard let name = original.field("name")?.string,
-                  let positional = original.field("args")?.elements else {
+            let call = resolveCall(original)
+            guard let name = call.field("name")?.string,
+                  let positional = call.field("args")?.elements else {
                 throw CompilerIncomplete(stage: "validator", detail: "malformed call")
             }
-            let namespace = original.field("namespace")
+            let namespace = call.field("namespace")
             var candidateNames: [String] = []
             if let resolved = namespace?.field("resolved")?.string { candidateNames.append("\(resolved).\(name)") }
             let effectiveSearch = namespace?.field("searchOrder")?.elements?.compactMap(\.string) ?? searchOrder
@@ -626,6 +954,12 @@ public enum NoisemakerValidator {
                 report("S005", original)
                 return nil
             }
+            let heldByLet = original.hiddenField("_heldByLet")?.bool == true
+                || call.hiddenField("_heldByLet")?.bool == true
+                || locKey(original).map(letCallPositions.contains) == true
+            let callLetKey = call.hiddenField("_letKey")?.string
+            let callLetScope = call.hiddenField("_letScope")?.string ?? ""
+            let letKey: String? = callLetKey.map { Self.joinKey([callLetScope, $0]) }
             let keyOp = drawKeyEffectName(opName)
             let occurrenceName: String
             if keyOp != opName, let dot = keyOp.lastIndex(of: ".") {
@@ -633,10 +967,37 @@ public enum NoisemakerValidator {
             } else {
                 occurrenceName = name
             }
-            let names = elementNames(original, name: occurrenceName)
-            let elementKey = valueKeys.isEmpty
-                ? "\(keyOp)@\(names.1)"
-                : "\(valueKeys.last!)/e:\(keyOp)"
+            let occurrence: String
+            let keyName: String
+            if !heldByLet {
+                let names = elementNames(original, name: occurrenceName)
+                occurrence = names.0
+                keyName = names.1
+            } else {
+                occurrence = call.hiddenField("_letOccurrence")?.string ?? occurrenceName
+                if let letKey {
+                    keyName = letKeyName(call: call, letKey: letKey, at: original)
+                } else {
+                    keyName = occurrence
+                }
+            }
+            let parentAbsolute = valueAbsolute.last ?? nil
+            let absoluteKey = (letKey != nil) || (heldByLet && parentAbsolute == "let")
+            let absoluteKind: String? = absoluteKey ? "let" : nil
+            let elementKey: String
+            if let letKey {
+                elementKey = Self.joinKey([letKey, "\(keyOp)@\(keyName)"])
+            } else if let parentKey = valueKeys.last {
+                elementKey = "\(parentKey)/e:\(keyOp)"
+            } else {
+                elementKey = "\(keyOp)@\(keyName)"
+            }
+            let elementKeyHere: String
+            if let callLetKey {
+                elementKeyHere = Self.joinKey([callLetKey, "\(keyOp)@\(keyName)"])
+            } else {
+                elementKeyHere = elementKey
+            }
             let inherits = hasSeedDirective
             var authoredSeeds: [String] = []
             var inheritable: [(String, ParserValue)] = []
@@ -644,7 +1005,8 @@ public enum NoisemakerValidator {
             if starterHasInput && isLegacy1x { report("S005", original) }
             let from = (starterHasInput && isLegacy1x) ? nil : current
             var authoredInputs: [String] = []
-            let keyword = original.field("kwargs")
+            let keyword = call.field("kwargs")
+            let originalKeyword = original.field("kwargs")
             var keywordFields = keyword?.fields ?? []
             // Resolve deprecated parameter aliases as upstream resolveParamAliases
             // does: the canonical name keeps its own value, and every alias warns.
@@ -707,6 +1069,8 @@ public enum NoisemakerValidator {
                 let value = try resolveArgument(node, key: key, type: type, spec: spec,
                                                 callName: name, opName: opName,
                                                 elementKey: elementKey,
+                                                elementKeyHere: elementKeyHere,
+                                                absoluteKind: absoluteKind,
                                                 argSources: &argSources, chain: &chain)
                 args.append((key, value))
             }
@@ -718,7 +1082,9 @@ public enum NoisemakerValidator {
                 let floorMax = maxVal.rounded(.down)
                 guard ceilMin >= -2147483648, ceilMin <= 2147483647,
                       floorMax >= -2147483648, floorMax <= 2147483647 else { continue }
-                let drawKey = Self.joinKey(keyScope + [elementKey, drawKeyParamName(opName, paramName), "inherit"])
+                let drawKey = absoluteKey
+                    ? Self.joinKey([elementKey, drawKeyParamName(opName, paramName), "inherit"])
+                    : Self.joinKey(keyScope + [elementKey, drawKeyParamName(opName, paramName), "inherit"])
                 let derived = Self.randIntFrom(Self.drawU32(seed: programSeed, key: drawKey), min: ceilMin, max: floorMax)
                 if let idx = args.firstIndex(where: { $0.0 == paramName }) {
                     args[idx] = (paramName, .number(derived))
@@ -757,8 +1123,10 @@ public enum NoisemakerValidator {
             let namespaceSnapshot = try snapshot(namespace)
             var step = makeStep(op: opName, args: .object(args), from: from,
                                 builtin: false, comments: original.field("leadingComments"),
-                                namespace: namespaceSnapshot, names: names)
-            if keyword != nil { step = step.adding("rawKwargs", .object(keywordFields.map { ($0.name, $0.value) })) }
+                                namespace: namespaceSnapshot, names: heldByLet ? nil : (occurrence, keyName))
+            if originalKeyword != nil, let origFields = originalKeyword?.fields, !origFields.isEmpty {
+                step = step.adding("rawKwargs", .object(origFields.map { ($0.name, $0.value) }))
+            }
             if !argSources.isEmpty { step = step.adding("argSources", .object(argSources)) }
             if !authoredSeeds.isEmpty { step = step.adding("authoredSeeds", .array(authoredSeeds.map { .string($0) })) }
             if !inheritedSeeds.isEmpty { step = step.adding("inheritedSeeds", .object(inheritedSeeds)) }
@@ -776,7 +1144,8 @@ public enum NoisemakerValidator {
 
         private mutating func resolveArgument(_ node: ParserValue?, key: String, type: String,
                                               spec: ParserValue, callName: String, opName: String,
-                                              elementKey: String,
+                                              elementKey: String, elementKeyHere: String,
+                                              absoluteKind: String?,
                                               argSources: inout [(String, ParserValue)],
                                               chain: inout [ParserValue]) throws -> ParserValue {
             let fallback = spec.field("default") ?? .undefined
@@ -852,16 +1221,26 @@ public enum NoisemakerValidator {
                                     ("name", .string(name))])
                 }
                 if node.type == "Chain", let calls = node.field("chain")?.elements {
-                    valueKeys.append(Self.joinKey([elementKey, drawKeyParamName(opName, key)]))
-                    defer { valueKeys.removeLast() }
+                    let inLet = writtenInLet(node)
+                    valueKeys.append(Self.joinKey([inLet ? elementKey : elementKeyHere, drawKeyParamName(opName, key)]))
+                    valueAbsolute.append(inLet ? absoluteKind : nil)
+                    defer {
+                        valueKeys.removeLast()
+                        valueAbsolute.removeLast()
+                    }
                     var inlineCurrent: Int? = nil
                     try appendChainNodes(calls, current: &inlineCurrent, chain: &chain)
                     guard let index = inlineCurrent else { return fallback }
                     return .object([("kind", .string("temp")), ("index", .number(Double(index)))])
                 }
                 if node.type == "Call" {
-                    valueKeys.append(Self.joinKey([elementKey, drawKeyParamName(opName, key)]))
-                    defer { valueKeys.removeLast() }
+                    let inLet = writtenInLet(node)
+                    valueKeys.append(Self.joinKey([inLet ? elementKey : elementKeyHere, drawKeyParamName(opName, key)]))
+                    valueAbsolute.append(inLet ? absoluteKind : nil)
+                    defer {
+                        valueKeys.removeLast()
+                        valueAbsolute.removeLast()
+                    }
                     guard let inline = try compileCall(node, current: nil, chain: &chain) else { return fallback }
                     chain.append(inline)
                     guard let index = inline.field("temp")?.number else {
@@ -1506,8 +1885,8 @@ public enum NoisemakerValidator {
                     if field.value.isUndefined { return nil }
                     return (field.name, jsonClone(field.value))
                 }
-                return .object(cloned, position: node.sourcePosition,
-                               subchainArgumentDiagnostics: node.subchainArgumentDiagnostics)
+                return copyLetMarks(from: node, to: .object(cloned, position: node.sourcePosition,
+                                                            subchainArgumentDiagnostics: node.subchainArgumentDiagnostics))
             }
             return node
         }
@@ -1533,6 +1912,18 @@ public enum NoisemakerValidator {
                 }
                 return node
             }
+            if node.type == "Chain", let elements = node.field("chain")?.elements, let fields = node.fields {
+                let mapped = try elements.map { element -> ParserValue in
+                    guard element.type == "Call" else { return try substitute(element, resolving: resolving) }
+                    return try substituteCall(element, resolving: resolving)
+                }
+                let updated = fields.map { $0.name == "chain" ? ("chain", ParserValue.array(mapped)) : ($0.name, $0.value) }
+                return copyLetMarks(from: node, to: .object(updated, position: node.sourcePosition,
+                                                            subchainArgumentDiagnostics: node.subchainArgumentDiagnostics))
+            }
+            if node.type == "Call" {
+                return try substituteCall(node, resolving: resolving)
+            }
             if let type = node.type, let fieldNames = Self.automationFields[type], let fields = node.fields {
                 let mapped = try fields.map { field -> (String, ParserValue) in
                     if fieldNames.contains(field.name) && !field.value.isUndefined {
@@ -1544,6 +1935,27 @@ public enum NoisemakerValidator {
                                subchainArgumentDiagnostics: node.subchainArgumentDiagnostics)
             }
             return node
+        }
+
+        private mutating func substituteCall(_ call: ParserValue, resolving: [String]) throws -> ParserValue {
+            guard let fields = call.fields else { return call }
+            var mappedFields: [(String, ParserValue)] = []
+            for field in fields {
+                if field.name == "args", let elements = field.value.elements {
+                    mappedFields.append(("args", .array(try elements.map { try substitute($0, resolving: resolving) })))
+                } else if field.name == "kwargs", let kwFields = field.value.fields {
+                    let mappedKw = try kwFields.map { ($0.name, try substitute($0.value, resolving: resolving)) }
+                    mappedFields.append(("kwargs", .object(mappedKw, position: field.value.sourcePosition)))
+                } else {
+                    mappedFields.append((field.name, field.value))
+                }
+            }
+            var built = copyLetMarks(from: call, to: .object(mappedFields, position: call.sourcePosition,
+                                                             subchainArgumentDiagnostics: call.subchainArgumentDiagnostics))
+            if !resolving.isEmpty || call.hiddenField("_heldByLet")?.bool == true {
+                built = built.addingHidden("_heldByLet", .bool(true))
+            }
+            return resolveCall(built)
         }
 
         private func toSurface(_ node: ParserValue?) -> ParserValue? {

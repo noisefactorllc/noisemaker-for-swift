@@ -938,5 +938,112 @@ extension ValidatorTests {
         let portableSteps = collectSteps(portableStages.validated.field("plans")?.elements ?? [])
         #expect(portableSteps[0].field("args")?.field("customSeed")?.number == 457)
         #expect(portableSteps[0].field("inheritedSeeds")?.field("customSeed")?.bool == true)
+
+        // 10. Effects held in `let`: counted once at declaration under scope + `let:<name>` (`#2` on redeclaration),
+        //     not re-counted or re-scoped at uses (validator.js 50d8877f:1639-1755,2512-2591).
+        // 10a. Simple let: `let n = noise()` -> 31 (both direct call and inline surface use).
+        let letSimple = try compiler.compileStages(
+            source: "search synth\nseed 1234\nlet n = noise()\nn().write(o0)\nrender(o0)\n")
+        let letSimpleSteps = collectSteps(letSimple.validated.field("plans")?.elements ?? [])
+        #expect(letSimpleSteps.map { $0.field("args")?.field("seed")?.number } == [31])
+        #expect(letSimpleSteps[0].field("occurrence") == nil && letSimpleSteps[0].field("keyName") == nil)
+
+        // 10b. Used twice -> 31, 31.
+        let letTwice = try compiler.compileStages(
+            source: "search synth\nseed 1234\nlet n = noise()\nn().write(o0)\nn().write(o1)\nrender(o0)\n")
+        let letTwiceSteps = collectSteps(letTwice.validated.field("plans")?.elements ?? [])
+        #expect(letTwiceSteps.map { $0.field("args")?.field("seed")?.number } == [31, 31])
+
+        // 10c. Chain let: `let n = noise().kaleido()` -> 31, 93.
+        let letChain = try compiler.compileStages(
+            source: "search synth, filter, mixer\nseed 1234\nlet n = noise().kaleido()\nsolid().blendMode(blendTex: n).write(o0)\nrender(o0)\n")
+        let letChainSteps = collectSteps(letChain.validated.field("plans")?.elements ?? [])
+        #expect(letChainSteps.first { $0.field("op")?.string == "synth.noise" }?.field("args")?.field("seed")?.number == 31)
+        #expect(letChainSteps.first { $0.field("op")?.string == "filter.kaleido" }?.field("args")?.field("seed")?.number == 93)
+
+        // 10d. Unused let still consumes occurrence count: outer `noise()` -> 30 (noise_2).
+        let letUnused = try compiler.compileStages(
+            source: "search synth\nseed 1234\nlet n = noise()\nnoise().write(o0)\nrender(o0)\n")
+        let letUnusedSteps = collectSteps(letUnused.validated.field("plans")?.elements ?? [])
+        #expect(letUnusedSteps.map { $0.field("args")?.field("seed")?.number } == [30])
+        #expect(letUnusedSteps[0].field("occurrence")?.string == "noise_2")
+
+        // 10e. `noise()` before let -> outer 84, let 20.
+        let letAfterNoise = try compiler.compileStages(
+            source: "search synth\nseed 1234\nnoise().write(o0)\nlet n = noise()\nn().write(o1)\nrender(o0)\n")
+        let letAfterSteps = collectSteps(letAfterNoise.validated.field("plans")?.elements ?? [])
+        #expect(letAfterSteps.map { $0.field("args")?.field("seed")?.number } == [84, 20])
+
+        // 10f. `let n = noise(_id: "a")` -> 78.
+        let letWithId = try compiler.compileStages(
+            source: "search synth\nseed 1234\nlet n = noise(_id: \"a\")\nn().write(o0)\nrender(o0)\n")
+        let letWithIdSteps = collectSteps(letWithId.validated.field("plans")?.elements ?? [])
+        #expect(letWithIdSteps.map { $0.field("args")?.field("seed")?.number } == [78])
+
+        // 10g. `if (true) { let n = noise(); n().write(o0) }` -> 72 (and outer let used in if stays 31).
+        let letInIf = try NoisemakerValidator.validate(
+            try NoisemakerParser.parse("search synth\nseed 1234\nif (true) { let n = noise(); n().write(o0) }\nrender(o0)\n"),
+            registry: registry)
+        let letInIfSteps = collectSteps(letInIf.field("plans")?.elements ?? [])
+        #expect(letInIfSteps.map { $0.field("args")?.field("seed")?.number } == [72])
+
+        let outerLetInIf = try NoisemakerValidator.validate(
+            try NoisemakerParser.parse("search synth\nseed 1234\nlet n = noise()\nif (true) { n().write(o0) }\nrender(o0)\n"),
+            registry: registry)
+        let outerLetInIfSteps = collectSteps(outerLetInIf.field("plans")?.elements ?? [])
+        #expect(outerLetInIfSteps.map { $0.field("args")?.field("seed")?.number } == [31])
+
+        // 10h. `let m = n` alias keeps n's key -> 31.
+        let letAlias = try compiler.compileStages(
+            source: "search synth\nseed 1234\nlet n = noise()\nlet m = n\nm().write(o0)\nrender(o0)\n")
+        let letAliasSteps = collectSteps(letAlias.validated.field("plans")?.elements ?? [])
+        #expect(letAliasSteps.map { $0.field("args")?.field("seed")?.number } == [31])
+
+        // 10i. Nested value inside let: `let n = cell().blendMode(tex: noise())` + outer `cell()` -> outer 27, inner cell 94, inner noise 94.
+        let letNested = try compiler.compileStages(
+            source: "search synth, mixer\nseed 1234\nlet n = cell().blendMode(blendTex: noise())\ncell().blendMode(blendTex: n).write(o0)\nrender(o0)\n")
+        let letNestedSteps = collectSteps(letNested.validated.field("plans")?.elements ?? [])
+        let cellSeeds = letNestedSteps.filter { $0.field("op")?.string == "synth.cell" }.map { $0.field("args")?.field("seed")?.number }
+        let innerNoiseSeed = letNestedSteps.first { $0.field("op")?.string == "synth.noise" }?.field("args")?.field("seed")?.number
+        #expect(cellSeeds == [27, 94])
+        #expect(innerNoiseSeed == 94)
+
+        // 10j. Second declaration of same let name in one scope uses `#2` -> 88; call-site `_id:` overrides -> 83.
+        let letRedecl = try compiler.compileStages(
+            source: "search synth\nseed 1234\nlet n = noise()\nlet n = noise()\nn().write(o0)\nrender(o0)\n")
+        let letRedeclSteps = collectSteps(letRedecl.validated.field("plans")?.elements ?? [])
+        #expect(letRedeclSteps.map { $0.field("args")?.field("seed")?.number } == [88])
+
+        let letCallId = try compiler.compileStages(
+            source: "search synth\nseed 1234\nlet n = noise()\nn(_id: \"b\").write(o0)\nrender(o0)\n")
+        let letCallIdSteps = collectSteps(letCallId.validated.field("plans")?.elements ?? [])
+        #expect(letCallIdSteps.map { $0.field("args")?.field("seed")?.number } == [83])
+
+        // 10k. Calling a let inside another let, filter let, primed let _id:, call-site _id: clash, and call-site inline arg.
+        let letCallLet = try compiler.compileStages(
+            source: "search synth\nseed 1234\nlet n = noise()\nlet m = n()\nm().write(o0)\nrender(o0)\n")
+        #expect(collectSteps(letCallLet.validated.field("plans")?.elements ?? []).map { $0.field("args")?.field("seed")?.number } == [68])
+
+        let letFilter = try compiler.compileStages(
+            source: "search synth, filter\nseed 1234\nlet k = kaleido()\nnoise().k().write(o0)\nrender(o0)\n")
+        #expect(collectSteps(letFilter.validated.field("plans")?.elements ?? []).map { $0.field("args")?.field("seed")?.number } == [84, 32])
+
+        let letPrimed = try compiler.compileStages(
+            source: "search synth, filter, mixer\nseed 1234\nlet n = noise().kaleido(_id: \"noise_1\")\nsolid().blendMode(blendTex: n).write(o0)\nrender(o0)\n")
+        let letPrimedSteps = collectSteps(letPrimed.validated.field("plans")?.elements ?? [])
+        #expect(letPrimedSteps.first { $0.field("op")?.string == "synth.noise" }?.field("args")?.field("seed")?.number == 45)
+        #expect(letPrimedSteps.first { $0.field("op")?.string == "filter.kaleido" }?.field("args")?.field("seed")?.number == 91)
+        #expect((letPrimed.validated.field("diagnostics")?.elements ?? []).contains { $0.field("code")?.string == "S014" })
+
+        let letCallClash = try compiler.compileStages(
+            source: "search synth\nseed 1234\nlet n = noise()\nn(_id: \"noise_1\").write(o0)\nrender(o0)\n")
+        #expect(collectSteps(letCallClash.validated.field("plans")?.elements ?? []).map { $0.field("args")?.field("seed")?.number } == [45])
+        #expect((letCallClash.validated.field("diagnostics")?.elements ?? []).contains { $0.field("code")?.string == "S014" })
+
+        let letCallArg = try compiler.compileStages(
+            source: "search synth, mixer\nseed 1234\nlet b = blendMode()\ncell().b(blendTex: noise()).write(o0)\nrender(o0)\n")
+        let letCallArgSteps = collectSteps(letCallArg.validated.field("plans")?.elements ?? [])
+        #expect(letCallArgSteps.first { $0.field("op")?.string == "synth.cell" }?.field("args")?.field("seed")?.number == 47)
+        #expect(letCallArgSteps.first { $0.field("op")?.string == "synth.noise" }?.field("args")?.field("seed")?.number == 78)
     }
 }
