@@ -94,7 +94,12 @@ struct SimulationClock {
     var editPending = false
 
     mutating func advance(_ frame: FrameState) -> (steps: [FrameState], draw: FrameState) {
-        let n = Int(max(1, min((frame.loopDuration * 60).rounded(), 2_251_799_813_685_247)))
+        let n: Int
+        if frame.loopDuration.isFinite && frame.loopDuration > 0 {
+            n = Int(max(1, min((frame.loopDuration * 60).rounded(), 2_251_799_813_685_247)))
+        } else {
+            n = 1
+        }
         let epsilon = 1e-6
         func grid(_ t: Double) -> Int? {
             let value = floor(t * Double(n) + epsilon)

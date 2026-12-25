@@ -35,6 +35,40 @@ struct SurfaceTests {
         }
     }
 
+    @Test func simulationClockNonFiniteAndNonPositiveLoopDurationsFallBackToOneStep() {
+        for duration in [Double.infinity, -Double.infinity, Double.nan, 0.0, -0.0, -5.0] {
+            var clock = SimulationClock()
+            var input = FrameState(time: 0.5, delta: 0, frameIndex: 0)
+            input.loopDuration = duration
+            let result = clock.advance(input)
+            expectEqual(result.steps.count, 1)
+            expectEqual(result.steps[0].delta, 1.0)
+            expectEqual(result.steps[0].time, 0.0)
+            expectEqual(result.steps[0].frameIndex, 0)
+            expectEqual(result.draw.time, 0.5)
+            expectEqual(result.draw.delta, 0.0)
+        }
+
+        // Tiny finite positive durations clamp to 1; huge finite positive durations clamp to MAX_STEPS_PER_LOOP.
+        do {
+            var clock = SimulationClock()
+            var input = FrameState(time: 0.5, delta: 0, frameIndex: 0)
+            input.loopDuration = 0.001
+            let result = clock.advance(input)
+            expectEqual(result.steps.count, 1)
+            expectEqual(result.steps[0].delta, 1.0)
+            expectEqual(result.steps[0].time, 0.0)
+        }
+        for huge in [1e20, Double.greatestFiniteMagnitude] {
+            var clock = SimulationClock()
+            var input = FrameState(time: 0.5, delta: 0, frameIndex: 0)
+            input.loopDuration = huge
+            let result = clock.advance(input)
+            expectEqual(result.steps.count, 1)
+            expectEqual(result.steps[0].delta, 1.0 / 2_251_799_813_685_247.0)
+        }
+    }
+
     @Test func testSeedRepeatAndNextFrameMatchLockedUpstream() throws {
         let reference = ProcessInfo.processInfo.environment["NM_REFERENCE_EXPORT"].map(URL.init(fileURLWithPath:)) ??
             URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
