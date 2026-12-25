@@ -767,12 +767,39 @@ public enum NoisemakerValidator {
                    let components = node.field("args")?.elements,
                    components.count == (type == "vec3" ? 3 : 4) {
                     var values: [ParserValue] = []
-                    for component in components {
+                    var hasNonFinite = false
+                    for rawComponent in components {
+                        let component = type == "vec3" ? try substitute(rawComponent) : rawComponent
                         if component.type == "Number", let raw = component.field("value") {
                             if raw.isNull { values.append(.null); continue }
-                            if let value = raw.number { values.append(.number(value)); continue }
+                            if let value = raw.number {
+                                if value.isFinite {
+                                    values.append(.number(value))
+                                } else {
+                                    report("S002", component, "Argument out of range for '\(key)' in \(callName)() (got \(jsNumber(value)), requires a finite number)")
+                                    hasNonFinite = true
+                                }
+                                continue
+                            }
+                        }
+                        if type == "vec3", let componentType = component.type,
+                           Self.automationFields[componentType] != nil {
+                            values.append(compileAutomationDescriptor(component, depth: 0))
+                            continue
+                        }
+                        if type == "vec3" {
+                            report("S002", component, "Argument out of range for '\(key)' in \(callName)()")
+                            values.append(.number(0))
+                            continue
                         }
                         throw CompilerIncomplete(stage: "validator", detail: "nonnumeric \(type) component")
+                    }
+                    if hasNonFinite {
+                        return fallback.elements != nil
+                            ? fallback
+                            : (type == "vec3"
+                                ? .array([.number(0), .number(0), .number(0)])
+                                : .array([.number(0), .number(0), .number(0), .number(1)]))
                     }
                     return .array(values)
                 }

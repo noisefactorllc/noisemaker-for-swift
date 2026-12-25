@@ -711,4 +711,71 @@ extension ValidatorTests {
             "S002:midi() channel must be at most 16 (got 100000000000000000000)"
         ])
     }
+
+    @Test func vec3EffectArgumentsCompileAutomationComponents() throws {
+        func arg(_ validated: ParserValue, op: String, name: String) throws -> ParserValue {
+            for plan in validated.field("plans")?.elements ?? [] {
+                for step in plan.field("chain")?.elements ?? [] {
+                    if step.field("op")?.string == op, let value = step.field("args")?.field(name) {
+                        return value
+                    }
+                }
+            }
+            Issue.record("Missing \(op).\(name)")
+            return .undefined
+        }
+
+        let oscStages = try NoisemakerCompiler().compileStages(
+            source: "search synth, render\nnoise().renderLandscape3d(rotation: vec3(osc(), 0, 0)).write(o0)\nrender(o0)\n")
+        let oscDiags = oscStages.validated.field("diagnostics")?.elements ?? []
+        #expect(oscDiags.isEmpty)
+        let rotation = try arg(oscStages.validated, op: "render.renderLandscape3d", name: "rotation")
+        let rotationElems = try #require(rotation.elements)
+        #expect(rotationElems.count == 3)
+        #expect(rotationElems[0].field("type")?.string == "Oscillator")
+        #expect(rotationElems[0].field("oscType")?.number == 0)
+        #expect(rotationElems[0].field("min")?.number == 0)
+        #expect(rotationElems[0].field("max")?.number == 1)
+        #expect(rotationElems[0].field("speed")?.number == 1)
+        #expect(rotationElems[0].field("offset")?.number == 0)
+        #expect(rotationElems[0].field("seed")?.number == 1)
+        #expect(rotationElems[0].field("_ast")?.field("type")?.string == "Oscillator")
+        #expect(rotationElems[1] == .number(0))
+        #expect(rotationElems[2] == .number(0))
+
+        let mixedStages = try NoisemakerCompiler().compileStages(
+            source: "search synth, render\nlet a = osc(min: 0.2, max: 0.8)\nnoise().renderLandscape3d(translation: vec3(a, midi(channel: 1, mode: cc, cc: 7), audio(low))).write(o0)\nrender(o0)\n")
+        let mixedDiags = mixedStages.validated.field("diagnostics")?.elements ?? []
+        #expect(mixedDiags.isEmpty)
+        let translation = try arg(mixedStages.validated, op: "render.renderLandscape3d", name: "translation")
+        let transElems = try #require(translation.elements)
+        #expect(transElems.count == 3)
+        #expect(transElems[0].field("type")?.string == "Oscillator")
+        #expect(transElems[0].field("_varRef")?.string == "a")
+        #expect(transElems[0].field("min")?.number == 0.2)
+        #expect(transElems[0].field("max")?.number == 0.8)
+        #expect(transElems[1].field("type")?.string == "Midi")
+        #expect(transElems[1].field("channel")?.number == 1)
+        #expect(transElems[1].field("mode")?.number == 5)
+        #expect(transElems[1].field("cc")?.number == 7)
+        #expect(transElems[2].field("type")?.string == "Audio")
+        #expect(transElems[2].field("band")?.number == 0)
+        #expect(transElems[2].field("_invalid")?.bool == false)
+
+        let invalidStages = try NoisemakerCompiler().compileStages(
+            source: "search synth, render\nnoise().renderLandscape3d(rotation: vec3(\"bad\", 1, 2)).write(o0)\nrender(o0)\n")
+        let invalidDiags = invalidStages.validated.field("diagnostics")?.elements ?? []
+        #expect(invalidDiags.count == 1)
+        #expect(invalidDiags[0].field("code")?.string == "S002")
+        #expect(invalidDiags[0].field("message")?.string == "Argument out of range for 'rotation' in renderLandscape3d()")
+        #expect(try arg(invalidStages.validated, op: "render.renderLandscape3d", name: "rotation") == .array([.number(0), .number(1), .number(2)]))
+
+        let nonFiniteStages = try NoisemakerCompiler().compileStages(
+            source: "search synth, render\nnoise().renderLandscape3d(rotation: vec3(1 / 0, osc(), 0)).write(o0)\nrender(o0)\n")
+        let nonFiniteDiags = nonFiniteStages.validated.field("diagnostics")?.elements ?? []
+        #expect(nonFiniteDiags.count == 1)
+        #expect(nonFiniteDiags[0].field("code")?.string == "S002")
+        #expect(nonFiniteDiags[0].field("message")?.string == "Argument out of range for 'rotation' in renderLandscape3d() (got Infinity, requires a finite number)")
+        #expect(try arg(nonFiniteStages.validated, op: "render.renderLandscape3d", name: "rotation") == .array([.number(45), .number(324.73561), .number(330)]))
+    }
 }

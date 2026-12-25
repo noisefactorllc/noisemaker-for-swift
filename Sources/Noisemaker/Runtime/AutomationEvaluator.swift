@@ -34,6 +34,14 @@ public enum AutomationEvaluator {
     }
     public static func resolve(_ value: GraphValue, time: Double, parameterSpec: GraphValue? = nil,
                                inputs: AutomationInputs = AutomationInputs(), legacy1x: Bool = false) -> GraphValue {
+        if case .array(let members) = value, members.contains(where: isAutomation) {
+            return .array(members.enumerated().map { index, component in
+                guard isAutomation(component) else { return component }
+                return .number(evaluate(component, time: time,
+                    range: componentRange(parameterSpec, index: index),
+                    inputs: inputs, depth: 0))
+            })
+        }
         guard isAutomation(value) else { return value }
         var range: Range?
         if let low = finite(parameterSpec?.field("min")), let high = finite(parameterSpec?.field("max")) {
@@ -50,6 +58,19 @@ public enum AutomationEvaluator {
             return .number(coerced.ok ? coerced.value : DiscreteInt.jsMathRound(output))
         }
         return .number(output)
+    }
+    private static func componentRange(_ parameterSpec: GraphValue?, index: Int) -> Range? {
+        guard let parameterSpec else { return nil }
+        func bound(_ field: GraphValue?) -> Double? {
+            if let vector = field?.arrayValue {
+                guard vector.indices.contains(index) else { return nil }
+                return finite(vector[index])
+            }
+            return finite(field)
+        }
+        guard let low = bound(parameterSpec.field("min")),
+              let high = bound(parameterSpec.field("max")) else { return nil }
+        return Range(min: low, max: high)
     }
     private static func kind(_ value: GraphValue, _ type: String) -> Bool {
         value.field("type")?.stringValue == type || value.field("_ast")?.field("type")?.stringValue == type
