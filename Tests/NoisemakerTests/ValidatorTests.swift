@@ -778,4 +778,165 @@ extension ValidatorTests {
         #expect(nonFiniteDiags[0].field("message")?.string == "Argument out of range for 'rotation' in renderLandscape3d() (got Infinity, requires a finite number)")
         #expect(try arg(nonFiniteStages.validated, op: "render.renderLandscape3d", name: "rotation") == .array([.number(45), .number(324.73561), .number(330)]))
     }
+
+    @Test func programSeedInheritanceMatchesReferenceCompiler() throws {
+        func collectSteps(_ plans: [ParserValue]) -> [ParserValue] {
+            var steps: [ParserValue] = []
+            func visit(_ plan: ParserValue) {
+                if plan.type == "Branch" {
+                    for item in plan.field("then")?.elements ?? [] { visit(item) }
+                    for item in plan.field("elif")?.elements ?? [] {
+                        for branch in item.field("then")?.elements ?? [] { visit(branch) }
+                    }
+                    for item in plan.field("else")?.elements ?? [] { visit(item) }
+                    return
+                }
+                for step in plan.field("chain")?.elements ?? [] {
+                    if step.field("builtin")?.bool != true { steps.append(step) }
+                }
+            }
+            for plan in plans { visit(plan) }
+            return steps
+        }
+
+        let compiler = try NoisemakerCompiler()
+
+        // 1. Issue #55 regression: seed 1234 with both `seed` (noise, pointsEmit) and `inheritsSeed: true` (life.matrixSeed).
+        let seeded = try compiler.compileStages(
+            source: "search synth, points, render\nseed 1234\nnoise().pointsEmit().life().pointsRender().write(o0)\nrender(o0)\n")
+        #expect(seeded.validated.field("diagnostics")?.elements?.isEmpty == true)
+        #expect(seeded.validated.field("seed")?.number == 1234)
+        let seededSteps = collectSteps(seeded.validated.field("plans")?.elements ?? [])
+        #expect(seededSteps.count == 4)
+        #expect(seededSteps[0].field("op")?.string == "synth.noise")
+        #expect(seededSteps[0].field("args")?.field("seed")?.number == 84)
+        #expect(seededSteps[0].field("inheritedSeeds")?.field("seed")?.bool == true)
+        #expect(seededSteps[0].field("authoredSeeds") == nil)
+        #expect(seededSteps[1].field("op")?.string == "render.pointsEmit")
+        #expect(seededSteps[1].field("args")?.field("seed")?.number == 81)
+        #expect(seededSteps[1].field("inheritedSeeds")?.field("seed")?.bool == true)
+        #expect(seededSteps[1].field("authoredSeeds") == nil)
+        #expect(seededSteps[2].field("op")?.string == "points.life")
+        #expect(seededSteps[2].field("args")?.field("matrixSeed")?.number == 935)
+        #expect(seededSteps[2].field("inheritedSeeds")?.field("matrixSeed")?.bool == true)
+        #expect(seededSteps[2].field("authoredSeeds") == nil)
+        #expect(seededSteps[3].field("inheritedSeeds") == nil)
+
+        // Derived seeds reach the compiled graph passes' uniforms as well.
+        let passes = try #require(seeded.graph.field("passes")?.arrayValue)
+        let noisePass = try #require(passes.first { $0.field("effectKey")?.stringValue == "synth.noise" })
+        let emitPass = try #require(passes.first { $0.field("effectKey")?.stringValue == "render.pointsEmit" })
+        let lifePass = try #require(passes.first { $0.field("effectKey")?.stringValue == "points.life" })
+        #expect(noisePass.field("uniforms")?.field("seed")?.numberValue == 84)
+        #expect(emitPass.field("uniforms")?.field("seed")?.numberValue == 81)
+        #expect(lifePass.field("uniforms")?.field("matrixSeed")?.numberValue == 935)
+
+        // 2. Without a seed directive, defaults remain unchanged and no inheritance sidecars appear.
+        let unseeded = try compiler.compileStages(
+            source: "search synth, points, render\nnoise().pointsEmit().life().pointsRender().write(o0)\nrender(o0)\n")
+        let unseededSteps = collectSteps(unseeded.validated.field("plans")?.elements ?? [])
+        #expect(unseededSteps[0].field("args")?.field("seed")?.number == 1)
+        #expect(unseededSteps[0].field("inheritedSeeds") == nil)
+        #expect(unseededSteps[0].field("authoredSeeds") == nil)
+        #expect(unseededSteps[1].field("args")?.field("seed")?.number == 0)
+        #expect(unseededSteps[2].field("args")?.field("matrixSeed")?.number == 42)
+        #expect(unseededSteps[2].field("inheritedSeeds") == nil)
+
+        // 3. Boundary uint32 seeds: 0 and 4294967295.
+        let seedZero = try compiler.compileStages(
+            source: "search synth, points, render\nseed 0\nnoise().pointsEmit().life().pointsRender().write(o0)\nrender(o0)\n")
+        let zeroSteps = collectSteps(seedZero.validated.field("plans")?.elements ?? [])
+        #expect(zeroSteps[0].field("args")?.field("seed")?.number == 88)
+        #expect(zeroSteps[1].field("args")?.field("seed")?.number == 19)
+        #expect(zeroSteps[2].field("args")?.field("matrixSeed")?.number == 950)
+
+        let seedMax = try compiler.compileStages(
+            source: "search synth, points, render\nseed 4294967295\nnoise().pointsEmit().life().pointsRender().write(o0)\nrender(o0)\n")
+        let maxSteps = collectSteps(seedMax.validated.field("plans")?.elements ?? [])
+        #expect(maxSteps[0].field("args")?.field("seed")?.number == 67)
+        #expect(maxSteps[1].field("args")?.field("seed")?.number == 100)
+        #expect(maxSteps[2].field("args")?.field("matrixSeed")?.number == 946)
+
+        // 4. Explicit seed / inheritsSeed overrides (literal, let, and state identifier) are authored, not overwritten.
+        let explicit = try compiler.compileStages(
+            source: "search synth, points, render\nseed 1234\nnoise(seed: 7).pointsEmit().life(matrixSeed: 99).pointsRender().write(o0)\nrender(o0)\n")
+        let explicitSteps = collectSteps(explicit.validated.field("plans")?.elements ?? [])
+        #expect(explicitSteps[0].field("args")?.field("seed")?.number == 7)
+        #expect(explicitSteps[0].field("authoredSeeds")?.elements?.compactMap(\.string) == ["seed"])
+        #expect(explicitSteps[0].field("inheritedSeeds") == nil)
+        #expect(explicitSteps[1].field("args")?.field("seed")?.number == 81)
+        #expect(explicitSteps[1].field("inheritedSeeds")?.field("seed")?.bool == true)
+        #expect(explicitSteps[2].field("args")?.field("matrixSeed")?.number == 99)
+        #expect(explicitSteps[2].field("authoredSeeds")?.elements?.compactMap(\.string) == ["matrixSeed"])
+        #expect(explicitSteps[2].field("inheritedSeeds") == nil)
+
+        let letSeed = try compiler.compileStages(
+            source: "search synth\nseed 1234\nlet s = 55\nnoise(seed: s).write(o0)\nrender(o0)\n")
+        let letSteps = collectSteps(letSeed.validated.field("plans")?.elements ?? [])
+        #expect(letSteps[0].field("args")?.field("seed")?.number == 55)
+        #expect(letSteps[0].field("authoredSeeds")?.elements?.compactMap(\.string) == ["seed"])
+        #expect(letSteps[0].field("inheritedSeeds") == nil)
+
+        let stateSeed = try compiler.compileStages(
+            source: "search synth\nseed 1234\nnoise(seed: seed).write(o0)\nrender(o0)\n")
+        let stateSteps = collectSteps(stateSeed.validated.field("plans")?.elements ?? [])
+        #expect(stateSteps[0].field("args")?.field("seed")?.field("fn") != nil)
+        #expect(stateSteps[0].field("authoredSeeds")?.elements?.compactMap(\.string) == ["seed"])
+        #expect(stateSteps[0].field("inheritedSeeds") == nil)
+
+        // 5. Migrated/renamed ops draw under their first migration name (classicNoisedeck.kaleido / cellRefract).
+        let migrated = try compiler.compileStages(
+            source: "search synth, filter\nseed 1234\nnoise().kaleido().cellRefract().write(o0)\nrender(o0)\n")
+        let migratedSteps = collectSteps(migrated.validated.field("plans")?.elements ?? [])
+        #expect(migratedSteps[0].field("args")?.field("seed")?.number == 84)
+        #expect(migratedSteps[1].field("args")?.field("seed")?.number == 51)
+        #expect(migratedSteps[2].field("args")?.field("seed")?.number == 19)
+
+        // 6. Multiple instances, _id:, S014 priming, and duplicate _id: (S010).
+        let primed = try compiler.compileStages(
+            source: "search synth\nseed 1234\nnoise().write(o0)\nnoise(_id: \"noise_1\").write(o1)\nnoise().write(o2)\nrender(o0)\n")
+        let primedSteps = collectSteps(primed.validated.field("plans")?.elements ?? [])
+        #expect(primedSteps.map { $0.field("args")?.field("seed")?.number } == [23, 84, 74])
+
+        let dupId = try compiler.compileStages(
+            source: "search synth\nseed 1234\nnoise(_id: \"a\").write(o0)\nnoise(_id: \"a\").write(o1)\nrender(o0)\n")
+        let dupSteps = collectSteps(dupId.validated.field("plans")?.elements ?? [])
+        #expect(dupSteps.map { $0.field("args")?.field("seed")?.number } == [63, 30])
+
+        // 7. If / elif / else and nested if branches scope draw keys by if_<n>/b<k>.
+        let registry = try EffectRegistry.bundled()
+        let branches = try NoisemakerValidator.validate(
+            try NoisemakerParser.parse("search synth\nseed 1234\nif (false) { noise().write(o0) } elif (true) { noise().write(o0) } else { noise().write(o0) }\nrender(o0)\n"),
+            registry: registry)
+        let branchSteps = collectSteps(branches.field("plans")?.elements ?? [])
+        #expect(branchSteps.map { $0.field("args")?.field("seed")?.number } == [20, 53, 21])
+
+        let nestedIf = try NoisemakerValidator.validate(
+            try NoisemakerParser.parse("search synth\nseed 1234\nif (true) { if (true) { noise().write(o0) } }\nrender(o0)\n"),
+            registry: registry)
+        let nestedSteps = collectSteps(nestedIf.field("plans")?.elements ?? [])
+        #expect(nestedSteps.map { $0.field("args")?.field("seed")?.number } == [8])
+
+        // 8. Inline surface chains key under the outer element + migrated parameter name (blendTex -> tex).
+        let inlineChain = try compiler.compileStages(
+            source: "search synth, filter, mixer\nseed 1234\nnoise().blendMode(blendTex: noise().kaleido()).write(o0)\nrender(o0)\n")
+        let inlineSteps = collectSteps(inlineChain.validated.field("plans")?.elements ?? [])
+        #expect(inlineSteps[0].field("op")?.string == "synth.noise")
+        #expect(inlineSteps[0].field("args")?.field("seed")?.number == 84)
+        #expect(inlineSteps[1].field("op")?.string == "synth.noise")
+        #expect(inlineSteps[1].field("args")?.field("seed")?.number == 24)
+        #expect(inlineSteps[2].field("op")?.string == "filter.kaleido")
+        #expect(inlineSteps[2].field("args")?.field("seed")?.number == 69)
+
+        // 9. Portable effects declaring inheritsSeed: true on a custom global also inherit program seed.
+        var portableRegistry = try EffectRegistry.bundled()
+        let portableDef = #"{"format":"noisemaker-portable-effect","version":2,"name":"Seed Probe","namespace":"user","func":"seedProbe","starter":true,"tiling":"exact","samplingRadius":0,"loopLevel":"exact","globals":{"customSeed":{"type":"int","default":7,"min":0,"max":500,"uniform":"customSeed","inheritsSeed":true}},"passes":{"main":{"program":"main","inputs":{},"outputs":{"fragColor":"outputTex"}}}}"#
+        let portableWGSL = "@fragment fn main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> { return vec4<f32>(1.0); }\n"
+        try portableRegistry.registerPortable(definitionJSON: Data(portableDef.utf8), shaderSources: ["main": portableWGSL])
+        let portableStages = try NoisemakerCompiler(registry: portableRegistry).compileStages(
+            source: "search user\nseed 1234\nseedProbe().write(o0)\nrender(o0)\n")
+        let portableSteps = collectSteps(portableStages.validated.field("plans")?.elements ?? [])
+        #expect(portableSteps[0].field("args")?.field("customSeed")?.number == 457)
+        #expect(portableSteps[0].field("inheritedSeeds")?.field("customSeed")?.bool == true)
+    }
 }

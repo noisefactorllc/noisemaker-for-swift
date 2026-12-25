@@ -329,6 +329,7 @@ export async function exportAuthority(ref, out, lock, verifiedArchive = false) {
   const starterNames = []
   const { registerParamAliases } = await import(pathToFileURL(join(ref, 'shaders/src/lang/paramAliases.js')).href)
   const { registerEffectAlias } = await import(pathToFileURL(join(ref, 'shaders/src/lang/effectAliases.js')).href)
+  const { MIGRATION_ENTRIES } = await import(pathToFileURL(join(ref, 'shaders/src/lang/migration-entries.js')).href)
   const instantiatePath = join(ref, 'shaders/src/portable/instantiate.js')
   const composeCatalogCapabilities = existsSync(instantiatePath)
     ? (await import(pathToFileURL(instantiatePath).href)).composeCatalogCapabilities || null
@@ -381,7 +382,8 @@ export async function exportAuthority(ref, out, lock, verifiedArchive = false) {
         }
       }
       return { name: key, type: spec.type === 'vec4' ? 'color' : spec.type, default: spec.default,
-        enum: enumPath, enumPath, min: spec.min, max: spec.max, uniform: spec.uniform, choices: spec.choices }
+        enum: enumPath, enumPath, min: spec.min, max: spec.max, uniform: spec.uniform, choices: spec.choices,
+        ...(spec.inheritsSeed && { inheritsSeed: true }) }
     })
     registerOp(`${ns}.${func}`, { name: func, args })
     // CanvasRenderer.loadEffect registers each loaded definition's aliases.
@@ -464,6 +466,7 @@ export async function exportAuthority(ref, out, lock, verifiedArchive = false) {
     starterOps: starterNames,
     paramAliases: encode(new Map(paramAliasPairs)),
     effectAliases: encode(new Map(effectAliasPairs)),
+    migrationEntries: encode(MIGRATION_ENTRIES),
     paletteTable: encode(paletteTable),
     blitProgram: encode(blitProgram),
     defaultVertex: { wgsl: defaultShaders.DEFAULT_VERTEX_SHADER_WGSL,

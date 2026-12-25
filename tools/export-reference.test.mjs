@@ -76,6 +76,11 @@ test('locked export carries exact default vertex and is reproducible', async () 
     run()
     const vertex = JSON.parse(readFileSync(join(out, 'default-vertex.json'), 'utf8'))
     const catalog = JSON.parse(readFileSync(join(out, 'catalog.json'), 'utf8'))
+    const lifeOp = Object.fromEntries(catalog.validatorOps.entries)['points.life']
+    const lifeArgs = Object.fromEntries(lifeOp.entries).args.map(arg => Object.fromEntries(arg.entries))
+    const matrixSeedArg = lifeArgs.find(arg => arg.name === 'matrixSeed')
+    assert.equal(matrixSeedArg?.inheritsSeed, true)
+    assert.ok(Array.isArray(catalog.migrationEntries) && catalog.migrationEntries.length > 0)
     assert.deepEqual(catalog.effects.filter(effect =>
       Object.values(effect.lifecycle).some(Boolean) || effect.externalTexture || effect.externalMesh)
       .map(effect => `${effect.namespace}.${effect.func}`).sort(),

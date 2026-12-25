@@ -90,6 +90,7 @@ public enum NoisemakerValidator {
         var occurrences: [String: Int] = [:]
         var authoredIds: Set<String> = []
         var givenKeys: Set<String> = []
+        var claimedKeyIds: Set<String> = []
         var diagnostics: [ParserValue] = []
         var symbols: [String: ParserValue] = [:]
         var searchOrder: [String] = []
@@ -101,6 +102,11 @@ public enum NoisemakerValidator {
         var reportedAutomationCycles: Set<String> = []
         var isLegacy1x = false
         var seenElementIds: Set<String> = []
+        var hasSeedDirective = false
+        var programSeed: UInt32 = 0
+        var ifCount = 0
+        var keyScope: [String] = []
+        var valueKeys: [String] = []
 
         mutating func validate(_ ast: ParserValue) throws -> ParserValue {
             guard ast.type == "Program",
@@ -114,6 +120,13 @@ public enum NoisemakerValidator {
             if let version = shadersDirective?.field("value")?.string,
                version.range(of: #"^1(?:\.(?:0|[1-9][0-9]*)){0,2}$"#, options: .regularExpression) != nil {
                 isLegacy1x = true
+            }
+            if let seedNode = ast.field("seed"), !seedNode.isNull, !seedNode.isUndefined,
+               let seedNumber = seedNode.field("value")?.number,
+               seedNumber.isFinite, seedNumber >= 0, seedNumber <= Double(UInt32.max),
+               seedNumber.rounded() == seedNumber {
+                hasSeedDirective = true
+                programSeed = UInt32(seedNumber)
             }
             searchOrder = try search.map { value in
                 guard let name = value.string else {
@@ -210,16 +223,25 @@ public enum NoisemakerValidator {
         private mutating func compileStatement(_ statement: ParserValue) throws -> ParserValue? {
             switch statement.type {
             case "IfStmt":
+                ifCount += 1
+                let ifKey = "if_\(ifCount)"
+                func inBranch(_ k: Int, _ body: ParserValue?, _ validator: inout Validator) throws -> ParserValue {
+                    validator.keyScope.append("\(ifKey)/b\(k)")
+                    defer { validator.keyScope.removeLast() }
+                    return try validator.compileBlock(body)
+                }
                 reportReadsBeforeLet(statement.field("condition"))
                 let condition = try evalCondition(statement.field("condition"))
-                let thenBranch = try compileBlock(statement.field("then"))
+                let thenBranch = try inBranch(0, statement.field("then"), &self)
                 var elif: [ParserValue] = []
+                var branch = 0
                 for item in statement.field("elif")?.elements ?? [] {
+                    branch += 1
                     reportReadsBeforeLet(item.field("condition"))
                     let elifCondition = try evalCondition(item.field("condition"))
-                    elif.append(.object([("cond", elifCondition), ("then", try compileBlock(item.field("then")))]))
+                    elif.append(.object([("cond", elifCondition), ("then", try inBranch(branch, item.field("then"), &self))]))
                 }
-                let elseBranch = try compileBlock(statement.field("else"))
+                let elseBranch = try inBranch(branch + 1, statement.field("else"), &self)
                 return .object([("type", .string("Branch")), ("cond", condition), ("then", thenBranch),
                                 ("elif", .array(elif)), ("else", elseBranch)])
             case "Break": return .object([("type", .string("Break"))])
@@ -492,7 +514,8 @@ public enum NoisemakerValidator {
             if let id = call.field("kwargs")?.field("_id"), id.type == "String",
                let value = id.field("value")?.string,
                value.range(of: #"^[A-Za-z][A-Za-z0-9_]*$"#, options: .regularExpression) != nil,
-               !seenElementIds.contains(value) {
+               !claimedKeyIds.contains(value) {
+                claimedKeyIds.insert(value)
                 return (occurrence, value)
             }
             var key = occurrence
@@ -502,6 +525,82 @@ public enum NoisemakerValidator {
                 report("S014", call, "'\(occurrence)' is another element's _id:, so this element draws as '\(key)'")
             }
             return (occurrence, key)
+        }
+
+        private static func mix32(_ x: UInt32) -> UInt32 {
+            var z = x &+ 0x9E3779B9
+            z = (z ^ (z >> 16)) &* 0x21F0AAAD
+            z = (z ^ (z >> 15)) &* 0x735A2D97
+            return z ^ (z >> 15)
+        }
+
+        private static func fnv1a32(_ text: String) -> UInt32 {
+            var h: UInt32 = 0x811C9DC5
+            for byte in text.utf8 {
+                h ^= UInt32(byte)
+                h = h &* 0x01000193
+            }
+            return h
+        }
+
+        private static func drawU32(seed: UInt32, key: String) -> UInt32 {
+            mix32(mix32(seed) ^ fnv1a32(key))
+        }
+
+        private static func randIntFrom(_ u: UInt32, min rawMin: Double, max rawMax: Double) -> Double {
+            var lo = Int64(rawMin)
+            var hi = Int64(rawMax)
+            if hi < lo { swap(&lo, &hi) }
+            let range = hi - lo + 1
+            return Double(lo + (Int64(u) % range))
+        }
+
+        private static func joinKey(_ segments: [String]) -> String {
+            segments.filter { !$0.isEmpty }.joined(separator: "/")
+        }
+
+        private func onlyMigrationEntry(_ predicate: (GraphValue) -> Bool) -> GraphValue? {
+            var matched: GraphValue? = nil
+            for entry in registry.migrationEntries.arrayValue ?? [] where predicate(entry) {
+                if matched != nil { return nil }
+                matched = entry
+            }
+            return matched
+        }
+
+        private func opChain(_ op: String) -> [String] {
+            var chain = [op]
+            while true {
+                let name = chain.last!
+                guard let entry = onlyMigrationEntry({ entry in
+                    let kind = entry.field("kind")?.stringValue
+                    return (kind == "renameEffect" || kind == "mergeEffect") && entry.field("to")?.stringValue == name
+                }), let from = entry.field("from")?.stringValue, !chain.contains(from) else {
+                    return chain
+                }
+                chain.append(from)
+            }
+        }
+
+        private func drawKeyEffectName(_ op: String) -> String {
+            opChain(op).last ?? op
+        }
+
+        private func drawKeyParamName(_ op: String, _ param: String) -> String {
+            let ops = Set(opChain(op))
+            var name = param
+            var seen: Set<String> = [name]
+            while true {
+                guard let entry = onlyMigrationEntry({ entry in
+                    entry.field("kind")?.stringValue == "renameParam" &&
+                    entry.field("op")?.stringValue.map(ops.contains) == true &&
+                    entry.field("to")?.stringValue == name
+                }), let from = entry.field("from")?.stringValue, !seen.contains(from) else {
+                    return name
+                }
+                name = from
+                seen.insert(name)
+            }
         }
 
         private mutating func compileCall(_ original: ParserValue, current: Int?,
@@ -527,7 +626,20 @@ public enum NoisemakerValidator {
                 report("S005", original)
                 return nil
             }
-            let names = elementNames(original, name: name)
+            let keyOp = drawKeyEffectName(opName)
+            let occurrenceName: String
+            if keyOp != opName, let dot = keyOp.lastIndex(of: ".") {
+                occurrenceName = String(keyOp[keyOp.index(after: dot)...])
+            } else {
+                occurrenceName = name
+            }
+            let names = elementNames(original, name: occurrenceName)
+            let elementKey = valueKeys.isEmpty
+                ? "\(keyOp)@\(names.1)"
+                : "\(valueKeys.last!)/e:\(keyOp)"
+            let inherits = hasSeedDirective
+            var authoredSeeds: [String] = []
+            var inheritable: [(String, ParserValue)] = []
             let starterHasInput = starter && current != nil
             if starterHasInput && isLegacy1x { report("S005", original) }
             let from = (starterHasInput && isLegacy1x) ? nil : current
@@ -584,10 +696,36 @@ public enum NoisemakerValidator {
                 }
                 let node = try sourceNode.map { try substitute($0) }
                 if keywordNode != nil { seen.insert(key) }
+                let isSeedParam = key == "seed" || spec.field("inheritsSeed")?.bool == true
+                if isSeedParam && inherits {
+                    if node != nil {
+                        authoredSeeds.append(key)
+                    } else {
+                        inheritable.append((key, spec))
+                    }
+                }
                 let value = try resolveArgument(node, key: key, type: type, spec: spec,
                                                 callName: name, opName: opName,
+                                                elementKey: elementKey,
                                                 argSources: &argSources, chain: &chain)
                 args.append((key, value))
+            }
+            var inheritedSeeds: [(String, ParserValue)] = []
+            for (paramName, spec) in inheritable {
+                guard let minVal = spec.field("min")?.number, minVal.isFinite,
+                      let maxVal = spec.field("max")?.number, maxVal.isFinite else { continue }
+                let ceilMin = minVal.rounded(.up)
+                let floorMax = maxVal.rounded(.down)
+                guard ceilMin >= -2147483648, ceilMin <= 2147483647,
+                      floorMax >= -2147483648, floorMax <= 2147483647 else { continue }
+                let drawKey = Self.joinKey(keyScope + [elementKey, drawKeyParamName(opName, paramName), "inherit"])
+                let derived = Self.randIntFrom(Self.drawU32(seed: programSeed, key: drawKey), min: ceilMin, max: floorMax)
+                if let idx = args.firstIndex(where: { $0.0 == paramName }) {
+                    args[idx] = (paramName, .number(derived))
+                } else {
+                    args.append((paramName, .number(derived)))
+                }
+                inheritedSeeds.append((paramName, .bool(true)))
             }
             if let skip = keywordFields.first(where: { $0.name == "_skip" })?.value {
                 args.append(("_skip", .bool(skip.type == "Boolean" && skip.field("value")?.bool == true)))
@@ -622,6 +760,8 @@ public enum NoisemakerValidator {
                                 namespace: namespaceSnapshot, names: names)
             if keyword != nil { step = step.adding("rawKwargs", .object(keywordFields.map { ($0.name, $0.value) })) }
             if !argSources.isEmpty { step = step.adding("argSources", .object(argSources)) }
+            if !authoredSeeds.isEmpty { step = step.adding("authoredSeeds", .array(authoredSeeds.map { .string($0) })) }
+            if !inheritedSeeds.isEmpty { step = step.adding("inheritedSeeds", .object(inheritedSeeds)) }
             if starterHasInput && !isLegacy1x {
                 step = step.adding("inlineStarter", .bool(true))
                 if !authoredInputs.isEmpty {
@@ -636,6 +776,7 @@ public enum NoisemakerValidator {
 
         private mutating func resolveArgument(_ node: ParserValue?, key: String, type: String,
                                               spec: ParserValue, callName: String, opName: String,
+                                              elementKey: String,
                                               argSources: inout [(String, ParserValue)],
                                               chain: inout [ParserValue]) throws -> ParserValue {
             let fallback = spec.field("default") ?? .undefined
@@ -711,12 +852,16 @@ public enum NoisemakerValidator {
                                     ("name", .string(name))])
                 }
                 if node.type == "Chain", let calls = node.field("chain")?.elements {
+                    valueKeys.append(Self.joinKey([elementKey, drawKeyParamName(opName, key)]))
+                    defer { valueKeys.removeLast() }
                     var inlineCurrent: Int? = nil
                     try appendChainNodes(calls, current: &inlineCurrent, chain: &chain)
                     guard let index = inlineCurrent else { return fallback }
                     return .object([("kind", .string("temp")), ("index", .number(Double(index)))])
                 }
                 if node.type == "Call" {
+                    valueKeys.append(Self.joinKey([elementKey, drawKeyParamName(opName, key)]))
+                    defer { valueKeys.removeLast() }
                     guard let inline = try compileCall(node, current: nil, chain: &chain) else { return fallback }
                     chain.append(inline)
                     guard let index = inline.field("temp")?.number else {

@@ -38,6 +38,7 @@ public struct EffectRegistry: Sendable {
     /// CanvasRenderer.loadEffect registers them: op name to `{ old: new }`.
     public let paramAliases: GraphValue
     public let effectAliases: GraphValue
+    public let migrationEntries: GraphValue
     public let defaultVertex: GraphValue
     public let blitProgram: GraphValue
     public let paletteTable: [GraphValue]
@@ -75,6 +76,7 @@ public struct EffectRegistry: Sendable {
         stdEnumsGraph = try GraphValue.decode(rawStdEnums)
         paramAliases = try GraphValue.decode(rawParamAliases)
         effectAliases = try GraphValue.decode(rawEffectAliases)
+        migrationEntries = try root["migrationEntries"].map(GraphValue.decode) ?? .array([])
         defaultVertex = try GraphValue.decode(rawVertex)
         blitProgram = try GraphValue.decode(rawBlit)
         paletteTable = try rawPalette.map(GraphValue.decode)
@@ -120,6 +122,7 @@ public struct EffectRegistry: Sendable {
                   stdEnumsGraph: GraphValue,
                   paramAliases: GraphValue,
                   effectAliases: GraphValue,
+                  migrationEntries: GraphValue = .array([]),
                   defaultVertex: GraphValue,
                   blitProgram: GraphValue,
                   paletteTable: [GraphValue],
@@ -133,6 +136,7 @@ public struct EffectRegistry: Sendable {
         self.stdEnumsGraph = stdEnumsGraph
         self.paramAliases = paramAliases
         self.effectAliases = effectAliases
+        self.migrationEntries = migrationEntries
         self.defaultVertex = defaultVertex
         self.blitProgram = blitProgram
         self.paletteTable = paletteTable
@@ -336,6 +340,9 @@ public struct EffectRegistry: Sendable {
                 let raw = fieldName == "type" && spec.field("type")?.stringValue == "vec4"
                     ? GraphValue.string("color") : (spec.field(fieldName) ?? .undefined)
                 opArg.append((fieldName, try ParserValue.decodeTagged(raw.taggedValue())))
+            }
+            if spec.field("inheritsSeed")?.boolValue == true {
+                opArg.append(("inheritsSeed", .bool(true)))
             }
             return ParserValue.object(opArg)
         }
