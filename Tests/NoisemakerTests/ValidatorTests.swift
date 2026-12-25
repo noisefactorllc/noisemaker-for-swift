@@ -1045,5 +1045,63 @@ extension ValidatorTests {
         let letCallArgSteps = collectSteps(letCallArg.validated.field("plans")?.elements ?? [])
         #expect(letCallArgSteps.first { $0.field("op")?.string == "synth.cell" }?.field("args")?.field("seed")?.number == 47)
         #expect(letCallArgSteps.first { $0.field("op")?.string == "synth.noise" }?.field("args")?.field("seed")?.number == 78)
+
+        // 10l. Non-literal `_id:` referencing another `let` inside a `let` is refused with S001 (not accepted as literal).
+        for useSite in [
+            "solid().blendMode(blendTex: n).write(o0)",
+            "n().write(o0)"
+        ] {
+            let varIdInLet = try NoisemakerValidator.validate(
+                try NoisemakerParser.parse("search synth, mixer\nseed 1234\nlet i = \"a\"\nlet n = noise(_id: i)\n\(useSite)\nrender(o0)\n"),
+                registry: registry)
+            let varIdDiags = varIdInLet.field("diagnostics")?.elements ?? []
+            #expect(varIdDiags.contains {
+                $0.field("code")?.string == "S001" && $0.field("severity")?.string == "error"
+            }, "var-ref _id inside let must emit S001 for \(useSite)")
+            let varIdNoise = collectSteps(varIdInLet.field("plans")?.elements ?? []).first {
+                $0.field("op")?.string == "synth.noise"
+            }
+            #expect(varIdNoise?.field("args")?.field("_id") == nil, "var-ref _id must not be accepted as literal for \(useSite)")
+        }
+
+        // 10m. Additional seed-inheritance break tests (seed 1234):
+        // (a) Nested noise inside let consumes noise_1 so a following outer noise() draws 30.
+        let nestedCounted = try compiler.compileStages(
+            source: "search synth, mixer\nseed 1234\nlet n = cell().blendMode(blendTex: noise())\nnoise().write(o0)\nrender(o0)\n")
+        let nestedCountedSteps = collectSteps(nestedCounted.validated.field("plans")?.elements ?? [])
+        #expect(nestedCountedSteps.map { $0.field("args")?.field("seed")?.number } == [30])
+
+        // (b) Same let used as value inside `if (true)` keeps declaration scope: held cell 94, held noise 94.
+        let nestedInIf = try NoisemakerValidator.validate(
+            try NoisemakerParser.parse("search synth, mixer\nseed 1234\nlet n = cell().blendMode(blendTex: noise())\nif (true) { cell().blendMode(blendTex: n).write(o0) }\nrender(o0)\n"),
+            registry: registry)
+        let nestedInIfSteps = collectSteps(nestedInIf.field("plans")?.elements ?? [])
+        let nestedInIfCells = nestedInIfSteps.filter { $0.field("op")?.string == "synth.cell" }
+            .map { $0.field("args")?.field("seed")?.number }
+        let nestedInIfNoise = nestedInIfSteps.first { $0.field("op")?.string == "synth.noise" }?
+            .field("args")?.field("seed")?.number
+        #expect(nestedInIfCells.last == 94)
+        #expect(nestedInIfNoise == 94)
+
+        // (c) Call-site inline arg passed to a filter/mixer let inside `if (true)` uses call scope: cell 47, noise 36.
+        let callArgInIf = try NoisemakerValidator.validate(
+            try NoisemakerParser.parse("search synth, mixer\nseed 1234\nlet b = blendMode()\nif (true) { cell().b(blendTex: noise()).write(o0) }\nrender(o0)\n"),
+            registry: registry)
+        let callArgInIfSteps = collectSteps(callArgInIf.field("plans")?.elements ?? [])
+        #expect(callArgInIfSteps.first { $0.field("op")?.string == "synth.cell" }?.field("args")?.field("seed")?.number == 47)
+        #expect(callArgInIfSteps.first { $0.field("op")?.string == "synth.noise" }?.field("args")?.field("seed")?.number == 36)
+
+        // (d) Reusing the same call-site `_id:` twice on a let claims it once (83) and falls back with S010 (31).
+        let repeatCallId = try compiler.compileStages(
+            source: "search synth\nseed 1234\nlet n = noise()\nn(_id: \"b\").write(o0)\nn(_id: \"b\").write(o1)\nrender(o0)\n")
+        let repeatCallIdSteps = collectSteps(repeatCallId.validated.field("plans")?.elements ?? [])
+        #expect(repeatCallIdSteps.map { $0.field("args")?.field("seed")?.number } == [83, 31])
+        #expect((repeatCallId.validated.field("diagnostics")?.elements ?? []).contains { $0.field("code")?.string == "S010" })
+
+        // (e) Call-site keyword argument overrides the argument written in the `let` declaration.
+        let callOverride = try compiler.compileStages(
+            source: "search synth\nseed 1234\nlet n = noise(scaleX: 20)\nn(scaleX: 7).write(o0)\nrender(o0)\n")
+        let callOverrideSteps = collectSteps(callOverride.validated.field("plans")?.elements ?? [])
+        #expect(callOverrideSteps.first?.field("args")?.field("scaleX")?.number == 7)
     }
 }

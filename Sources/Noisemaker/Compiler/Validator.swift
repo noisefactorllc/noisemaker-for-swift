@@ -1100,7 +1100,8 @@ public enum NoisemakerValidator {
             var idDuplicate = false
             if let idNode = keywordFields.first(where: { $0.name == "_id" })?.value {
                 seen.insert("_id")
-                if idNode.type == "String", let rawId = idNode.field("value")?.string,
+                if idNode.type == "String", idNode.field("_varRef") == nil,
+                   let rawId = idNode.field("value")?.string,
                    rawId.range(of: #"^[A-Za-z][A-Za-z0-9_]*$"#, options: .regularExpression) != nil {
                     args.append(("_id", .string(rawId)))
                     if seenElementIds.contains(rawId) {
