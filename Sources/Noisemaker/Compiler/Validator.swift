@@ -2060,13 +2060,16 @@ public enum NoisemakerValidator {
 // The validator preserves the original source for the runtime and unparser.
 private struct FunctionSyntax {
     private var rest: Substring
+    // Only diagnose errors within this grammar. Other JavaScript forms
+    // keep their original source and the validator's prior behavior.
+    private var outsideGrammar = false
 
     init(_ source: String) { rest = source[...] }
 
     mutating func valid() -> Bool {
         skipSpace()
         // An empty body is a bare return in the reference wrapper.
-        return rest.isEmpty || (expression(0) && rest.isEmpty)
+        return rest.isEmpty || (expression(0) && rest.isEmpty) || outsideGrammar
     }
 
     private mutating func skipSpace() {
@@ -2092,7 +2095,15 @@ private struct FunctionSyntax {
     }
 
     private mutating func expression(_ depth: Int) -> Bool {
-        guard depth < 64, let target = operand(depth) else { return false }
+        guard depth < 64 else {
+            outsideGrammar = true
+            return false
+        }
+        guard let target = operand(depth) else { return false }
+        if rest.prefixMatch(of: #/(?:>>>|<<|>>|\*\*|&&|\|\||\?\?|[+\-*\/%&|^])=/#) != nil {
+            outsideGrammar = true
+            return false
+        }
         if rest.hasPrefix("=") && !rest.hasPrefix("==") && !rest.hasPrefix("=>") {
             return target && take("=") && expression(depth + 1)
         }
@@ -2105,40 +2116,75 @@ private struct FunctionSyntax {
         return true
     }
 
-    // A name or a property can receive an assignment or an update. A
-    // literal, a function result or an optional chain cannot.
+    // Return whether the operand can receive an assignment or update.
+    // A call or parenthesized target needs a full JavaScript parser.
     private mutating func operand(_ depth: Int) -> Bool? {
         var unary = false
         while !rest.hasPrefix("++") && !rest.hasPrefix("--") && consume(#/[!~+-]|(?:typeof|void|delete)\b/#) {
             unary = true
         }
         let update = take("++") || take("--")
+        if rest.prefixMatch(of: #/[`{\\]|\/(?![*/])|(?:new|function|class|async|import)\b/#) != nil {
+            outsideGrammar = true
+            return nil
+        }
         var target = false
+        var indirect = false
         if take("(") {
-            guard expression(depth + 1), take(")") else { return nil }
+            if rest.hasPrefix("...") {
+                outsideGrammar = true
+                return nil
+            }
+            if take(")") {
+                outsideGrammar = rest.hasPrefix("=>")
+                return nil
+            }
+            guard expression(depth + 1) else { return nil }
+            if rest.hasPrefix(",") {
+                outsideGrammar = true
+                return nil
+            }
+            guard take(")") else { return nil }
+            indirect = true
         } else if take("[") {
             guard arguments("]", depth) else { return nil }
-        } else if !consume(#/0[xX][\da-fA-F]+|0[bB][01]+|0[oO][0-7]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/#)
-                    && !consume(#/"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'/#)
+        } else if consume(#/0[xX][\da-fA-F]+|0[bB][01]+|0[oO][0-7]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/#) {
+            if rest.hasPrefix("_") || rest.hasPrefix("n") {
+                outsideGrammar = true
+                return nil
+            }
+        } else if !consume(#/"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'/#)
                     && !consume(#/(?:true|false|null|this)\b/#) {
-            guard !consume(#/(?:break|case|catch|class|const|continue|debugger|default|do|else|enum|export|extends|finally|for|function|if|import|in|instanceof|return|super|switch|throw|try|var|while|with)\b/#),
+            guard !consume(#/(?:break|case|catch|const|continue|debugger|default|do|else|enum|export|extends|finally|for|if|in|instanceof|return|super|switch|throw|try|var|while|with)\b/#),
                   consume(#/[\p{L}_$][\p{L}\d_$]*/#) else { return nil }
             target = true
         }
         var optionalChain = false
         while true {
-            let optional = take("?.")
+            // Before a decimal digit, '?' starts a conditional with a fractional literal.
+            let optional = rest.prefixMatch(of: #/\?\.[0-9]/#) == nil && take("?.")
             optionalChain = optionalChain || optional
             if take("(") {
                 guard arguments(")", depth) else { return nil }
                 target = false
+                indirect = true
             } else if take("[") {
-                guard expression(depth + 1), take("]") else { return nil }
+                guard expression(depth + 1) else { return nil }
+                if rest.hasPrefix(",") {
+                    outsideGrammar = true
+                    return nil
+                }
+                guard take("]") else { return nil }
                 target = true
             } else if optional || take(".") {
                 guard consume(#/[\p{L}_$][\p{L}\d_$]*/#) else { return nil }
                 target = true
             } else {
+                let indirectUpdate = indirect && !target && (update || rest.prefixMatch(of: #/\+\+|--|=(?!=|>)/#) != nil)
+                if indirectUpdate || rest.hasPrefix("`") {
+                    outsideGrammar = true
+                    return nil
+                }
                 let assignable = target && !optionalChain
                 if update || take("++") || take("--") { return assignable ? false : nil }
                 return assignable && !unary
@@ -2148,6 +2194,7 @@ private struct FunctionSyntax {
 
     private mutating func arguments(_ end: String, _ depth: Int) -> Bool {
         while !take(end) {
+            if end == "]" && take(",") { continue }
             _ = take("...")
             guard expression(depth + 1) else { return false }
             if !take(",") { return take(end) }

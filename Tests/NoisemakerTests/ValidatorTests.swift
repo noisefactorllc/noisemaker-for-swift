@@ -155,6 +155,8 @@ import Testing
             ("noise(scaleX: () => time +).write(o0)", "Invalid function for 'scaleX': 'time +'"),
             ("noise(scaleX: () => time ? 1).write(o0)", "Invalid function for 'scaleX': 'time ? 1'"),
             ("noise(scaleX: () => Math.max(1,,time)).write(o0)", "Invalid function for 'scaleX': 'Math.max(1,,time)'"),
+            ("noise(scaleX: () => time?.5).write(o0)", "Invalid function for 'scaleX': 'time?.5'"),
+            ("noise(scaleX: () => mouse[]).write(o0)", "Invalid function for 'scaleX': 'mouse[]'"),
             ("noise(scaleX: () => return).write(o0)", "Invalid function for 'scaleX': 'return'"),
             ("noise(wrap: () => time +).write(o0)", "Invalid function for 'wrap': 'time +'"),
             ("noise(loopOffset: () => time *).write(o0)", "Invalid function for 'loopOffset': 'time *'"),
@@ -174,6 +176,22 @@ import Testing
         ] {
             let program = try validate(body)
             #expect(program.field("diagnostics")?.elements?.isEmpty == true)
+        }
+    }
+
+    @Test func unfamiliarFrameSyntaxPreservesValidPrograms() throws {
+        let registry = try EffectRegistry.bundled()
+        let nested = String(repeating: "(", count: 70) + "time" + String(repeating: ")", count: 70)
+        for expression in [
+            "time > 0.5 ?.5 : 1", "new Date().getSeconds()/60", "`${time}`.length",
+            "[1,2,3].reduce((a,b) => a+b)", "(() => time)()", "({a: time}).a", "(a, b)",
+            "time += 1", "f()++", "1_000", "/1/.test(frame)", "[1,,2][0]", "(time) = 1",
+            "(frame)++", "async x => x", "function() { return time }", "class {}", "1n", "(x) => x",
+            "((a = 1, b) => a+b)(time,1)", "(...a) => a", "time?.[1]", nested
+        ] {
+            let source = "search synth\nnoise(scaleX: () => (\(expression))).write(o0)\nrender(o0)"
+            let program = try NoisemakerValidator.validate(NoisemakerParser.parse(source), registry: registry)
+            #expect(program.field("diagnostics")?.elements?.isEmpty == true, "\(expression)")
         }
     }
 
