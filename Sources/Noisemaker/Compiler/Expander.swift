@@ -1160,7 +1160,7 @@ public enum NoisemakerExpander {
             }
             for argument in arguments {
                 if argument.value.field("kind")?.stringValue != nil { continue }
-                if argument.name == "_id" { continue }
+                if argument.name == "_id" || argument.name == "_seed" { continue }
                 let spec = globals.first(where: { $0.name == argument.name })?.value
                 let uniform = spec?.field("uniform")?.stringValue ?? argument.name
                 if controlled.contains(uniform) { continue }

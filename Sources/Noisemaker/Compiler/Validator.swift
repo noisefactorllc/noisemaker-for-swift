@@ -89,6 +89,9 @@ public enum NoisemakerValidator {
             "_letKey", "_letScope", "_letOccurrence", "_letName",
             "_letCounted", "_heldByLet", "_letCallName", "_letIdOrigin"
         ]
+        private static let randomFunctions: Set<String> = [
+            "rand", "randInt", "pick", "chance", "randColor", "choices"
+        ]
         let registry: EffectRegistry
         var tempIndex = 0
         var occurrences: [String: Int] = [:]
@@ -111,6 +114,9 @@ public enum NoisemakerValidator {
         var usedLetIds: Set<Double> = []
         var hasSeedDirective = false
         var programSeed: UInt32 = 0
+        var seedScopes: [UInt32] = []
+        var seedScopeOwn: [Bool] = []
+        var draws = false
         var ifCount = 0
         var keyScope: [String] = []
         var valueKeys: [String] = []
@@ -119,6 +125,43 @@ public enum NoisemakerValidator {
         var letDeclarations: [String: Int] = [:]
         var letNames: [String: Set<String>] = [:]
         var reportedLetNames: Set<String> = []
+
+        private var scopeSeed: UInt32 { seedScopes.last ?? programSeed }
+        private var inOwnSeed: Bool { seedScopeOwn.last ?? false }
+
+        private static func containsRandom(_ node: ParserValue?) -> Bool {
+            guard let node, !node.isNull, !node.isUndefined else { return false }
+            if let elements = node.elements {
+                return elements.contains { containsRandom($0) }
+            }
+            switch node.type {
+            case "Random":
+                return true
+            case "Binary":
+                return containsRandom(node.field("left")) || containsRandom(node.field("right"))
+            case "Unary":
+                return containsRandom(node.field("arg"))
+            case "ArrayLiteral":
+                return containsRandom(node.field("elements"))
+            case "Chain":
+                return false
+            case "Call":
+                guard let callee = node.field("name")?.string else { return false }
+                if randomFunctions.contains(callee) { return true }
+                if ["vec2", "vec3", "vec4"].contains(callee) {
+                    if containsRandom(node.field("args")) { return true }
+                    if let kwFields = node.field("kwargs")?.fields {
+                        return kwFields.contains { containsRandom($0.value) }
+                    }
+                }
+                return false
+            default:
+                if let type = node.type, let fields = Self.automationFields[type] {
+                    return fields.contains { containsRandom(node.field($0)) }
+                }
+                return false
+            }
+        }
 
         mutating func validate(_ ast: ParserValue) throws -> ParserValue {
             guard ast.type == "Program",
@@ -138,6 +181,7 @@ public enum NoisemakerValidator {
                seedNumber.isFinite, seedNumber >= 0, seedNumber <= Double(UInt32.max),
                seedNumber.rounded() == seedNumber {
                 hasSeedDirective = true
+                draws = true
                 programSeed = UInt32(seedNumber)
             }
             searchOrder = try search.map { value in
@@ -182,6 +226,7 @@ public enum NoisemakerValidator {
             for name in ["seed", "gamut", "migration", "shaders"] {
                 if let value = ast.field(name)?.field("value") { fields.append((name, value)) }
             }
+            if draws { fields.append(("draws", .bool(true))) }
             if let comments = ast.field("trailingComments") { fields.append(("trailingComments", comments)) }
             return .object(fields)
         }
@@ -998,11 +1043,32 @@ public enum NoisemakerValidator {
                     keyName = occurrence
                 }
             }
+            var elementSeed: UInt32? = nil
+            if let ownSeed = call.field("kwargs")?.field("_seed") {
+                if Self.containsRandom(ownSeed) {
+                    report("S013", original, "A random call cannot set _seed: it must be a literal")
+                } else if ownSeed.type == "Number",
+                          let seedValue = ownSeed.field("value")?.number,
+                          seedValue.isFinite,
+                          seedValue.rounded() == seedValue,
+                          seedValue >= 0,
+                          seedValue <= Double(UInt32.max) {
+                    elementSeed = UInt32(seedValue)
+                } else {
+                    let diagNode = ownSeed.field("loc") != nil ? ownSeed : original
+                    report("S012", diagNode, "_seed must be a whole number from 0 to 4294967295")
+                }
+            }
+            let callSeed = elementSeed ?? scopeSeed
+            let restartsKeys = elementSeed != nil
             let parentAbsolute = valueAbsolute.last ?? nil
-            let absoluteKey = (letKey != nil) || (heldByLet && parentAbsolute == "let")
-            let absoluteKind: String? = absoluteKey ? "let" : nil
+            let absoluteKey = !restartsKeys && (letKey != nil || parentAbsolute == "seed" ||
+                (heldByLet && parentAbsolute == "let"))
+            let absoluteKind: String? = (restartsKeys || parentAbsolute == "seed") ? "seed" : (absoluteKey ? "let" : nil)
             let elementKey: String
-            if let letKey {
+            if restartsKeys {
+                elementKey = keyOp
+            } else if let letKey {
                 elementKey = Self.joinKey([letKey, "\(keyOp)@\(keyName)"])
             } else if let parentKey = valueKeys.last {
                 elementKey = "\(parentKey)/e:\(keyOp)"
@@ -1015,7 +1081,8 @@ public enum NoisemakerValidator {
             } else {
                 elementKeyHere = elementKey
             }
-            let inherits = hasSeedDirective
+            let ownSeedScope = restartsKeys || inOwnSeed
+            let inherits = hasSeedDirective || ownSeedScope
             var authoredSeeds: [String] = []
             var inheritable: [(String, ParserValue)] = []
             let starterHasInput = starter && current != nil
@@ -1088,8 +1155,16 @@ public enum NoisemakerValidator {
                                                 elementKey: elementKey,
                                                 elementKeyHere: elementKeyHere,
                                                 absoluteKind: absoluteKind,
+                                                callSeed: callSeed,
+                                                ownSeedScope: ownSeedScope,
                                                 argSources: &argSources, chain: &chain)
                 args.append((key, value))
+            }
+            if keywordFields.contains(where: { $0.name == "_seed" }) {
+                if let elementSeed {
+                    args.append(("_seed", .number(Double(elementSeed))))
+                }
+                seen.insert("_seed")
             }
             var inheritedSeeds: [(String, ParserValue)] = []
             for (paramName, spec) in inheritable {
@@ -1099,10 +1174,11 @@ public enum NoisemakerValidator {
                 let floorMax = maxVal.rounded(.down)
                 guard ceilMin >= -2147483648, ceilMin <= 2147483647,
                       floorMax >= -2147483648, floorMax <= 2147483647 else { continue }
-                let drawKey = absoluteKey
+                let drawKey = (restartsKeys || absoluteKey)
                     ? Self.joinKey([elementKey, drawKeyParamName(opName, paramName), "inherit"])
                     : Self.joinKey(keyScope + [elementKey, drawKeyParamName(opName, paramName), "inherit"])
-                let derived = Self.randIntFrom(Self.drawU32(seed: programSeed, key: drawKey), min: ceilMin, max: floorMax)
+                draws = true
+                let derived = Self.randIntFrom(Self.drawU32(seed: callSeed, key: drawKey), min: ceilMin, max: floorMax)
                 if let idx = args.firstIndex(where: { $0.0 == paramName }) {
                     args[idx] = (paramName, .number(derived))
                 } else {
@@ -1169,6 +1245,8 @@ public enum NoisemakerValidator {
                                               spec: ParserValue, callName: String, opName: String,
                                               elementKey: String, elementKeyHere: String,
                                               absoluteKind: String?,
+                                              callSeed: UInt32,
+                                              ownSeedScope: Bool,
                                               argSources: inout [(String, ParserValue)],
                                               chain: inout [ParserValue]) throws -> ParserValue {
             let fallback = spec.field("default") ?? .undefined
@@ -1247,10 +1325,14 @@ public enum NoisemakerValidator {
                 if node.type == "Chain", let calls = node.field("chain")?.elements {
                     let inLet = writtenInLet(node)
                     valueKeys.append(Self.joinKey([inLet ? elementKey : elementKeyHere, drawKeyParamName(opName, key)]))
-                    valueAbsolute.append(inLet ? absoluteKind : nil)
+                    valueAbsolute.append(absoluteKind == "seed" ? "seed" : (inLet ? absoluteKind : nil))
+                    seedScopes.append(callSeed)
+                    seedScopeOwn.append(ownSeedScope)
                     defer {
                         valueKeys.removeLast()
                         valueAbsolute.removeLast()
+                        seedScopes.removeLast()
+                        seedScopeOwn.removeLast()
                     }
                     var inlineCurrent: Int? = nil
                     try appendChainNodes(calls, current: &inlineCurrent, chain: &chain)
@@ -1260,10 +1342,14 @@ public enum NoisemakerValidator {
                 if node.type == "Call" {
                     let inLet = writtenInLet(node)
                     valueKeys.append(Self.joinKey([inLet ? elementKey : elementKeyHere, drawKeyParamName(opName, key)]))
-                    valueAbsolute.append(inLet ? absoluteKind : nil)
+                    valueAbsolute.append(absoluteKind == "seed" ? "seed" : (inLet ? absoluteKind : nil))
+                    seedScopes.append(callSeed)
+                    seedScopeOwn.append(ownSeedScope)
                     defer {
                         valueKeys.removeLast()
                         valueAbsolute.removeLast()
+                        seedScopes.removeLast()
+                        seedScopeOwn.removeLast()
                     }
                     guard let inline = try compileCall(node, current: nil, chain: &chain) else { return fallback }
                     chain.append(inline)
@@ -1479,6 +1565,8 @@ public enum NoisemakerValidator {
             "S009": ("error", "Too many positional arguments"),
             "S010": ("warning", "Duplicate element id"),
             "S011": ("error", "Element id in a let value used more than once"),
+            "S012": ("error", "Invalid random call"),
+            "S013": ("error", "Random call not allowed here"),
             "S014": ("warning", "Key name taken by an _id"),
             "S016": ("error", "Invalid integer parameter")
         ]

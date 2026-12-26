@@ -1188,4 +1188,237 @@ extension ValidatorTests {
         let callOverrideSteps = collectSteps(callOverride.validated.field("plans")?.elements ?? [])
         #expect(callOverrideSteps.first?.field("args")?.field("scaleX")?.number == 7)
     }
+
+    @Test func elementSeedScopesAndValidationMatchPinnedAuthority() throws {
+        let compiler = try NoisemakerCompiler()
+        let registry = try EffectRegistry.bundled()
+
+        func collectSteps(_ plans: [ParserValue]) -> [ParserValue] {
+            var out: [ParserValue] = []
+            for plan in plans {
+                if let chain = plan.field("chain")?.elements {
+                    out.append(contentsOf: chain.filter { $0.field("builtin")?.bool != true })
+                }
+                for key in ["then", "else"] {
+                    if let body = plan.field(key)?.elements {
+                        out.append(contentsOf: collectSteps(body))
+                    }
+                }
+                for item in plan.field("elif")?.elements ?? [] {
+                    if let body = item.field("then")?.elements {
+                        out.append(contentsOf: collectSteps(body))
+                    }
+                }
+            }
+            return out
+        }
+
+        func validateOnly(_ source: String) throws -> ParserValue {
+            try NoisemakerValidator.validate(try NoisemakerParser.parse(source), registry: registry)
+        }
+
+        // 1. Unseeded `_seed: 5` inherits under restarted key `synth.noise/seed/inherit` -> 61,
+        //    marks `draws: true`, keeps `_seed: 5` on step args, and keeps `_seed` out of graph uniforms.
+        let basic = try compiler.compileStages(source: "search synth\nnoise(_seed: 5).write(o0)\nrender(o0)\n")
+        #expect(basic.validated.field("diagnostics")?.elements?.isEmpty == true)
+        #expect(basic.validated.field("draws")?.bool == true)
+        let basicSteps = collectSteps(basic.validated.field("plans")?.elements ?? [])
+        #expect(basicSteps.count == 1)
+        #expect(basicSteps[0].field("args")?.field("seed")?.number == 61)
+        #expect(basicSteps[0].field("args")?.field("_seed")?.number == 5)
+        #expect(basicSteps[0].field("inheritedSeeds")?.field("seed")?.bool == true)
+        let basicGraph = try compiler.compile(source: "search synth\nnoise(_seed: 5).write(o0)\nrender(o0)\n")
+        #expect(!basicGraph.passes.isEmpty)
+        for pass in basicGraph.passes {
+            #expect(!pass.uniforms.contains { $0.name == "_seed" })
+        }
+
+        // 2. Siblings under a program seed restore the outer scope; unseeded sibling restores default.
+        let seededSiblings = try compiler.compileStages(
+            source: "search synth\nseed 99\nnoise().write(o0)\nnoise(_seed: 5).write(o1)\nnoise().write(o2)\nrender(o0)\n")
+        let seededSiblingSteps = collectSteps(seededSiblings.validated.field("plans")?.elements ?? [])
+        #expect(seededSiblingSteps.map { $0.field("args")?.field("seed")?.number } == [68, 61, 89])
+        #expect(seededSiblingSteps[1].field("args")?.field("_seed")?.number == 5)
+        #expect(seededSiblingSteps[0].field("args")?.field("_seed") == nil)
+        #expect(seededSiblingSteps[2].field("args")?.field("_seed") == nil)
+
+        let unseededSibling = try compiler.compileStages(
+            source: "search synth\nnoise(_seed: 5).write(o0)\nnoise().write(o1)\nrender(o0)\n")
+        let unseededSiblingSteps = collectSteps(unseededSibling.validated.field("plans")?.elements ?? [])
+        #expect(unseededSiblingSteps.map { $0.field("args")?.field("seed")?.number } == [61, 1])
+        #expect(unseededSiblingSteps[0].field("inheritedSeeds")?.field("seed")?.bool == true)
+        #expect(unseededSiblingSteps[1].field("inheritedSeeds") == nil)
+
+        // 3. `_seed:` restarts keys regardless of enclosing control-flow scope or program seed.
+        let inIf = try validateOnly("search synth\nseed 99\nif (true) { noise(_seed: 5).write(o0) }\nrender(o0)\n")
+        let inIfSteps = collectSteps(inIf.field("plans")?.elements ?? [])
+        #expect(inIfSteps.map { $0.field("args")?.field("seed")?.number } == [61])
+        #expect(inIfSteps[0].field("args")?.field("_seed")?.number == 5)
+
+        // 4. Explicit `seed:` always wins over `_seed:` and is recorded as authored, not inherited.
+        let explicitWins = try compiler.compileStages(
+            source: "search synth\nnoise(_seed: 5, seed: 42).write(o0)\nrender(o0)\n")
+        let explicitSteps = collectSteps(explicitWins.validated.field("plans")?.elements ?? [])
+        #expect(explicitSteps[0].field("args")?.field("seed")?.number == 42)
+        #expect(explicitSteps[0].field("args")?.field("_seed")?.number == 5)
+        #expect(explicitSteps[0].field("authoredSeeds")?.elements?.compactMap(\.string) == ["seed"])
+        #expect(explicitSteps[0].field("inheritedSeeds") == nil)
+        #expect(explicitWins.validated.field("draws") == nil)
+
+        // 5. Boundary uint32 `_seed:` values 0 and 4294967295.
+        let bounds = try compiler.compileStages(
+            source: "search synth\nnoise(_seed: 0).write(o0)\nnoise(_seed: 4294967295).write(o1)\nrender(o0)\n")
+        let boundSteps = collectSteps(bounds.validated.field("plans")?.elements ?? [])
+        #expect(boundSteps.map { $0.field("args")?.field("seed")?.number } == [86, 17])
+        #expect(boundSteps.map { $0.field("args")?.field("_seed")?.number } == [0, 4294967295])
+
+        // 6. Inline surface arguments inside `_seed:` inherit under restarted keys; outer scope restores.
+        let surfUnseeded = try compiler.compileStages(
+            source: "search synth, mixer\nnoise().blendMode(_seed: 3, blendTex: noise()).write(o0)\nrender(o0)\n")
+        let surfUnseededSteps = collectSteps(surfUnseeded.validated.field("plans")?.elements ?? [])
+        #expect(surfUnseededSteps[0].field("args")?.field("seed")?.number == 1)
+        #expect(surfUnseededSteps[0].field("inheritedSeeds") == nil)
+        #expect(surfUnseededSteps[1].field("args")?.field("seed")?.number == 9)
+        #expect(surfUnseededSteps[1].field("inheritedSeeds")?.field("seed")?.bool == true)
+        #expect(surfUnseededSteps[2].field("args")?.field("_seed")?.number == 3)
+        let surfGraph = try compiler.compile(
+            source: "search synth, mixer\nnoise().blendMode(_seed: 3, blendTex: noise()).write(o0)\nrender(o0)\n")
+        for pass in surfGraph.passes {
+            #expect(!pass.uniforms.contains { $0.name == "_seed" })
+        }
+
+        let surfSeeded = try compiler.compileStages(
+            source: "search synth, mixer\nseed 99\nnoise().blendMode(_seed: 3, blendTex: noise()).write(o0)\nnoise().write(o1)\nrender(o0)\n")
+        let surfSeededNoise = collectSteps(surfSeeded.validated.field("plans")?.elements ?? [])
+            .filter { $0.field("op")?.string == "synth.noise" }
+            .map { $0.field("args")?.field("seed")?.number }
+        #expect(surfSeededNoise == [68, 9, 89])
+
+        let surfChain = try compiler.compileStages(
+            source: "search synth, filter, mixer\nnoise().blendMode(_seed: 3, blendTex: noise().kaleido()).write(o0)\nrender(o0)\n")
+        let surfChainSteps = collectSteps(surfChain.validated.field("plans")?.elements ?? [])
+        #expect(surfChainSteps[1].field("args")?.field("seed")?.number == 9)
+        #expect(surfChainSteps[2].field("args")?.field("seed")?.number == 36)
+
+        let surfInIf = try validateOnly(
+            "search synth, mixer\nseed 99\nif (true) { noise().blendMode(_seed: 3, blendTex: noise()).write(o0) }\nrender(o0)\n")
+        let surfInIfNoise = collectSteps(surfInIf.field("plans")?.elements ?? [])
+            .filter { $0.field("op")?.string == "synth.noise" }
+            .map { $0.field("args")?.field("seed")?.number }
+        #expect(surfInIfNoise == [28, 9])
+
+        let surfThreeLevel = try compiler.compileStages(
+            source: "search synth, mixer\nnoise().blendMode(_seed: 3, blendTex: noise().blendMode(blendTex: noise())).write(o0)\nrender(o0)\n")
+        let surfThreeNoise = collectSteps(surfThreeLevel.validated.field("plans")?.elements ?? [])
+            .filter { $0.field("op")?.string == "synth.noise" }
+            .map { $0.field("args")?.field("seed")?.number }
+        #expect(surfThreeNoise == [1, 9, 54])
+
+        let innerOverride = try compiler.compileStages(
+            source: "search synth, mixer\nnoise().blendMode(_seed: 3, blendTex: noise(_seed: 7)).write(o0)\nrender(o0)\n")
+        let innerOverrideNoise = collectSteps(innerOverride.validated.field("plans")?.elements ?? [])
+            .filter { $0.field("op")?.string == "synth.noise" }
+        #expect(innerOverrideNoise.map { $0.field("args")?.field("seed")?.number } == [1, 61])
+        #expect(innerOverrideNoise[1].field("args")?.field("_seed")?.number == 7)
+
+        // 7. Interactions with `let` bindings.
+        let outerLetInSeed = try compiler.compileStages(
+            source: "search synth, mixer\nlet n = noise()\nnoise().blendMode(_seed: 3, blendTex: n).write(o0)\nrender(o0)\n")
+        let outerLetNoise = collectSteps(outerLetInSeed.validated.field("plans")?.elements ?? [])
+            .filter { $0.field("op")?.string == "synth.noise" }
+        #expect(outerLetNoise.map { $0.field("args")?.field("seed")?.number } == [1, 27])
+        #expect(outerLetNoise[1].field("inheritedSeeds")?.field("seed")?.bool == true)
+
+        let letOwnSeed = try compiler.compileStages(
+            source: "search synth\nlet n = noise(_seed: 5)\nn().write(o0)\nrender(o0)\n")
+        let letOwnSeedSteps = collectSteps(letOwnSeed.validated.field("plans")?.elements ?? [])
+        #expect(letOwnSeedSteps.map { $0.field("args")?.field("seed")?.number } == [61])
+        #expect(letOwnSeedSteps[0].field("args")?.field("_seed")?.number == 5)
+
+        let letCallOverride = try compiler.compileStages(
+            source: "search synth\nseed 99\nlet n = noise()\nn(_seed: 5).write(o0)\nn().write(o1)\nrender(o0)\n")
+        let letCallOverrideSteps = collectSteps(letCallOverride.validated.field("plans")?.elements ?? [])
+        #expect(letCallOverrideSteps.map { $0.field("args")?.field("seed")?.number } == [61, 7])
+        #expect(letCallOverrideSteps[0].field("args")?.field("_seed")?.number == 5)
+        #expect(letCallOverrideSteps[1].field("args")?.field("_seed") == nil)
+
+        let letBlendSeed = try compiler.compileStages(
+            source: "search synth, mixer\nlet b = blendMode(_seed: 3)\ncell().b(blendTex: noise()).write(o0)\nrender(o0)\n")
+        let letBlendSteps = collectSteps(letBlendSeed.validated.field("plans")?.elements ?? [])
+        #expect(letBlendSteps.first { $0.field("op")?.string == "synth.cell" }?.field("args")?.field("seed")?.number == 1)
+        #expect(letBlendSteps.first { $0.field("op")?.string == "synth.noise" }?.field("args")?.field("seed")?.number == 63)
+
+        // 8. Custom `inheritsSeed: true` parameter (`life.matrixSeed`) inherits under `_seed: 5` -> 615.
+        let lifeSeed = try compiler.compileStages(
+            source: "search synth, points, render\nnoise().pointsEmit().life(_seed: 5).pointsRender().write(o0)\nrender(o0)\n")
+        let lifeStep = try #require(collectSteps(lifeSeed.validated.field("plans")?.elements ?? [])
+            .first { $0.field("op")?.string == "points.life" })
+        #expect(lifeStep.field("args")?.field("matrixSeed")?.number == 615)
+        #expect(lifeStep.field("args")?.field("_seed")?.number == 5)
+        #expect(lifeStep.field("inheritedSeeds")?.field("matrixSeed")?.bool == true)
+
+        // 9. Validation diagnostics: S012 for invalid literal/non-literal `_seed:`, S013 for random call.
+        for (source, expectedCode, expectedMessage, expectedLine, expectedColumn) in [
+            ("search synth\nnoise(_seed: 1.5).write(o0)\nrender(o0)\n", "S012", "_seed must be a whole number from 0 to 4294967295: '1.5'", 2, 14),
+            ("search synth\nnoise(_seed: -1).write(o0)\nrender(o0)\n", "S012", "_seed must be a whole number from 0 to 4294967295: '-1'", 2, 15),
+            ("search synth\nnoise(_seed: 4294967296).write(o0)\nrender(o0)\n", "S012", "_seed must be a whole number from 0 to 4294967295: '4294967296'", 2, 14),
+            ("search synth\nnoise(_seed: 1 / 0).write(o0)\nrender(o0)\n", "S012", "_seed must be a whole number from 0 to 4294967295: 'Infinity'", 2, 14),
+            ("search synth\nnoise(_seed: \"5\").write(o0)\nrender(o0)\n", "S012", "_seed must be a whole number from 0 to 4294967295", 2, 14),
+            ("search synth\nnoise(_seed: true).write(o0)\nrender(o0)\n", "S012", "_seed must be a whole number from 0 to 4294967295: 'true'", 2, 14),
+            ("search synth\nlet s = 5\nnoise(_seed: s).write(o0)\nrender(o0)\n", "S012", "_seed must be a whole number from 0 to 4294967295: 'noise'", 3, 1),
+            ("search synth\nnoise(_seed: randInt(1, 5)).write(o0)\nrender(o0)\n", "S013", "A random call cannot set _seed: it must be a literal: 'noise'", 2, 1)
+        ] {
+            let validated = try validateOnly(source)
+            let diags = try #require(validated.field("diagnostics")?.elements)
+            #expect(diags.count == 1, "expected 1 diagnostic for \(source), got \(diags)")
+            #expect(diags[0].field("code")?.string == expectedCode, "\(source)")
+            #expect(diags[0].field("severity")?.string == "error", "\(source)")
+            #expect(diags[0].field("message")?.string == expectedMessage, "\(source)")
+            #expect(diags[0].field("location")?.field("line")?.number == Double(expectedLine), "\(source)")
+            #expect(diags[0].field("location")?.field("column")?.number == Double(expectedColumn), "\(source)")
+            let steps = collectSteps(validated.field("plans")?.elements ?? [])
+            #expect(steps.first?.field("args")?.field("_seed") == nil, "\(source)")
+            #expect(throws: CompilationError.self) { try CompilationError.check(validated) }
+        }
+
+        // Invalid `_seed:` on a seeded program still falls back cleanly to the program seed without S001.
+        let invalidSeeded = try validateOnly("search synth\nseed 1234\nnoise(_seed: -1).write(o0)\nrender(o0)\n")
+        let invalidSeededDiags = try #require(invalidSeeded.field("diagnostics")?.elements)
+        #expect(invalidSeededDiags.compactMap { $0.field("code")?.string } == ["S012"])
+        let invalidSeededSteps = collectSteps(invalidSeeded.field("plans")?.elements ?? [])
+        #expect(invalidSeededSteps.first?.field("args")?.field("seed")?.number == 84)
+        #expect(invalidSeededSteps.first?.field("args")?.field("_seed") == nil)
+
+        // Direct Random AST node in `_seed:` also reports S013.
+        let randomAst = ParserValue.object([
+            ("type", .string("Program")),
+            ("plans", .array([
+                .object([
+                    ("chain", .array([
+                        .object([
+                            ("type", .string("Call")),
+                            ("name", .string("noise")),
+                            ("args", .array([])),
+                            ("kwargs", .object([
+                                ("_seed", .object([("type", .string("Random")), ("fn", .string("randInt")), ("args", .array([]))]))
+                            ])),
+                            ("loc", .object([("line", .number(2)), ("col", .number(1))]))
+                        ]),
+                        .object([
+                            ("type", .string("Write")),
+                            ("surface", .object([("type", .string("OutputRef")), ("name", .string("o0"))]))
+                        ])
+                    ])),
+                    ("write", .object([("type", .string("OutputRef")), ("name", .string("o0"))])),
+                    ("write3d", .null)
+                ])
+            ])),
+            ("render", .object([("type", .string("OutputRef")), ("name", .string("o0"))])),
+            ("namespace", .object([("searchOrder", .array([.string("synth")]))]))
+        ])
+        let randomAstValidated = try NoisemakerValidator.validate(randomAst, registry: registry)
+        let randomAstDiags = try #require(randomAstValidated.field("diagnostics")?.elements)
+        #expect(randomAstDiags.compactMap { $0.field("code")?.string } == ["S013"])
+        #expect(randomAstDiags[0].field("message")?.string == "A random call cannot set _seed: it must be a literal: 'noise'")
+    }
 }
