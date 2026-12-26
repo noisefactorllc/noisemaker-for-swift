@@ -111,6 +111,72 @@ import Testing
         }
     }
 
+    @Test func repeatedLetIdsRejectMultipleUsesOfTheSameLiteral() throws {
+        let registry = try EffectRegistry.bundled()
+        func validate(_ body: String) throws -> ParserValue {
+            try NoisemakerValidator.validate(NoisemakerParser.parse("search synth\n\(body)\nrender(o0)"), registry: registry)
+        }
+        for body in [
+            "let n = noise(_id: \"a\")\nn().write(o0)\nn().write(o1)",
+            "let n = noise(_id: \"a\")\nlet m = n()\nm().write(o0)\nn().write(o1)",
+            "if (true) { let n = noise(_id: \"a\"); n().write(o0); n().write(o1) }"
+        ] {
+            let program = try validate(body)
+            let issues = try #require(program.field("diagnostics")?.elements)
+            #expect(issues.compactMap { $0.field("code")?.string } == ["S011"])
+            #expect(issues.first?.field("severity")?.string == "error")
+            #expect(issues.first?.field("message")?.string == "_id: \"a\" is in a 'let' value used more than once, so its uses would share one id")
+            #expect(throws: CompilationError.self) { try CompilationError.check(program) }
+        }
+        for body in [
+            "noise(_id: \"a\").write(o0)\nnoise(_id: \"a\").write(o1)",
+            "let n = noise()\nn(_id: \"a\").write(o0)\nn(_id: \"a\").write(o1)",
+            "let n = noise(_id: \"a\")\nlet m = noise(_id: \"a\")\nn().write(o0)\nm().write(o1)"
+        ] {
+            let program = try validate(body)
+            let issues = try #require(program.field("diagnostics")?.elements)
+            #expect(issues.compactMap { $0.field("code")?.string } == ["S010"])
+            #expect(issues.first?.field("severity")?.string == "warning")
+            try CompilationError.check(program)
+        }
+        let mixed = try validate("let n = noise(_id: \"a\")\nn().write(o0)\nnoise(_id: \"a\").write(o1)\nn().write(o2)")
+        let mixedIssues = try #require(mixed.field("diagnostics")?.elements)
+        #expect(mixedIssues.compactMap { $0.field("code")?.string } == ["S011", "S010"])
+        let override = try validate("let n = noise(_id: \"a\")\nn().write(o0)\nn(_id: \"b\").write(o1)")
+        #expect(override.field("diagnostics")?.elements?.isEmpty == true)
+    }
+
+    @Test func functionSyntaxIsCheckedWithoutEvaluatingTheBody() throws {
+        let registry = try EffectRegistry.bundled()
+        func validate(_ body: String) throws -> ParserValue {
+            try NoisemakerValidator.validate(NoisemakerParser.parse("search synth\n\(body)\nrender(o0)"), registry: registry)
+        }
+        for (body, message) in [
+            ("noise(scaleX: () => time +).write(o0)", "Invalid function for 'scaleX': 'time +'"),
+            ("noise(scaleX: () => time ? 1).write(o0)", "Invalid function for 'scaleX': 'time ? 1'"),
+            ("noise(scaleX: () => Math.max(1,,time)).write(o0)", "Invalid function for 'scaleX': 'Math.max(1,,time)'"),
+            ("noise(scaleX: () => return).write(o0)", "Invalid function for 'scaleX': 'return'"),
+            ("noise(wrap: () => time +).write(o0)", "Invalid function for 'wrap': 'time +'"),
+            ("noise(loopOffset: () => time *).write(o0)", "Invalid function for 'loopOffset': 'time *'"),
+            ("if (() => time +) { noise().write(o0) }", "Invalid function expression: 'time +'")
+        ] {
+            let program = try validate(body)
+            let issues = try #require(program.field("diagnostics")?.elements)
+            #expect(issues.compactMap { $0.field("code")?.string } == ["S001"])
+            #expect(issues.first?.field("message")?.string == message)
+            #expect(throws: CompilationError.self) { try CompilationError.check(program) }
+        }
+        for body in [
+            "noise(scaleX: () => Math.sin(time) + 2).write(o0)",
+            "noise(scaleX: () => frame % 2 === 0 ? mouse.x : 0).write(o0)",
+            "noise(wrap: () => time > 0.5).write(o0)",
+            "if (() => time > 0.1) { noise().write(o0) }"
+        ] {
+            let program = try validate(body)
+            #expect(program.field("diagnostics")?.elements?.isEmpty == true)
+        }
+    }
+
     @Test func acceptedProgramsReportLockedWarnings() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()

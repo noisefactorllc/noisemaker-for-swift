@@ -105,7 +105,10 @@ public enum NoisemakerValidator {
         var readsBeforeLet: Set<String> = []
         var reportedAutomationCycles: Set<String> = []
         var isLegacy1x = false
-        var seenElementIds: Set<String> = []
+        var elementIdIndex: [String: Int] = [:]
+        var duplicateIds: [[ParserValue]] = []
+        var nextLetIdOrigin = 0
+        var usedLetIds: Set<Double> = []
         var hasSeedDirective = false
         var programSeed: UInt32 = 0
         var ifCount = 0
@@ -165,6 +168,11 @@ public enum NoisemakerValidator {
                 if let plan = try compileStatement(statement) { planned.append(plan) }
             }
             try declareVarsBefore(.infinity, &self)
+            // The reference settles duplicates after planning, in first-id
+            // order. A repeated let literal already reported S011 instead.
+            for group in duplicateIds {
+                for node in group { reportDuplicateId(node) }
+            }
             let render = ast.field("render")?.field("name") ?? .null
             var fields: [(String, ParserValue)] = [
                 ("plans", .array(planned)), ("diagnostics", .array(diagnostics)),
@@ -432,7 +440,12 @@ public enum NoisemakerValidator {
             return elements[0]
         }
 
-        private func markLetIds(_ node: ParserValue) -> ParserValue {
+        private mutating func reportDuplicateId(_ node: ParserValue) {
+            guard let id = node.field("value")?.string else { return }
+            report("S010", node, "Duplicate _id: \"\(id)\": another element, compiled before this one, keeps it")
+        }
+
+        private mutating func markLetIds(_ node: ParserValue) -> ParserValue {
             if let elements = node.elements {
                 return .array(elements.map { markLetIds($0) })
             }
@@ -440,10 +453,13 @@ public enum NoisemakerValidator {
             let mapped: [(String, ParserValue)] = fields.map { field in
                 if node.type == "Call", field.name == "kwargs", let kwFields = field.value.fields {
                     let mappedKw = kwFields.map { kw -> (String, ParserValue) in
-                        if kw.name == "_id" {
-                            return (kw.name, markLetIds(kw.value).addingHidden("_letIdOrigin", .bool(true)))
+                        let value = markLetIds(kw.value)
+                        // An alias of a let keeps the original literal's identity.
+                        guard kw.name == "_id", value.hiddenField("_letIdOrigin") == nil else {
+                            return (kw.name, value)
                         }
-                        return (kw.name, markLetIds(kw.value))
+                        nextLetIdOrigin += 1
+                        return (kw.name, value.addingHidden("_letIdOrigin", .number(Double(nextLetIdOrigin))))
                     }
                     return (field.name, .object(mappedKw, position: field.value.sourcePosition))
                 }
@@ -634,6 +650,7 @@ public enum NoisemakerValidator {
             case "Number": return .bool(Self.truthy(expression.field("value") ?? .undefined))
             case "Boolean": return .bool(expression.field("value")?.bool == true)
             case "Func":
+                guard validFunction(expression, parameter: nil) else { return .bool(false) }
                 return .object([("fn", .taggedFunction("(state) => toBoolean(fn(state))"))])
             case "Ident":
                 guard let name = expression.field("name")?.string else { return .bool(false) }
@@ -1104,11 +1121,16 @@ public enum NoisemakerValidator {
                    let rawId = idNode.field("value")?.string,
                    rawId.range(of: #"^[A-Za-z][A-Za-z0-9_]*$"#, options: .regularExpression) != nil {
                     args.append(("_id", .string(rawId)))
-                    if seenElementIds.contains(rawId) {
+                    if !isLegacy1x, let origin = idNode.hiddenField("_letIdOrigin")?.number,
+                       !usedLetIds.insert(origin).inserted {
+                        report("S011", idNode, "_id: \"\(rawId)\" is in a 'let' value used more than once, so its uses would share one id")
+                    } else if let index = elementIdIndex[rawId] {
                         idDuplicate = true
-                        report("S010", idNode, "Duplicate _id: \"\(rawId)\": another element, compiled before this one, keeps it")
+                        if isLegacy1x { reportDuplicateId(idNode) }
+                        else { duplicateIds[index].append(idNode) }
                     } else {
-                        seenElementIds.insert(rawId)
+                        elementIdIndex[rawId] = duplicateIds.count
+                        duplicateIds.append([])
                     }
                 } else {
                     report("S001", idNode, "_id: takes a string literal of letters, digits and '_' that starts with a letter")
@@ -1200,7 +1222,8 @@ public enum NoisemakerValidator {
                     if raw.isNull { return .bool(true) }
                     if let value = raw.number { return .bool(value != 0) }
                 }
-                if functionSource(node) != nil {
+                if node.type == "Func" {
+                    guard validFunction(node, parameter: key) else { return .bool(Self.truthy(fallback)) }
                     // _ast keeps the source text for the unparser.
                     return .object([("fn", .taggedFunction("(state) => !!fn(state)")), ("_ast", node)])
                 }
@@ -1350,6 +1373,7 @@ public enum NoisemakerValidator {
                 return compileAutomationDescriptor(node, depth: 0)
             }
             if let function = functionSource(node) {
+                guard validFunction(node, parameter: key) else { return fallback }
                 // _ast keeps the source text for the unparser.
                 return .object([
                     ("fn", .taggedFunction(type == "int" ? "(state) => evaluate(state, callSeed)" : function)),
@@ -1454,6 +1478,7 @@ public enum NoisemakerValidator {
             "S007": ("warning", "Deprecated parameter"),
             "S009": ("error", "Too many positional arguments"),
             "S010": ("warning", "Duplicate element id"),
+            "S011": ("error", "Element id in a let value used more than once"),
             "S014": ("warning", "Key name taken by an _id"),
             "S016": ("error", "Invalid integer parameter")
         ]
@@ -1978,6 +2003,17 @@ public enum NoisemakerValidator {
             return nil
         }
 
+        private mutating func validFunction(_ node: ParserValue, parameter: String?) -> Bool {
+            guard !isLegacy1x else { return true }
+            let source = node.field("src")?.string ?? ""
+            var syntax = FunctionSyntax(source)
+            if syntax.valid() { return true }
+            let sample = source.isEmpty ? "unknown" : String(decoding: source.utf16.prefix(50), as: UTF16.self)
+            let reason = parameter.map { "Invalid function for '\($0)'" } ?? "Invalid function expression"
+            report("S001", node, "\(reason): '\(sample)'")
+            return false
+        }
+
         private func functionSource(_ node: ParserValue) -> String? {
             guard node.type == "Func", let source = node.field("src")?.string else { return nil }
             return "function anonymous(state\n) {\nwith(state){ return \(source); }\n}"
@@ -2017,5 +2053,105 @@ public enum NoisemakerValidator {
             if let comments { fields.append(("leadingComments", comments)) }
             return .object(fields)
         }
+    }
+}
+
+// Check the syntax of a frame expression without resolving names or running it.
+// The validator preserves the original source for the runtime and unparser.
+private struct FunctionSyntax {
+    private var rest: Substring
+
+    init(_ source: String) { rest = source[...] }
+
+    mutating func valid() -> Bool {
+        skipSpace()
+        // An empty body is a bare return in the reference wrapper.
+        return rest.isEmpty || (expression(0) && rest.isEmpty)
+    }
+
+    private mutating func skipSpace() {
+        while true {
+            rest = rest.drop(while: \.isWhitespace)
+            guard rest.hasPrefix("/*"), let end = rest.dropFirst(2).range(of: "*/") else { return }
+            rest = rest[end.upperBound...]
+        }
+    }
+
+    private mutating func take(_ token: String) -> Bool {
+        guard rest.hasPrefix(token) else { return false }
+        rest = rest.dropFirst(token.count)
+        skipSpace()
+        return true
+    }
+
+    private mutating func consume(_ pattern: Regex<Substring>) -> Bool {
+        guard let match = rest.prefixMatch(of: pattern) else { return false }
+        rest = rest[match.range.upperBound...]
+        skipSpace()
+        return true
+    }
+
+    private mutating func expression(_ depth: Int) -> Bool {
+        guard depth < 64, let target = operand(depth) else { return false }
+        if rest.hasPrefix("=") && !rest.hasPrefix("==") && !rest.hasPrefix("=>") {
+            return target && take("=") && expression(depth + 1)
+        }
+        while consume(#/===|!==|>>>|<<|>>|\*\*|&&|\|\||\?\?|==|!=|<=|>=|=>|[+\-*\/%<>&|^]|\b(?:in|instanceof)\b/#) {
+            guard operand(depth) != nil else { return false }
+        }
+        if take("?") {
+            return expression(depth + 1) && take(":") && expression(depth + 1)
+        }
+        return true
+    }
+
+    // A name or a property can receive an assignment or an update. A
+    // literal, a function result or an optional chain cannot.
+    private mutating func operand(_ depth: Int) -> Bool? {
+        var unary = false
+        while !rest.hasPrefix("++") && !rest.hasPrefix("--") && consume(#/[!~+-]|(?:typeof|void|delete)\b/#) {
+            unary = true
+        }
+        let update = take("++") || take("--")
+        var target = false
+        if take("(") {
+            guard expression(depth + 1), take(")") else { return nil }
+        } else if take("[") {
+            guard arguments("]", depth) else { return nil }
+        } else if !consume(#/0[xX][\da-fA-F]+|0[bB][01]+|0[oO][0-7]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/#)
+                    && !consume(#/"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'/#)
+                    && !consume(#/(?:true|false|null|this)\b/#) {
+            guard !consume(#/(?:break|case|catch|class|const|continue|debugger|default|do|else|enum|export|extends|finally|for|function|if|import|in|instanceof|return|super|switch|throw|try|var|while|with)\b/#),
+                  consume(#/[\p{L}_$][\p{L}\d_$]*/#) else { return nil }
+            target = true
+        }
+        var optionalChain = false
+        while true {
+            let optional = take("?.")
+            optionalChain = optionalChain || optional
+            if take("(") {
+                guard arguments(")", depth) else { return nil }
+                target = false
+            } else if take("[") {
+                guard expression(depth + 1), take("]") else { return nil }
+                target = true
+            } else if optional || take(".") {
+                guard consume(#/[\p{L}_$][\p{L}\d_$]*/#) else { return nil }
+                target = true
+            } else {
+                let assignable = target && !optionalChain
+                if update || take("++") || take("--") { return assignable ? false : nil }
+                return assignable && !unary
+            }
+        }
+    }
+
+    private mutating func arguments(_ end: String, _ depth: Int) -> Bool {
+        while !take(end) {
+            _ = take("...")
+            guard expression(depth + 1) else { return false }
+            if !take(",") { return take(end) }
+        }
+        return true
     }
 }
