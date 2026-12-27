@@ -463,6 +463,24 @@ import Testing
         #expect(volHandoff.dimensionParameters["volumeSize_id_volA@synth3d.noise3d"] == 32)
     }
 
+    @Test func inlineSolidReplacesVolumeAtHostOutput() throws {
+        let graph = try NoisemakerCompiler().compileForHost(source: """
+            search synth, synth3d
+            noise3d(volumeSize: x16).solid(color: #00ff00).write(o0)
+            render(o0)
+            """)
+        let solid = try #require(graph.passes.first { $0.raw.field("effectKey")?.stringValue == "synth.solid" })
+        #expect(solid.raw.field("inputs")?.objectFields?.isEmpty == true)
+        let uniforms = try #require(solid.raw.field("uniforms"))
+        let color = try #require(uniforms.field("color")?.arrayValue)
+        #expect(color.map { $0.numberValue } == [0, 1, 0])
+        #expect(uniforms.field("alpha")?.numberValue == 1)
+        let output = try #require(solid.raw.field("outputs")?.field("color")?.stringValue)
+        let write = try #require(graph.passes.last)
+        #expect(write.raw.field("inputs")?.field("src")?.stringValue == output)
+        #expect(write.raw.field("outputs")?.field("color")?.stringValue == "global_o0")
+    }
+
     @Test func f12InlineStarterBindsFirstUnsetInputAndPreservesAuthored() throws {
         var registry = try EffectRegistry.bundled()
         let shader = "@fragment fn main() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }"
