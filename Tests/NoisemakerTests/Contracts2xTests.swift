@@ -340,6 +340,16 @@ import Testing
         }
     }
 
+    @Test func unsupportedShadersVersionPointsToVersionToken() {
+        let source = "search synth\nshaders 99\nnoise().write(o0)\nrender(o0)\n"
+        expectThrows(try NoisemakerParser.parse(source)) { error in
+            let diagnostic = (error as? ParserError)?.diagnostic
+            #expect(diagnostic?.code == "P014")
+            #expect(diagnostic?.location?.line == 2)
+            #expect(diagnostic?.location?.column == 9)
+        }
+    }
+
     // MARK: - _id:, state isolation, cooperatingGroups, inline starters
 
     @Test func f12PrivateGlobalIsolationAndCooperatingGroupsAndElementIds() throws {
