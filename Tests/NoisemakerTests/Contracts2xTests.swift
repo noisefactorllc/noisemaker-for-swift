@@ -169,6 +169,10 @@ import Testing
         #expect(try firstArg(r85, "octaves") == .number(8))
         #expect(diags(r85).first?.code == "S002")
 
+        let negativeTie = try validate("search synth\nnoise(octaves: -16777215.5).write(o0)\nrender(o0)\n")
+        #expect(try firstArg(negativeTie, "octaves") == .number(1))
+        #expect(diags(negativeTie).map { $0.code } == ["S002"])
+
         // S016 refusal for >= 2^24 and non-finite.
         for badSource in [
             "search synth\nnoise(octaves: 16777216).write(o0)\nrender(o0)\n",
@@ -351,6 +355,26 @@ import Testing
     }
 
     // MARK: - _id:, state isolation, cooperatingGroups, inline starters
+
+    @Test func labelledFeedbackOutputInsertion() throws {
+        let compiler = try NoisemakerCompiler()
+        let hero = #"noise().feedback(_id: "hero").write(o0)"#
+        let other = #"noise().feedback(_id: "other").write(o2)"#
+        let heroKey = "id_hero@filter.feedback__selfTex"
+        let otherKey = "id_other@filter.feedback__selfTex"
+        for (body, expected) in [
+            (hero, [heroKey]),
+            ("noise().write(o1)\n\(hero)", [heroKey]),
+            ("\(other)\n\(hero)", [otherKey, heroKey]),
+        ] {
+            let graph = try compiler.compile(source: "search synth, filter\n\(body)\nrender(o0)\n")
+            let reads = graph.passes.compactMap { $0.raw.field("inputs")?.field("selfTex")?.stringValue }
+            let writes = graph.passes.compactMap { $0.raw.field("outputs")?.field("fragColor")?.stringValue }
+                .filter { $0.hasSuffix("__selfTex") }
+            #expect(reads == expected)
+            #expect(writes == expected)
+        }
+    }
 
     @Test func f12PrivateGlobalIsolationAndCooperatingGroupsAndElementIds() throws {
         var registry = try EffectRegistry.bundled()
